@@ -12,6 +12,7 @@ import {
 } from '../vendor/codexharness-im/src/index.mjs';
 import { handleControlCommand, shouldUseHiringWorkflow } from './router.mjs';
 import { recordTrustedTenant } from './resume-tenant.mjs';
+import { isDingTalkVoice, resolveDingTalkVoice } from './voice-asr.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -39,20 +40,20 @@ function safeProgressFile(messageId) {
   return path.join(dir, `${Date.now()}-${id}.jsonl`);
 }
 
-function workflowArgs(envelope) {
+function workflowArgs(envelope, useStdin) {
   return [
     hostTool, 'workflow', 'handle',
     '--owner', String(envelope.senderId || ''),
     '--conversation-id', String(envelope.targetId || ''),
-    '--text', String(envelope.text || ''),
+    ...(useStdin ? ['--text-stdin'] : ['--text', String(envelope.text || '')]),
   ];
 }
 
-function hostWorkflow(envelope, progress) {
+function hostWorkflow(envelope, progress, { useStdin = false } = {}) {
   const progressFile = safeProgressFile(envelope.messageId);
   fs.writeFileSync(progressFile, '', 'utf8');
   return new Promise((resolve) => {
-    const child = spawn(venvPython, workflowArgs(envelope), {
+    const child = spawn(venvPython, workflowArgs(envelope, useStdin), {
       cwd: root,
       env: {
         ...process.env,
@@ -63,7 +64,7 @@ function hostWorkflow(envelope, progress) {
         PYTHONIOENCODING: 'utf-8',
         CODEXHARNESS_PROGRESS_FILE: progressFile,
       },
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: [useStdin ? 'pipe' : 'ignore', 'pipe', 'pipe'],
     });
     let out = '';
     let err = '';
@@ -83,7 +84,7 @@ function hostWorkflow(envelope, progress) {
     child.stderr.on('data', d => {
       err += d;
       // 子进程的运维诊断必须进 journalctl；只留在 err 里等于线上无从判因。
-      process.stderr.write(d);
+      if (!useStdin) process.stderr.write(d);
     });
     child.on('close', async () => {
       clearInterval(poller);
@@ -97,6 +98,10 @@ function hostWorkflow(envelope, progress) {
       await drain();
       resolve({ handled: true, error: e.message, message: '处理招聘需求时出现问题，请稍后重试。' });
     });
+    if (useStdin) {
+      child.stdin.on('error', () => {});
+      child.stdin.end(envelope.text, 'utf8');
+    }
   });
 }
 
@@ -144,6 +149,25 @@ await channel.start(async (envelope, responder) => {
   }
   console.log(`[im] claimed pid=${process.pid} message_id=${mid} owner=${envelope.senderId}`);
 
+  const voice = isDingTalkVoice(envelope);
+  if (voice) {
+    try {
+      const text = await resolveDingTalkVoice(envelope, { accessToken: () => channel.accessToken() });
+      envelope = { ...envelope, text };
+      console.log('[voice] transcript forwarded to hiring workflow');
+    } catch (error) {
+      const outsidePilot = error?.code === 'VOICE_PILOT_DENIED';
+      if (!outsidePilot) console.error('[voice] transcription unavailable');
+      try {
+        await responder.reply?.(outsidePilot
+          ? '当前会话暂未开放语音输入，请发送文字。'
+          : '这条语音未能识别，请重试或发送文字。');
+      } catch {
+        console.error('[voice] fallback reply unavailable');
+      }
+      return;
+    }
+  }
   if (await handleControlCommand(envelope, responder)) return;
 
   if (shouldUseHiringWorkflow(envelope.text)) {
@@ -151,10 +175,10 @@ await channel.start(async (envelope, responder) => {
     let cardStarted = false;
     try {
       if (progress?.start) cardStarted = Boolean(await progress.start({ stage: 'HIRING_WORKFLOW', text: '正在处理你的招聘需求…' }));
-      const result = await hostWorkflow(envelope, progress);
+      const result = await hostWorkflow(envelope, progress, { useStdin: voice });
       if (result.error) {
         // 内部错误只进 journalctl，不回给用人经理（避免泄露后端实现细节）。
-        console.error(`[workflow] msg=${mid} error=${result.error}`);
+        console.error(`[workflow] msg=${mid} error=${voice ? 'voice workflow error' : result.error}`);
       }
       let text = result.message || (result.error ? '抱歉，这次没能完成处理，请稍后重试。' : '已处理。');
       const followUpMessage = result.follow_up_message || '';
@@ -189,7 +213,7 @@ await channel.start(async (envelope, responder) => {
     } catch (error) {
       if (cardStarted && progress?.fail) await progress.fail('处理失败，请稍后重试。').catch(() => {});
       else await responder.reply?.('抱歉，处理招聘需求时出现问题，请稍后重试。');
-      console.error(`[workflow] failed msg=${mid}: ${error.stack || error}`);
+      console.error(`[workflow] failed msg=${mid}: ${voice ? 'voice workflow error' : (error.stack || error)}`);
       return;
     }
   }

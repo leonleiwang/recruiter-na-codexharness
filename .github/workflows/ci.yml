@@ -34,6 +34,7 @@ jobs:
           tests/test_resume_delivery.py
           tests/test_resume_downloads.py
           tests/test_resume_download_http.py
+          tests/test_model_pilot.py
       - run: node --test im/*.test.mjs
       - run: python -m compileall -q runtime scripts
       - run: python scripts/secret_scan.py

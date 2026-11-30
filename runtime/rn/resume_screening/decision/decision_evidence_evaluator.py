@@ -12,6 +12,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from rn.model_pilot import ModelPilot, owner_is_in_pilot, pilot_seconds
 from rn.resume_screening.decision.semantic_evidence_evaluator import (
     EvidenceEvaluationError,
     _chat_completions_url,
@@ -334,9 +335,10 @@ class DecisionEvidenceEvaluator:
     consistency: str = "strict"
     max_attempts: int = 1
     max_models: int = 2
+    pilot: ModelPilot | None = None
 
     @classmethod
-    def from_env(cls) -> "DecisionEvidenceEvaluator":
+    def from_env(cls, owner_staff_id: str = "") -> "DecisionEvidenceEvaluator":
         key = os.environ.get("RECRUITER_LLM_API_KEY", "").strip()
         if not key:
             env_name = os.environ.get("RECRUITER_LLM_API_KEY_ENV", "").strip()
@@ -364,7 +366,7 @@ class DecisionEvidenceEvaluator:
                 else:
                     model = os.environ.get("RECRUITER_LLM_MODEL", "")
                     fallbacks = _prefer_fast_fallbacks(legacy_models)
-        return cls(
+        evaluator = cls(
             base_url=os.environ.get("RECRUITER_LLM_BASE_URL", ""),
             model=model,
             api_key=key,
@@ -376,6 +378,18 @@ class DecisionEvidenceEvaluator:
             max_models=_env_int("RECRUITER_DECISION_MAX_MODELS", 2),
             consistency=("off" if os.environ.get("RECRUITER_DECISION_CONSISTENCY", "strict").strip().lower() in {"off", "false", "0"} else "strict"),
         )
+
+        if owner_is_in_pilot(owner_staff_id, "RECRUITER_DECISION_PILOT_OWNERS"):
+            primary = "deepseek-v4.1-flash-1017"
+            models = tuple(dict.fromkeys((primary, *evaluator.model_chain())))
+            total = pilot_seconds(os.getenv("RECRUITER_DECISION_PILOT_PASS_SECONDS", ""), 60.0)
+            tier = pilot_seconds(os.getenv("RECRUITER_DECISION_PILOT_TIER_SECONDS", ""), 30.0)
+            evaluator.pilot = ModelPilot("decision", models, (tier,) * len(models), total)
+            evaluator.model = primary
+            evaluator.fallback_models = list(models[1:])
+            evaluator.max_models = len(models)
+            evaluator.consistency = "strict"
+        return evaluator
 
     def _url(self) -> str:
         return _chat_completions_url(self.base_url) if self.api_mode == "chat" else _responses_url(self.base_url)
@@ -398,23 +412,21 @@ class DecisionEvidenceEvaluator:
             return {"model": model, "messages": [{"role": "user", "content": prompt}], "temperature": 0}
         return {"model": model, "input": prompt, "temperature": 0}
 
-    def _evaluate_model(self, model: str, criteria: dict[str, Any], resume_facts: dict[str, Any]) -> dict[str, Any]:
-        if self.post_json is _default_decision_post_json:
+    def _evaluate_model(self, model: str, criteria: dict[str, Any], resume_facts: dict[str, Any],
+                        *, timeout_seconds: float | None = None) -> dict[str, Any]:
+        url = self._url()
+        headers = {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"}
+        payload = self._payload(model, criteria, resume_facts)
+        if timeout_seconds is not None:
+            post_once = _requests_post_json_once if self.post_json is _default_decision_post_json else self.post_json
+            response = post_once(url, headers, payload, timeout_seconds)
+        elif self.post_json is _default_decision_post_json:
             response = post_json_with_retry(
-                _requests_post_json_once,
-                self._url(),
-                {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
-                self._payload(model, criteria, resume_facts),
-                self.timeout_seconds,
+                _requests_post_json_once, url, headers, payload, self.timeout_seconds,
                 max_attempts=max(1, int(self.max_attempts)),
             )
         else:
-            response = self.post_json(
-                self._url(),
-                {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
-                self._payload(model, criteria, resume_facts),
-                self.timeout_seconds,
-            )
+            response = self.post_json(url, headers, payload, self.timeout_seconds)
         text = extract_response_text(response).strip()
         if text.startswith("```"):
             lines = text.splitlines()[1:]
@@ -430,6 +442,10 @@ class DecisionEvidenceEvaluator:
     def _evaluate_chain(self, models: list[str], criteria: dict[str, Any],
                         resume_facts: dict[str, Any]) -> dict[str, Any]:
         """按模型链跑一遍语义评估：可重试错误换下一个模型。"""
+        if self.pilot:
+            return self.pilot.run(
+                lambda model, timeout: self._evaluate_model(model, criteria, resume_facts, timeout_seconds=timeout)
+            )
         last: Exception | None = None
         for idx, model in enumerate(models):
             try:

@@ -13,12 +13,28 @@ import os
 from dataclasses import dataclass
 from typing import Any
 
+from rn.model_pilot import ModelPilot, owner_is_in_pilot, pilot_seconds
 from rn.resume_screening.decision.semantic_evidence_evaluator import (
     EvidenceEvaluationError,
     _requests_post_json_once,
     extract_response_text,
     post_json_with_retry,
 )
+
+
+_INTAKE_PILOT_MODELS = ("deepseek-v4.1-flash", "deepseek-v4-flash-0731", "qwen3.6-flash")
+_INTAKE_PILOT_TIERS = (15.0, 12.0, 18.0)
+
+
+def _pilot_for_owner(owner_staff_id: str) -> ModelPilot | None:
+    if not owner_is_in_pilot(owner_staff_id, "RECRUITER_INTAKE_PILOT_OWNERS"):
+        return None
+    configured_tiers = os.getenv("RECRUITER_INTAKE_PILOT_TIER_SECONDS", "").split(",")
+    tiers = _INTAKE_PILOT_TIERS
+    if len(configured_tiers) == len(tiers):
+        tiers = tuple(pilot_seconds(value, default) for value, default in zip(configured_tiers, tiers))
+    total = pilot_seconds(os.getenv("RECRUITER_INTAKE_PILOT_TOTAL_SECONDS", ""), 45.0)
+    return ModelPilot("intake", _INTAKE_PILOT_MODELS, tiers, total)
 
 
 class HiringAnalysisError(RuntimeError):
@@ -62,20 +78,23 @@ class HiringIntentAnalyzer:
     api_key: str
     timeout_seconds: float = 45.0
     api_mode: str = "responses"
+    pilot: ModelPilot | None = None
 
     @classmethod
-    def from_env(cls) -> "HiringIntentAnalyzer":
+    def from_env(cls, owner_staff_id: str = "") -> "HiringIntentAnalyzer":
         key = os.environ.get("RECRUITER_LLM_API_KEY", "").strip()
         if not key:
             env_name = os.environ.get("RECRUITER_LLM_API_KEY_ENV", "").strip()
             if env_name:
                 key = os.environ.get(env_name, "").strip()
+        pilot = _pilot_for_owner(owner_staff_id)
         return cls(
             base_url=os.environ.get("RECRUITER_LLM_BASE_URL", ""),
-            model=os.environ.get("RECRUITER_LLM_MODEL", ""),
+            model=pilot.models[0] if pilot else os.environ.get("RECRUITER_LLM_MODEL", ""),
             api_key=key,
             timeout_seconds=float(os.environ.get("RECRUITER_INTAKE_LLM_TIMEOUT_SECONDS", "45")),
             api_mode=os.environ.get("RECRUITER_LLM_API_MODE", "responses").strip().lower(),
+            pilot=pilot,
         )
 
     def _call(self, prompt: str) -> dict[str, Any]:
@@ -90,6 +109,12 @@ class HiringIntentAnalyzer:
             url = base if base.endswith("/responses") else base + "/responses"
             payload = {"model": self.model, "input": prompt}
         try:
+            if self.pilot:
+                def invoke(model: str, timeout: float) -> dict[str, Any]:
+                    response = _requests_post_json_once(url, headers, {**payload, "model": model}, timeout)
+                    return _json_from_text(extract_response_text(response))
+
+                return self.pilot.run(invoke)
             response = post_json_with_retry(_requests_post_json_once, url, headers, payload, self.timeout_seconds, max_attempts=3)
             return _json_from_text(extract_response_text(response))
         except (EvidenceEvaluationError, HiringAnalysisError) as exc:
