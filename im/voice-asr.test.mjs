@@ -4,7 +4,7 @@ import { asrSettings, isDingTalkVoice, resolveDingTalkVoice, transcribeAudio } f
 
 const endpoint = 'https://workspace.maas.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation';
 const mediaUrl = 'http://example.oss-cn-hangzhou.aliyuncs.com/voice.ogg?sig=temporary';
-const settings = { endpoint, apiKey: 'test-asr-token', model: 'qwen-audio-3.1-asr-flash' };
+const settings = { endpoint, apiKey: 'example-asr-key', model: 'qwen-audio-3.1-asr-flash' };
 const env = {
   RECRUITER_ASR_ENDPOINT: endpoint,
   RECRUITER_ASR_API_KEY_ENV: 'TEST_ASR_KEY',
@@ -46,7 +46,7 @@ test('Qwen receives a bounded WAV data URI and returns the provider transcript',
     fetchImpl: async (url, options) => {
       assert.equal(String(url), endpoint);
       assert.equal(options.redirect, 'error');
-      assert.equal(options.headers.Authorization, 'Bearer test-asr-token');
+      assert.equal(options.headers.Authorization, 'Bearer example-asr-key');
       const payload = JSON.parse(options.body);
       assert.equal(payload.model, settings.model);
       assert.equal(payload.parameters.format, 'wav');
@@ -78,7 +78,7 @@ test('DingTalk token stays on OpenAPI; trusted HTTP signed media is upgraded bef
   assert.equal(requests[1][0], mediaUrl.replace('http:', 'https:'));
   assert.equal(requests[1][1].headers, undefined);
   assert.equal(requests[1][1].redirect, 'error');
-  assert.equal(requests[2][1].headers.Authorization, 'Bearer test-asr-token');
+  assert.equal(requests[2][1].headers.Authorization, 'Bearer example-asr-key');
   assert.equal(JSON.parse(requests[2][1].body).parameters.format, 'opus');
 });
 
@@ -136,8 +136,8 @@ test('does not forward oversized or non-audio input to the ASR provider', async 
 
 test('provider failures use fixed diagnostics instead of returning a body or secret', async () => {
   await assert.rejects(transcribeAudio(Buffer.from('OggS-audio'), {
-    ...settings, fetchImpl: async () => Response.json({ message: 'test-asr-token' }, { status: 403 }),
-  }), err => err.code === 'VOICE_ASR_FAILED' && !String(err).includes('test-asr-token'));
+    ...settings, fetchImpl: async () => Response.json({ message: 'example-asr-key' }, { status: 403 }),
+  }), err => err.code === 'VOICE_ASR_FAILED' && !String(err).includes('example-asr-key'));
 });
 
 test('cuts off oversized DingTalk audio even when the server omits Content-Length', async () => {
