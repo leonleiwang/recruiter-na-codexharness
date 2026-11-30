@@ -67,3 +67,43 @@ def test_cli_can_compare_a_git_ref_and_records_its_exact_commit(tmp_path):
     assert baseline["source"]["ref"] == "HEAD"
     assert baseline["metrics"]["passed"] == 100
     assert versions["当前"]["metrics"]["passed"] == 100
+
+
+def test_studio_previews_real_spacing_and_only_writes_on_save(tmp_path):
+    import pytest
+
+    from rn.presentation.config import DEFAULT_PATH, load_config
+    from serve_studio import EditConflict, Studio
+
+    local = tmp_path / "default.yaml"
+    original = DEFAULT_PATH.read_bytes()
+    local.write_bytes(original)
+    studio = Studio(local)
+    draft, revision = studio.read()
+    candidate = draft["candidate_recommendation"]
+    candidate["batch_heading"] = "建议查看"
+    candidate["blank_lines_between_sections"] = 1
+    candidate["labels"]["interview"] = "面试提问"
+    candidate["max_interview_items"] = 1
+    candidate["sections"][-2:] = ["interview", "reasons"]
+    preview = studio.preview(draft)
+    row = next(row for row in preview["versions"]["当前"]["cases"] if row["id"] == "candidate-3-00")
+    message = row["message"]
+
+    assert "建议查看 3 人" in message
+    assert "\n\n**面试提问：**\n" in message
+    assert message.index("面试提问") < message.index("推荐依据")
+    assert "描述一次异常标本处理" in message
+    assert "如何找出质控结果偏差" not in message
+    marked = {field: message.splitlines()[index] for index, field in row["editable_lines"]}
+    assert marked["candidate_recommendation.section.interview"] == "**面试提问：**"
+    assert local.read_bytes() == original
+    _, saved_revision = studio.save(draft, revision)
+    assert saved_revision != revision
+    assert load_config(local) == draft
+
+    draft["jd_confirmation"]["next_step"] = "我会处理后续事项"
+    with pytest.raises(ValueError, match="回归"):
+        studio.save(draft, saved_revision)
+    with pytest.raises(EditConflict):
+        studio.save(draft, revision)

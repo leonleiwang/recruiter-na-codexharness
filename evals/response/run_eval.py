@@ -58,11 +58,14 @@ def _renderers(runtime: Path, legacy: bool):
     if legacy:
         renderers["progress"] = lambda rows: _legacy_progress(workflow, rows)
     else:
-        from rn.presentation import ProgressRow, render_progress, render_selection
+        from rn.presentation import ProgressRow, render_jd_confirmation, render_progress, render_selection
 
         renderers.update(
-            progress=lambda rows: render_progress([ProgressRow(**row) for row in rows]).message,
-            selection=lambda name, **kwargs: render_selection(name, **kwargs).message,
+            candidates=workflow._candidate_reply,
+            intake=workflow._intake_reply,
+            jd=render_jd_confirmation,
+            progress=lambda rows: render_progress([ProgressRow(**row) for row in rows]),
+            selection=render_selection,
         )
     return renderers
 
@@ -113,8 +116,9 @@ def _worker(runtime: Path, *, legacy: bool) -> dict:
             continue
         started = perf_counter_ns()
         try:
-            message = render(*case.args, **case.kwargs)
+            reply = render(*case.args, **case.kwargs)
             elapsed = perf_counter_ns() - started
+            message = reply if isinstance(reply, str) else reply.message
             if not isinstance(message, str) or not message.strip():
                 raise ValueError("缺少非空的最终回复")
         except Exception as exception:
@@ -127,6 +131,7 @@ def _worker(runtime: Path, *, legacy: bool) -> dict:
             "id": case.case_id, "status": "fail" if issues else "pass", "issues": issues,
             "message": message, "chars": len(message), "visible_chars": len(_URL.sub("", message)),
             "render_ms": elapsed / 1_000_000,
+            "editable_lines": getattr(reply, "editable_lines", ()),
         })
     return {"runtime": str(runtime), "cases": rows}
 
@@ -209,11 +214,15 @@ def _report(cases: list[Case], versions: dict[str, dict]) -> dict:
     }
 
 
-def _write_html(path: Path, report: dict) -> None:
+def _render_html(report: dict) -> str:
     data = json.dumps(report, ensure_ascii=False).replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
     template = (HERE / "studio.html").read_text(encoding="utf-8")
+    return template.replace("<!-- REPORT_DATA -->", data)
+
+
+def _write_html(path: Path, report: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(template.replace("<!-- REPORT_DATA -->", data), encoding="utf-8")
+    path.write_text(_render_html(report), encoding="utf-8")
 
 
 def _runtime(path: Path) -> Path:

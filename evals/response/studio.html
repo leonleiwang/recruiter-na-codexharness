@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <title>招聘娜回复工作台</title>
   <style>
     :root {
@@ -59,6 +59,28 @@
     .bubble { font-size: 13px; line-height: 1.56; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 13px; overflow-wrap: anywhere; }
     .bubble > * + * { margin-top: 6px; }
     .bubble p + h3, .bubble hr + p { margin-top: 9px; }
+    .bubble > .blank-line, .bubble > .blank-line + * { margin-top: 0; }
+    .blank-line { height: 1.05em; }
+    .edit-line {
+      width: 100%; min-height: 0; padding: 2px 5px; text-align: left;
+      background: transparent; border: 1px dashed transparent; border-radius: 5px;
+    }
+    .edit-line:hover, .edit-line:focus-visible { background: #f1f7ff; border-color: #7d9cc4; }
+    .edit-line::after { content: '编辑'; margin-left: 8px; font-size: 11px; color: var(--blue); }
+    .card-tools, .editor-actions, .dialog-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .card-tools { margin: 0 0 10px; }
+    .card-tools button { min-height: 30px; padding: 3px 8px; font-size: 12px; }
+    .editor-bar { margin-bottom: 18px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+    .primary { color: #fff; background: var(--blue); border-color: var(--blue); }
+    button:disabled { cursor: default; opacity: .55; }
+    .editor-status { flex: 1 1 260px; }
+    dialog { color: inherit; width: min(440px, calc(100% - 28px)); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+    dialog::backdrop { background: #18273d55; }
+    .edit-form { display: grid; gap: 14px; }
+    .edit-fields { display: grid; gap: 12px; }
+    .edit-fields input { width: 100%; min-height: 38px; padding: 8px; border: 1px solid var(--line); border-radius: 7px; font: inherit; }
+    .dialog-actions { justify-content: end; }
+    .error { color: #8c3d11; }
     .bubble hr { border: 0; border-top: 1px solid var(--line); margin-block: 9px; }
     .bubble code { background: #f1f4f8; padding: 1px 3px; border-radius: 3px; font-size: .91em; }
     .link-sample { color: var(--blue); text-decoration: underline; cursor: default; }
@@ -83,10 +105,17 @@
     <header class="headline">
       <div>
         <h1>招聘娜回复工作台</h1>
-        <p class="subtle">选场景和样例，对照两版回复。这里显示离线回放结果，改 YAML 后需重新生成本页。</p>
+        <p id="page-hint" class="subtle">选场景和样例，对照两版回复。这里显示离线回放结果。</p>
       </div>
       <p id="fixture-count" class="count"></p>
     </header>
+    <div id="editor-bar" class="editor-bar" hidden>
+      <div class="editor-actions">
+        <button id="save-yaml" type="button" class="primary" disabled>保存到本地 YAML</button>
+        <button id="discard" type="button" disabled>撤销未保存修改</button>
+      </div>
+      <p id="editor-status" class="subtle editor-status" role="status" aria-live="polite"></p>
+    </div>
     <div class="workspace">
       <aside class="sidebar" aria-label="预览设置">
         <div class="fields">
@@ -108,6 +137,18 @@
     </div>
   </main>
 
+  <dialog id="edit-dialog" aria-labelledby="edit-title">
+    <form id="edit-form" class="edit-form">
+      <h2 id="edit-title">编辑回复</h2>
+      <div id="edit-fields" class="edit-fields"></div>
+      <p id="edit-error" class="subtle error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="cancel-edit" type="button">取消</button>
+        <button id="apply-edit" type="submit" class="primary">更新预览</button>
+      </div>
+    </form>
+  </dialog>
+
   <script id="report" type="application/json"><!-- REPORT_DATA --></script>
   <script>
     'use strict';
@@ -118,6 +159,18 @@
     const cases = byId('cases');
     const reference = byId('reference');
     const versions = Object.keys(report.versions);
+    const editor = report.editor;
+    let draft = editor?.config;
+    let saved = JSON.stringify(draft);
+    let busy = false;
+    let buildEdit;
+    const fieldNames = {
+      batch_heading: '推荐标题', qualifications: '硬性条件', verification: '待核实',
+      tags: '通过理由', reasons: '推荐依据', interview: '面试重点', resume_download: '简历链接文案',
+      heading: '标题', missing_heading: '补充项标题', next_step: '下一步文案',
+      max_responsibilities: '最多展示几条职责', tags_per_line: '每行最多展示几个标签',
+      max_reasons: '最多展示几条推荐依据', max_interview_items: '最多展示几条面试重点',
+    };
     const labels = { pass: '通过', fail: '检查失败', error: '渲染异常', unavailable: '无法回放' };
 
     function element(tag, text, className) {
@@ -144,19 +197,38 @@
       node.append(line.slice(offset));
     }
 
-    function bubble(message) {
+    function bubble(row, editable) {
       const content = element('div', null, 'bubble');
-      for (const raw of message.split('\n')) {
+      const fields = new Map(editable ? row.editable_lines || [] : []);
+      const shown = new Set();
+      for (const [index, raw] of row.message.split('\n').entries()) {
         const line = raw.trim();
-        if (!line) continue;
+        if (!line) {
+          const spacer = element('div', null, 'blank-line');
+          spacer.setAttribute('aria-hidden', 'true');
+          content.append(spacer);
+          continue;
+        }
         if (/^(---+|─+)$/.test(line)) {
           content.append(element('hr'));
           continue;
         }
         const heading = /^#{1,6}\s+/.test(line);
-        const row = element(heading ? 'h3' : 'p');
-        appendInline(row, heading ? line.replace(/^#{1,6}\s+/, '') : line.replace(/^-\s+/, '• '));
-        content.append(row);
+        const paragraph = element(heading ? 'h3' : 'p');
+        const display = heading ? line.replace(/^#{1,6}\s+/, '') : line.replace(/^-\s+/, '• ');
+        const path = fields.get(index);
+        if (path && !shown.has(path)) {
+          shown.add(path);
+          const button = element('button', null, 'edit-line');
+          button.type = 'button';
+          button.title = '编辑这段展示';
+          appendInline(button, display);
+          button.addEventListener('click', () => edit(path));
+          paragraph.append(button);
+        } else {
+          appendInline(paragraph, display);
+        }
+        content.append(paragraph);
       }
       return content;
     }
@@ -178,7 +250,22 @@
 
       const chat = element('div', null, 'chat');
       chat.append(element('div', '招聘娜', 'bot'));
-      chat.append(row.message ? bubble(row.message) : element('p', row.status === 'unavailable' ? '此版本没有可独立回放的渲染入口。' : '这个样例未生成回复。', 'subtle'));
+      const editable = version === '当前' && editor;
+      if (editable && row.editable_lines?.some(([, path]) => path.startsWith('candidate_recommendation.section.'))) {
+        const tools = element('div', null, 'card-tools');
+        const spacing = draft.candidate_recommendation.blank_lines_between_sections;
+        const toggle = element('button', '段间空行 · ' + spacing + ' 行');
+        toggle.type = 'button';
+        toggle.setAttribute('aria-pressed', String(Boolean(spacing)));
+        toggle.addEventListener('click', () => {
+          const copy = structuredClone(draft);
+          copy.candidate_recommendation.blank_lines_between_sections = 1 - spacing;
+          updateDraft(copy);
+        });
+        tools.append(toggle);
+        chat.append(tools);
+      }
+      chat.append(row.message ? bubble(row, editable) : element('p', row.status === 'unavailable' ? '此版本没有可独立回放的渲染入口。' : '这个样例未生成回复。', 'subtle'));
       card.append(chat);
       if (row.issues.length) {
         const list = element('ul', null, 'issues');
@@ -195,6 +282,120 @@
         card.append(source);
       }
       return card;
+    }
+
+    function setEditorStatus(message, error = false) {
+      const status = byId('editor-status');
+      status.textContent = message;
+      status.classList.toggle('error', error);
+    }
+
+    function updateButtons() {
+      const dirty = JSON.stringify(draft) !== saved;
+      byId('save-yaml').disabled = busy || !dirty;
+      byId('discard').disabled = busy || !dirty;
+      byId('apply-edit').disabled = busy;
+    }
+
+    async function sendDraft(endpoint, config) {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Studio-Token': editor.token },
+        body: JSON.stringify({ config, revision: editor.revision }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || '工作台请求失败。');
+      return data;
+    }
+
+    async function updateDraft(config, endpoint = '/preview', inDialog = false) {
+      if (busy) return;
+      busy = true;
+      updateButtons();
+      setEditorStatus(endpoint === '/save' ? '正在复核 100 组样例…' : '正在用实际渲染器生成回复…');
+      try {
+        const data = await sendDraft(endpoint, config);
+        report.versions = data.report.versions;
+        report.comparisons = data.report.comparisons;
+        draft = config;
+        if (endpoint === '/save') {
+          editor.revision = data.revision;
+          saved = JSON.stringify(draft);
+        }
+        if (inDialog) byId('edit-dialog').close();
+        render();
+        const metrics = report.versions['当前'].metrics;
+        const result = metrics.passed + '/' + metrics.total + ' 组通过。';
+        setEditorStatus(
+          (endpoint === '/save' ? '已保存到本地 YAML。' : JSON.stringify(draft) === saved ? '已恢复本地 YAML。' : '草稿预览，尚未保存。') + result,
+          metrics.passed !== metrics.total,
+        );
+      } catch (error) {
+        if (inDialog) {
+          byId('edit-error').textContent = error.message;
+          byId('edit-error').hidden = false;
+        }
+        setEditorStatus(error.message, true);
+      } finally {
+        busy = false;
+        updateButtons();
+      }
+    }
+
+    function inputField(container, name, value, max) {
+      const label = element('label', fieldNames[name] || name);
+      const input = element('input');
+      input.type = typeof value === 'number' ? 'number' : 'text';
+      input.required = true;
+      input.value = String(value);
+      if (input.type === 'number') {
+        input.min = '1';
+        input.max = String(max);
+      } else {
+        input.maxLength = max;
+      }
+      label.append(input);
+      container.append(label);
+      return input;
+    }
+
+    function edit(path) {
+      if (busy) return;
+      const [group, key, subkey] = path.split('.');
+      const config = draft[group];
+      const fields = byId('edit-fields');
+      fields.replaceChildren();
+      byId('edit-error').hidden = true;
+      if (key === 'section') {
+        const labelKey = subkey === 'qualification' ? 'qualifications' : subkey;
+        const input = inputField(fields, labelKey, config.labels[labelKey], 24);
+        const label = element('label', '区块位置');
+        const position = element('select');
+        populate(position, config.sections.map((section, index) => [
+          String(index),
+          (index + 1) + ' · ' + config.labels[section === 'qualification' ? 'qualifications' : section],
+        ]));
+        position.value = String(config.sections.indexOf(subkey));
+        label.append(position);
+        fields.append(label);
+        const limitKey = { reasons: 'max_reasons', interview: 'max_interview_items' }[subkey];
+        const limit = limitKey && inputField(fields, limitKey, config[limitKey], subkey === 'reasons' ? 6 : 8);
+        buildEdit = (copy) => {
+          const next = copy[group];
+          next.labels[labelKey] = input.value.trim();
+          next.sections.splice(next.sections.indexOf(subkey), 1);
+          next.sections.splice(Number(position.value), 0, subkey);
+          if (limit) next[limitKey] = Number(limit.value);
+        };
+      } else {
+        const value = subkey ? config[key][subkey] : config[key];
+        const input = inputField(fields, subkey || key, value, typeof value === 'number' ? 8 : group === 'candidate_recommendation' ? 24 : 180);
+        buildEdit = (copy) => {
+          const next = subkey ? copy[group][key] : copy[group];
+          next[subkey || key] = typeof value === 'number' ? Number(input.value) : input.value.trim();
+        };
+      }
+      byId('edit-dialog').showModal();
     }
 
     function showCases() {
@@ -238,6 +439,26 @@
     }
     byId('desktop').addEventListener('click', () => width(false));
     byId('mobile').addEventListener('click', () => width(true));
+    if (editor) {
+      byId('page-hint').textContent = '点卡片里的文字或段间空行，预览改动后保存到本地 YAML。';
+      byId('editor-bar').hidden = false;
+      setEditorStatus('正在显示本地 YAML。右侧 Git 对照保留原样。');
+      byId('edit-form').addEventListener('submit', (event) => {
+        event.preventDefault();
+        if (busy) return;
+        const copy = structuredClone(draft);
+        buildEdit(copy);
+        updateDraft(copy, '/preview', true);
+      });
+      byId('cancel-edit').addEventListener('click', () => byId('edit-dialog').close());
+      byId('save-yaml').addEventListener('click', () => updateDraft(draft, '/save'));
+      byId('discard').addEventListener('click', () => updateDraft(JSON.parse(saved)));
+      window.addEventListener('beforeunload', (event) => {
+        if (JSON.stringify(draft) === saved) return;
+        event.preventDefault();
+        event.returnValue = '';
+      });
+    }
     render();
   </script>
 </body>

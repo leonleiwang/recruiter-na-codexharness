@@ -1,6 +1,8 @@
 version: 1.0.0
 
 candidate_recommendation:
+  batch_heading: 本批推荐
+  blank_lines_between_sections: 0
   sections:
     - qualification
     - verification

@@ -28,17 +28,22 @@ def _budget(value: Any, location: str, minimum: int, maximum: int) -> None:
         raise ValueError(f"Invalid presentation budget for {location}")
 
 
-def load_config(path: str | Path = DEFAULT_PATH) -> dict[str, Any]:
+def validate_config(data: Any) -> dict[str, Any]:
     config = _keys(
-        yaml.safe_load(Path(path).read_text(encoding="utf-8")),
+        data,
         {"version", "candidate_recommendation", "requirement_collection", "jd_confirmation", "recruitment_progress"},
         "root",
     )
     if not isinstance(config["version"], str) or not re.fullmatch(r"[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}", config["version"]):
         raise ValueError("Invalid presentation version")
+    candidate = config["candidate_recommendation"]
+    if isinstance(candidate, dict):
+        candidate = {"batch_heading": "本批推荐", "blank_lines_between_sections": 0, **candidate}
     candidate = _keys(
-        config["candidate_recommendation"], {"sections", "max_reasons", "max_interview_items", "labels"}, "candidate_recommendation",
+        candidate, {"sections", "max_reasons", "max_interview_items", "labels", "batch_heading",
+                    "blank_lines_between_sections"}, "candidate_recommendation",
     )
+    _budget(candidate["blank_lines_between_sections"], "blank_lines_between_sections", 0, 1)
     sections = candidate["sections"]
     if (not isinstance(sections, list) or len(sections) != len(CANDIDATE_SECTIONS)
             or not all(isinstance(section, str) for section in sections) or set(sections) != CANDIDATE_SECTIONS):
@@ -48,7 +53,7 @@ def load_config(path: str | Path = DEFAULT_PATH) -> dict[str, Any]:
     labels = _keys(
         candidate["labels"], {"qualifications", "verification", "tags", "reasons", "interview", "resume_download"}, "candidate labels",
     )
-    for key, label in labels.items():
+    for key, label in (*labels.items(), ("batch_heading", candidate["batch_heading"])):
         _label(label, key, 24)
         if re.search(r"[\\`*_\[\]<>|~]", label):
             raise ValueError(f"Invalid Markdown syntax in presentation label {key}")
@@ -59,7 +64,11 @@ def load_config(path: str | Path = DEFAULT_PATH) -> dict[str, Any]:
     _budget(jd["tags_per_line"], "tags_per_line", 1, 8)
     for key, value in (*intake.items(), *progress.items(), ("heading", jd["heading"]), ("next_step", jd["next_step"])):
         _label(value, key)
-    return config
+    return {**config, "candidate_recommendation": candidate}
+
+
+def load_config(path: str | Path = DEFAULT_PATH) -> dict[str, Any]:
+    return validate_config(yaml.safe_load(Path(path).read_text(encoding="utf-8")))
 
 
 CONFIG = load_config(os.environ.get("RECRUITER_PRESENTATION_CONFIG") or DEFAULT_PATH)

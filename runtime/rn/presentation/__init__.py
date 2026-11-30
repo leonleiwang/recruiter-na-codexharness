@@ -31,6 +31,7 @@ _STATUS_LABELS = {
 class RenderedReply:
     kind: ReplyKind
     message: str
+    editable_lines: tuple[tuple[int, str], ...] = ()
 
     def as_payload(self) -> dict[str, Any]:
         return {
@@ -194,7 +195,9 @@ def render_candidate_batch(title: str, batch: Sequence[Mapping[str, Any]], *,
     config = CONFIG["candidate_recommendation"]
     labels = config["labels"]
     links = download_links or {}
-    lines = [f"### 👥 {_text(title) or '当前岗位'}｜本批推荐 {len(batch)} 人", ""]
+    lines = [f"### 👥 {_text(title) or '当前岗位'}｜{config['batch_heading']} {len(batch)} 人", ""]
+    editable = [(0, "candidate_recommendation.batch_heading")]
+    blank_lines = [""] * config["blank_lines_between_sections"]
     for index, item in enumerate(batch, 1):
         card = _candidate_card(item, links.get(str(item.get("candidate_id") or "")))
         lines.extend(["---", ""] if index == 1 else ["", "────────────", ""])
@@ -209,13 +212,22 @@ def render_candidate_batch(title: str, batch: Sequence[Mapping[str, Any]], *,
             "reasons": f"{labels['reasons']}：" + "；".join(card.reasons[:config["max_reasons"]]) if card.reasons else "",
             "interview": f"**{labels['interview']}：**\n" + _numbered(card.interview[:config["max_interview_items"]]) if card.interview else "",
         }
-        lines.extend(sections[key] for key in config["sections"] if sections[key])
-        lines.extend(["", f"[{labels['resume_download']}]({card.download_url})"
-                      if card.download_url else "个人简历暂不可下载，请联系 HR"])
+        visible = [key for key in config["sections"] if sections[key]]
+        for position, key in enumerate(visible):
+            if position:
+                lines.extend(blank_lines)
+            editable.append((len(lines), f"candidate_recommendation.section.{key}"))
+            lines.extend(sections[key].split("\n"))
+        lines.append("")
+        if card.download_url:
+            editable.append((len(lines), "candidate_recommendation.labels.resume_download"))
+            lines.append(f"[{labels['resume_download']}]({card.download_url})")
+        else:
+            lines.append("个人简历暂不可下载，请联系 HR")
     lines.extend(["", "---", "", candidate_actions(len(batch))])
     if notice:
         lines.extend(["", notice])
-    return RenderedReply("candidate_recommendation", "\n".join(lines))
+    return RenderedReply("candidate_recommendation", "\n".join(lines), tuple(editable))
 
 
 def render_intake(title: str, match_status: str, missing_labels: Sequence[str], *,
@@ -232,7 +244,9 @@ def render_intake(title: str, match_status: str, missing_labels: Sequence[str], 
         opening = "这次按新岗位采集招聘需求。"
     lines = [opening, f"{config['missing_heading']}：", *(f"- {_text(label)}" for label in missing_labels),
              "", config["next_step"]]
-    return RenderedReply("requirement_collection", "\n".join(lines))
+    return RenderedReply("requirement_collection", "\n".join(lines), (
+        (1, "requirement_collection.missing_heading"), (len(lines) - 1, "requirement_collection.next_step"),
+    ))
 
 
 def render_progress(rows: Sequence[ProgressRow]) -> RenderedReply:
@@ -249,7 +263,9 @@ def render_progress(rows: Sequence[ProgressRow]) -> RenderedReply:
             details.append("已有新简历进入，可继续推荐")
         lines.append("｜".join(details))
     lines.extend(["", config["next_step"]])
-    return RenderedReply("recruitment_progress", "\n".join(lines))
+    return RenderedReply("recruitment_progress", "\n".join(lines), (
+        (0, "recruitment_progress.heading"), (len(lines) - 1, "recruitment_progress.next_step"),
+    ))
 
 
 def render_selection(name: str, *, changed: bool = False, resume_unavailable: bool = False) -> RenderedReply:
@@ -262,6 +278,7 @@ def render_selection(name: str, *, changed: bool = False, resume_unavailable: bo
 
 def render_jd_confirmation(jd: Mapping[str, Any]) -> RenderedReply:
     config = CONFIG["jd_confirmation"]
+    editable = [(0, "jd_confirmation.heading")]
     title, location, salary = _text(jd.get("title")), _text(jd.get("location")), _text(jd.get("salary_range"))
     lines = [
         f"### 📄 {config['heading']}",
@@ -270,6 +287,7 @@ def render_jd_confirmation(jd: Mapping[str, Any]) -> RenderedReply:
     if jd.get("profile_inherited"):
         lines.append("- 已使用公司标准岗位画像补全通用能力与经验要求。")
     if jd.get("responsibilities"):
+        editable.append((sum(line.count("\n") + 2 for line in lines), "jd_confirmation.max_responsibilities"))
         lines.append("- 核心职责：" + "；".join(map(_text, jd["responsibilities"][:config["max_responsibilities"]])))
     elif jd.get("profile_context"):
         context = str(jd["profile_context"]).strip()
@@ -279,6 +297,7 @@ def render_jd_confirmation(jd: Mapping[str, Any]) -> RenderedReply:
         lines.append("- 岗位职责：需求未提供，已按同岗位 JD 模板给出参考措辞，需确认。")
     tags = list(map(_text, jd.get("screening_tag_names") or []))
     if tags:
+        editable.append((sum(line.count("\n") + 2 for line in lines), "jd_confirmation.tags_per_line"))
         width = config["tags_per_line"]
         rows = ["- " + "、".join(tags[i:i + width]) for i in range(0, len(tags), width)]
         lines.append(f"**本次全部匹配标签（{len(tags)}项）**\n" + "\n".join(rows))
@@ -294,4 +313,6 @@ def render_jd_confirmation(jd: Mapping[str, Any]) -> RenderedReply:
     if hard:
         lines.append("- 额外硬要求：" + "；".join(hard))
     lines.extend(["这里显示 JD 摘要。完整 JD 包含岗位职责和任职要求。", config["next_step"]])
-    return RenderedReply("jd_confirmation", "\n\n".join(lines))
+    message = "\n\n".join(lines)
+    editable.append((message.count("\n"), "jd_confirmation.next_step"))
+    return RenderedReply("jd_confirmation", message, tuple(editable))
