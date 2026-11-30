@@ -13,7 +13,7 @@ if ! command -v node >/dev/null 2>&1 || [[ "$(node -p 'Number(process.versions.n
   curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
   apt-get install -y nodejs
 fi
-CODEX_PREFIX="/opt/recruiter-na/codex-cli/${CODEX_VERSION}"
+CODEX_PREFIX="/opt/recruiter-na-codex-cli/${CODEX_VERSION}"
 CODEX_CMD="$CODEX_PREFIX/node_modules/.bin/codex"
 install -d -m 0755 "$CODEX_PREFIX"
 npm install --prefix "$CODEX_PREFIX" --no-audit --no-fund --ignore-scripts --save-exact "@openai/codex@${CODEX_VERSION}"
@@ -41,8 +41,7 @@ if [[ ! -f "$HOME_DIR/config.toml" ]]; then
   esac
 fi
 if [[ ! -f /etc/recruiter-na/recruiter-na.env ]]; then
-  umask 077
-  sed "s|^CODEX_BIN=.*|CODEX_BIN=$CODEX_CMD|" "$APP/deploy/recruiter-na.env.example" > /etc/recruiter-na/recruiter-na.env
+  (umask 077; sed "s|^CODEX_BIN=.*|CODEX_BIN=$CODEX_CMD|" "$APP/deploy/recruiter-na.env.example" > /etc/recruiter-na/recruiter-na.env)
 fi
 cp "$APP/deploy/recruiter-na.service" /etc/systemd/system/recruiter-na.service
 mkdir -p "$APP/workspace/runs" "$APP/workspace/reports" "$APP/workspace/.host-progress"

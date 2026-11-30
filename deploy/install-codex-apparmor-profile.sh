@@ -18,31 +18,34 @@ if [[ -z "$WRAPPER" ]]; then
 fi
 
 find_native_codex() {
-  local wrapper="$1" root="" candidate=""
-  if file -L "$wrapper" 2>/dev/null | grep -q 'ELF '; then
-    realpath "$wrapper"
-    return 0
+  local resolved scope candidate
+  local -a candidates=()
+  resolved="$(realpath "$1")"
+  if file "$resolved" 2>/dev/null | grep -q 'ELF '; then
+    printf '%s\n' "$resolved"
+    return
   fi
-  if command -v npm >/dev/null 2>&1; then
-    root="$(npm root -g 2>/dev/null || true)"
-    if [[ -n "$root" && -d "$root/@openai/codex" ]]; then
-      candidate="$(find "$root/@openai/codex" -type f -path '*/vendor/*/codex/codex' -perm -111 -print -quit 2>/dev/null || true)"
-      if [[ -z "$candidate" ]]; then
-        candidate="$(find "$root/@openai" -type f -path '*/codex/*/codex' -perm -111 -print -quit 2>/dev/null || true)"
+  # Follow the supplied npm wrapper into its own package tree. The global
+  # npm directory may contain a different Codex used by another service.
+  case "$resolved" in
+    */node_modules/@openai/codex/bin/codex.js)
+      scope="${resolved%/codex/bin/codex.js}"
+      while IFS= read -r -d '' candidate; do
+        candidates+=("$candidate")
+      done < <(find "$scope" -type f -name codex -path '*/vendor/*' -perm -111 -print0)
+      if [[ "${#candidates[@]}" -eq 1 ]]; then
+        printf '%s\n' "${candidates[0]}"
+        return
       fi
-    fi
-  fi
-  if [[ -n "$candidate" ]]; then
-    realpath "$candidate"
-    return 0
-  fi
+      ;;
+  esac
   return 1
 }
 
 NATIVE="$(find_native_codex "$WRAPPER" || true)"
-if [[ -z "$NATIVE" || ! -x "$NATIVE" ]]; then
+if [[ -z "$NATIVE" || ! -x "$NATIVE" || ! "$NATIVE" =~ ^/[a-zA-Z0-9/_.@-]+$ ]]; then
   echo "Could not locate the native Codex Linux executable behind: $WRAPPER" >&2
-  echo "Do not disable AppArmor globally. Locate the native binary, then adapt this profile manually." >&2
+  echo "Set CODEX_BIN to the exact native Linux executable if the wrapper is ambiguous or unsupported." >&2
   exit 5
 fi
 
