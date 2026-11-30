@@ -80,22 +80,22 @@ def test_explicit_extra_requirements_are_shown_as_hard_requirements(tmp_path):
 
 
 def test_eligible_certificate_card_never_claims_held_certificate():
-    from rn.hiring_workflow_v5 import _hard_condition_line
-    text = _hard_condition_line({'details': {'certification': {'status': 'eligible_to_apply'}}})
+    item = {'candidate_id': 'synthetic', 'hard_check_summary': {'details': {'certification': {'status': 'eligible_to_apply'}}}}
+    text = _render_candidates(request(), [item])
     assert '未持证' in text and '报考资格' in text and '待核实' in text
     assert '检验资格证✅' not in text
 
 
 def test_pending_exam_card_does_not_claim_held_certificate():
-    from rn.hiring_workflow_v5 import _hard_condition_line
-    text = _hard_condition_line({'details': {'certification': {'status': 'pending_exam'}}})
+    item = {'candidate_id': 'synthetic', 'hard_check_summary': {'details': {'certification': {'status': 'pending_exam'}}}}
+    text = _render_candidates(request(), [item])
     assert '已报名待考' in text
     assert '检验资格证✅' not in text
 
 
 def test_willing_location_is_visible_on_candidate_card():
-    from rn.hiring_workflow_v5 import _hard_condition_line
-    text = _hard_condition_line({'details': {'location': {'status': 'willing'}}})
+    item = {'candidate_id': 'synthetic', 'hard_check_summary': {'details': {'location': {'status': 'willing'}}}}
+    text = _render_candidates(request(), [item])
     assert '工作地点✅（愿意到岗）' in text
 
 

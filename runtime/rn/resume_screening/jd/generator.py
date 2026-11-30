@@ -18,6 +18,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from rn.presentation import render_jd_confirmation
+
 REQUIREMENT_CATEGORIES = ("学历", "专业", "经验", "证书", "技能", "素养", "其他")
 
 _LABELED_REQUIREMENT_RE = re.compile(
@@ -372,36 +374,5 @@ def render_jd_document(jd: dict[str, Any], *, external: bool = False) -> str:
 
 
 def render_jd_summary(jd: dict[str, Any]) -> str:
-    """聊天摘要：告诉用人经理 JD 已生成，完整 JD 见 ``render_jd_document`` 的产物。"""
-    lines = [
-        "### 📄 JD 已整理完成",
-        f"**{jd.get('title') or '招聘岗位'}**｜{jd.get('location') or '地点待定'}｜HC {jd.get('headcount') or '-'}｜{jd.get('salary_range') or '薪资待定'}",
-    ]
-    if jd.get("profile_inherited"):
-        lines.append("- 已使用公司标准岗位画像补全通用能力与经验要求。")
-    if jd.get("responsibilities"):
-        lines.append("- 核心职责：" + "；".join(jd["responsibilities"][:3]))
-    elif jd.get("profile_context"):
-        context = str(jd["profile_context"]).strip()
-        lines.append("- 岗位定位（来自标准画像）：" + (context[:80] + "…" if len(context) > 80 else context))
-    reference = (jd.get("related_template") or {}).get("reference") or {}
-    if not jd.get("responsibilities") and reference.get("responsibilities"):
-        lines.append("- 岗位职责：需求未提供，已按同岗位 JD 模板给出参考措辞，需确认。")
-    tags = jd.get("screening_tag_names") or []
-    if tags:
-        rows = ["- " + "、".join(tags[i:i + 4]) for i in range(0, len(tags), 4)]
-        lines.append(f"**本次全部匹配标签（{len(tags)}项）**\n" + "\n".join(rows))
-        lines.append("以上仅统计简历阶段可核验的能力/经验，不包含只能面试确认的项目。")
-    elif "screening_tag_names" in jd:
-        lines.append("本次JD未解析出可匹配的简历阶段能力/经验标签；面试确认项另列。")
-    elif jd.get("key_experience_skills"):
-        lines.append("- 关键能力/经验：" + "、".join(jd["key_experience_skills"]))
-    interview_tags = jd.get("interview_tag_names") or []
-    if interview_tags:
-        lines.append(f"**面试确认项（{len(interview_tags)}项）**\n- " + "、".join(interview_tags))
-    hard = [x.get("name") for x in jd.get("hard_requirements") or [] if x.get("gate_type") == "HARD_GATE"]
-    if hard:
-        lines.append("- 额外硬要求：" + "；".join(hard[:5]))
-    lines.append("\n完整 JD（岗位职责 + 任职要求）已写入 `jd.md`，可直接复制发布。")
-    lines.append("\n回复 **“开始筛选”**，我会按这次招聘需求对相关候选人完成评估并推荐前三名；需要调整 JD，直接告诉我修改内容即可。")
-    return "\n\n".join(lines)
+    """Compatibility entry point for a hiring-manager chat summary."""
+    return render_jd_confirmation(jd).message

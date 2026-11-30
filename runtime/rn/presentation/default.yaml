@@ -1,0 +1,32 @@
+version: 1.0.0
+
+candidate_recommendation:
+  sections:
+    - qualification
+    - verification
+    - tags
+    - reasons
+    - interview
+  max_reasons: 2
+  max_interview_items: 2
+  labels:
+    qualifications: 硬性条件
+    verification: 待核实
+    tags: 通过理由
+    reasons: 推荐依据
+    interview: 面试重点
+    resume_download: 下载个人简历
+
+requirement_collection:
+  missing_heading: 还需要补充
+  next_step: 可以一次性回复，已经说明过的内容不用重复。
+
+jd_confirmation:
+  heading: JD 已整理完成
+  max_responsibilities: 3
+  tags_per_line: 4
+  next_step: 回复 **“开始筛选”**，我会按这次招聘需求对相关候选人完成评估并推荐前三名；需要调整 JD，直接告诉我修改内容即可。
+
+recruitment_progress:
+  heading: 我的招聘进展
+  next_step: 需要继续某个需求，直接说岗位名或需求编号，再加「继续」或「换一批」。

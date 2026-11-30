@@ -11,7 +11,11 @@ from rn.progress import emit_progress
 from rn.resume_screening.decision.screening_v5 import UnsupportedScreeningPolicy
 from rn.resume_screening.analysis.jd_card_tags import jd_tag_groups
 from rn.resume_screening.decision.criteria_adapter_v5 import build_actual_criteria, supports_inspection_technician
-from rn.resume_screening.jd.generator import build_request_jd, render_jd_summary
+from rn.resume_screening.jd.generator import build_request_jd
+from rn.presentation import (
+    ProgressRow, RenderedReply, candidate_actions, render_candidate_batch,
+    render_intake, render_jd_confirmation, render_progress, render_selection, status_label,
+)
 from rn.resume_delivery import ResumeDeliveryError
 
 
@@ -42,14 +46,6 @@ def _contact_reference(text: str, contact: dict[str, Any]) -> bool:
 BASIC_REQUIRED = ["position_title", "department", "headcount", "location", "salary_range", "urgency", "extra_hard_requirements"]
 NO_PROFILE_REQUIRED = ["core_responsibilities", "hard_requirements", "key_experience_skills", "bonus_points"]
 ACTIVE_INPUT_STATUSES = {"DRAFT", "JD_READY", "SCREENING", "EVALUATION_PENDING", "CANDIDATES_READY", "REVIEWING_CANDIDATES", "WAITING_HR_SOURCING", "NEW_CANDIDATES_AVAILABLE", "PAUSED"}
-
-STATUS_LABELS = {
-    "DRAFT": "需求待补充", "JD_READY": "JD待确认", "SCREENING": "正在筛选",
-    "CANDIDATES_READY": "候选人已就绪", "REVIEWING_CANDIDATES": "候选人评审中",
-    "EVALUATION_PENDING": "候选人评估待重试",
-    "WAITING_HR_SOURCING": "等待HR寻源", "NEW_CANDIDATES_AVAILABLE": "有新候选人可筛",
-    "SELECTED": "已选中候选人", "PAUSED": "已暂停", "CANCELLED": "已取消", "CLOSED": "已关闭",
-}
 
 FIELD_LABELS = {
     "position_title": "岗位名称",
@@ -201,54 +197,15 @@ def _merge_analysis(request: dict[str, Any], analysis: dict[str, Any]) -> dict[s
     return payload
 
 
-def _missing_prompt(request: dict[str, Any]) -> str:
-    missing = _missing_fields(request)
+def _intake_reply(request: dict[str, Any]) -> RenderedReply:
     match = (request.get("request") or {}).get("profile_match") or {}
-    lines = []
-    if match.get("status") == "MATCHED":
-        lines.append(f"已匹配公司标准岗位画像 **{request.get('profile_name') or request.get('position_title') or ''}**，通用能力/经验不用你重复填写。")
-    elif match.get("status") == "AMBIGUOUS":
-        question = str(match.get("clarifying_question") or "请补充一个能区分岗位方向的关键信息。")
-        return "当前需求可能对应多个标准岗位画像，为避免误套画像，我只确认一个关键点：\n\n" + question
-    elif match.get("status") == "UNAVAILABLE":
-        lines.append("标准画像语义匹配暂不可用，我不会用关键词猜测；这次按新岗位完整采集信息。")
-    else:
-        lines.append("当前需求未匹配到现有标准岗位画像，这次按新岗位完整采集信息。")
-    lines += ["还需要补充："] + [f"- {FIELD_LABELS.get(key, key)}" for key in missing]
-    lines.append("\n可以一次性回复，已经说明过的内容不用重复。")
-    return "\n".join(lines)
+    labels = [FIELD_LABELS[key] for key in _missing_fields(request)]
+    return render_intake(request.get("position_title") or "", match.get("status") or "", labels,
+                         question=match.get("clarifying_question") or "")
 
 
-def _display_items(rows: Any, limit: int = 4) -> str:
-    out = []
-    for row in (rows or [])[:limit]:
-        if isinstance(row, dict):
-            item = str(row.get("item") or row.get("criterion") or "").strip()
-            reason = str(row.get("reason") or row.get("evidence") or row.get("detail") or "").strip()
-            text = f"{item}（{reason}）" if item and reason else (item or reason)
-        else:
-            text = str(row).strip()
-        if text:
-            out.append(text)
-    return "；".join(out)
-
-
-def _numbered_items(rows: Any, limit: int = 4) -> list[str]:
-    rendered = _display_items(rows, limit)
-    if not rendered:
-        return []
-    numerals = "①②③④"
-    return [f"{numerals[index]} {item}" for index, item in enumerate(rendered.split("；"))]
-
-
-def _interview_items(rows: Any, limit: int = 4) -> list[str]:
-    out = []
-    for row in (rows or [])[:limit]:
-        label = str(row.get("item") or row.get("criterion") or "").strip() if isinstance(row, dict) else str(row).strip()
-        direction = str(row.get("question_direction") or "围绕实际经历提问").strip() if isinstance(row, dict) else "围绕实际经历提问"
-        if label:
-            out.append(f"{'①②③④'[len(out)]} {direction}（{label}）")
-    return out
+def _missing_prompt(request: dict[str, Any]) -> str:
+    return _intake_reply(request).message
 
 
 def _latest_batch(request: dict[str, Any], shown: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -259,78 +216,16 @@ def _latest_batch(request: dict[str, Any], shown: list[dict[str, Any]]) -> list[
     return [by_id[cid] for cid in ids if cid in by_id]
 
 
-_HARD_LABEL_FIELDS = (("education", "学历"), ("certification", "检验资格证"), ("location", "工作地点"))
-_HARD_PASS_STATUSES = {"matched", "valid", "match"}
-_HARD_FAIL_STATUSES = {"not_matched", "expired", "none", "refused"}
-
-
-def _hard_condition_line(hard_summary: Any) -> str:
-    """资格门槛单独一行展示；它们不是「符合标签」，也不进命中率。"""
-    details = (hard_summary or {}).get("details") or {}
-    if not details:
-        return ""
-    bits = []
-    for key, label in _HARD_LABEL_FIELDS:
-        status = str((details.get(key) or {}).get("status") or "")
-        if key == "certification" and status == "eligible_to_apply":
-            bits.append("检验资格证：具备报考资格（待核实、未持证）")
-        elif key == "certification" and status == "pending_exam":
-            bits.append("检验资格证：已报名待考（未持证）")
-        elif key == "location" and status == "willing":
-            bits.append("工作地点✅（愿意到岗）")
-        elif status in _HARD_PASS_STATUSES:
-            bits.append(f"{label}✅")
-        elif status in _HARD_FAIL_STATUSES:
-            bits.append(f"{label}❌")
-        elif status == "unknown":
-            bits.append(f"{label}待核实")
-    return "**硬性条件：** " + "、".join(bits) if bits else ""
-
-
-def _render_candidates(request: dict[str, Any], batch: list[dict[str, Any]], *, download_links: dict[str, str] | None = None) -> str:
+def _candidate_reply(request: dict[str, Any], batch: list[dict[str, Any]], *,
+                     download_links: dict[str, str] | None = None) -> RenderedReply:
     pending = (request.get("request") or {}).get("pending_evaluations") or []
-    notice = (f"另有 {len(pending)} 位候选人因技术问题尚未完成评估，当前评估尚未结束。"
-              "可回复「重试未完成的候选人」，或请 HR 人工核实。") if pending else ""
-    if not batch and pending:
-        return notice
-    if not batch:
-        return "当前简历库中与这个招聘需求相关、且尚未推荐过的候选人已经全部推荐完了。该需求已进入 **等待 HR 寻源** 状态；后续有新简历进入后可以继续推荐。"
-    lines = [f"### 👥 {request.get('position_title') or '当前岗位'}｜本批推荐 {len(batch)} 人", ""]
-    for idx, item in enumerate(batch, 1):
-        lines.extend((["---", ""] if idx == 1 else ["", "────────────", ""]))
-        readiness = "⚠️ 通过（需确认）" if item.get("readiness") == "needs_verification" else "✅ 可直接推荐"
-        lines.append(f"**{idx}. {item.get('name') or item.get('candidate_id')}**｜{readiness}")
-        summary = item.get("summary") or {}
-        bits = [str(x) for x in [summary.get("current_position"), summary.get("degree"), (f"{summary.get('total_work_years')}年经验" if summary.get("total_work_years") not in (None, "", 0) else ""), summary.get("location")] if x]
-        if bits:
-            lines.append("｜".join(bits))
-        tag_total = int(item.get("applicable_tag_count") or 0)
-        tag_summary = f"简历阶段符合标签：{int(item.get('matched_tag_count') or 0)}/{tag_total}" if tag_total else "已按本次岗位标签完成筛选"
-        if not tag_total and item.get("tag_match_source") == "resume_screening_jd_rules":
-            tag_summary = "本次JD未解析出可匹配的能力/经验标签"
-        if tag_total:
-            names = item.get("matched_tag_names")
-            detail = "历史记录未保存标签明细" if names is None else ("、".join(names) or "暂无已确认命中标签")
-            tag_summary += f"（{detail}）"
-        lines.append(f"**通过理由：** {tag_summary}")
-        hard_line = _hard_condition_line(item.get("hard_check_summary"))
-        if hard_line:
-            lines.append(hard_line)
-        reasons = item.get("recommendation_reasons") or []
-        if reasons:
-            lines.append("推荐依据：" + "；".join(str(x) for x in reasons[:3]))
-        verification = _numbered_items(item.get("needs_verification"), 4)
-        if verification:
-            lines.append("**待核实：**\n" + "\n".join(verification))
-        interview = _interview_items(item.get("interview_focus"), 4)
-        if interview:
-            lines.append("**面试重点：**\n" + "\n".join(interview))
-        link = (download_links or {}).get(str(item.get("candidate_id") or ""))
-        lines.extend(["", f"[下载个人简历]({link})" if link else "个人简历暂不可下载，请联系 HR"])
-    lines.append("\n---\n\n不合适可回复 **「换一批」**；看中某人可回复 **「选第1个/第2个/第3个」** 或直接说名字。")
-    if notice:
-        lines.append("\n" + notice)
-    return "\n".join(lines)
+    return render_candidate_batch(request.get("position_title") or "", batch,
+                                  pending_count=len(pending), download_links=download_links)
+
+
+def _render_candidates(request: dict[str, Any], batch: list[dict[str, Any]], *,
+                       download_links: dict[str, str] | None = None) -> str:
+    return _candidate_reply(request, batch, download_links=download_links).message
 
 
 class HiringManagerWorkflow:
@@ -346,7 +241,7 @@ class HiringManagerWorkflow:
         self.delivery = delivery_service
         self.downloads = download_service
 
-    def _render_candidates(self, request: dict[str, Any], batch: list[dict[str, Any]]) -> str:
+    def _candidate_reply(self, request: dict[str, Any], batch: list[dict[str, Any]]) -> RenderedReply:
         links = {}
         if self.downloads is not None:
             from rn.resume_downloads import DownloadDenied
@@ -356,7 +251,7 @@ class HiringManagerWorkflow:
                     links[cid] = self.downloads.url_for(request, cid)
                 except (DownloadDenied, OSError, RuntimeError, ValueError):
                     _diagnose("resume_download_unavailable")
-        return _render_candidates(request, batch, download_links=links)
+        return _candidate_reply(request, batch, download_links=links)
 
     def _latest(self, owner: str) -> dict[str, Any] | None:
         return (self.requests.focused_for_owner(owner, statuses=ACTIVE_INPUT_STATUSES)
@@ -366,9 +261,10 @@ class HiringManagerWorkflow:
         shown = set(request.get("recommended_candidate_ids") or [])
         rows = [row for row in request.get("ranking") or [] if row.get("candidate_id") in shown]
         batch = _latest_batch(request, rows)
+        reply = self._candidate_reply(request, batch) if batch else RenderedReply(
+            "candidate_recommendation", "这个需求目前还没有已推荐候选人，请先完成需求并开始筛选。")
         return {"handled": True, "request_id": request["request_id"], "state": request["status"],
-                "candidates": batch, "message": self._render_candidates(request, batch) if batch
-                else "这个需求目前还没有已推荐候选人，请先完成需求并开始筛选。"}
+                "candidates": batch, **reply.as_payload()}
 
     def _request_from_text(self, owner: str, text: str) -> dict[str, Any] | None:
         items = self.requests.list_for_owner(owner, statuses=ACTIVE_INPUT_STATUSES, limit=50)
@@ -402,7 +298,7 @@ class HiringManagerWorkflow:
         criteria = build_actual_criteria(request, profile) if supports_inspection_technician(request, profile) else None
         jd.update(jd_tag_groups(jd, criteria))
         request = self.requests.update_for_owner(owner, request["request_id"], jd=jd, status="JD_READY", event_type="JD_READY")
-        return {"handled": True, "request_id": request["request_id"], "state": "JD_READY", "message": render_jd_summary(jd)}
+        return {"handled": True, "request_id": request["request_id"], "state": "JD_READY", **render_jd_confirmation(jd).as_payload()}
 
     def _start(self, owner: str, text: str, conversation_id: str) -> dict[str, Any]:
         emit_progress("PROFILE_MATCH", "正在判断这次招聘需求是否匹配公司标准岗位画像…")
@@ -431,7 +327,7 @@ class HiringManagerWorkflow:
             request["profile_name"] = getattr(profile, "name", "")
         if not _missing_fields(request):
             return self._complete_intake(owner, request)
-        return {"handled": True, "request_id": request["request_id"], "state": "DRAFT", "message": _missing_prompt(request)}
+        return {"handled": True, "request_id": request["request_id"], "state": "DRAFT", **_intake_reply(request).as_payload()}
 
     def _restart(self, owner: str, request: dict[str, Any]) -> dict[str, Any]:
         self.requests.update_for_owner(owner, request["request_id"], status="CANCELLED", event_type="REQUEST_RESTARTED")
@@ -498,20 +394,25 @@ class HiringManagerWorkflow:
                 "handled": True, "request_id": request["request_id"], "state": "SELECTED",
                 "message": "当前已选候选人保持不变。请从本次已推荐的候选人中说明想改选的人。",
             }
-        selected = self.requests.select_candidate(owner, request["request_id"], str(target["candidate_id"]))
-        selected = self._set_candidate_contact_status(owner, selected, target, "AWAITING_CONFIRMATION", "CANDIDATE_SELECTION_CORRECTED")
-        result = {
-            "handled": True, "request_id": request["request_id"], "state": "SELECTED",
-            "message": f"已将已选候选人改为 **{target.get('name') or target.get('candidate_id')}**。后续面试/录用仍由 HR 与业务流程确认。",
-        }
+        return self._select_candidate(owner, request, target, changed=True)
+
+    def _select_candidate(self, owner: str, request: dict[str, Any], target: dict[str, Any], *,
+                          changed: bool = False) -> dict[str, Any]:
+        candidate_id = str(target["candidate_id"])
+        selected = self.requests.select_candidate(owner, request["request_id"], candidate_id)
+        event = "CANDIDATE_SELECTION_CORRECTED" if changed else "CANDIDATE_CONTACT_PENDING_HR"
+        selected = self._set_candidate_contact_status(owner, selected, target, "AWAITING_CONFIRMATION", event)
+        result = {"handled": True, "request_id": request["request_id"], "state": selected["status"]}
+        unavailable = False
         if self.delivery is not None:
             try:
                 result["resume_delivery"] = self.delivery.prepare(selected)
             except ResumeDeliveryError as exc:
                 _diagnose("resume_delivery_failed", request=request.get("request_id"),
-                          candidate=selected.get("selected_candidate_id"),
-                          reason=str(exc) or type(exc).__name__)
-                result["message"] += " 简历原件暂未准备完成，HR 将协助补发。"
+                          candidate=candidate_id, reason=str(exc) or type(exc).__name__)
+                unavailable = True
+        result.update(render_selection(target.get("name") or "", changed=changed,
+                                       resume_unavailable=unavailable).as_payload())
         return result
 
     def _confirm_ccc_contact(self, owner: str, request: dict[str, Any]) -> dict[str, Any]:
@@ -549,7 +450,7 @@ class HiringManagerWorkflow:
         if profile:
             request["profile_name"] = getattr(profile, "name", "")
         if _missing_fields(request):
-            return {"handled": True, "request_id": request["request_id"], "state": "DRAFT", "message": _missing_prompt(request)}
+            return {"handled": True, "request_id": request["request_id"], "state": "DRAFT", **_intake_reply(request).as_payload()}
         return self._complete_intake(owner, request)
 
     def _delete_request(self, owner: str, text: str, delete_current: bool = False) -> dict[str, Any]:
@@ -599,7 +500,7 @@ class HiringManagerWorkflow:
         batch = self.requests.next_batch(owner, request["request_id"], 3)
         latest = self.requests.get_for_owner(owner, request["request_id"]) or request
         return {"handled": True, "request_id": request["request_id"], "state": latest["status"],
-                "candidates": batch, "message": self._render_candidates(latest, batch)}
+                "candidates": batch, **self._candidate_reply(latest, batch).as_payload()}
 
     def _screen(self, owner: str, request: dict[str, Any]) -> dict[str, Any]:
         emit_progress("SCREENING", "正在建立候选池并执行 Candidate Decision…")
@@ -631,7 +532,7 @@ class HiringManagerWorkflow:
         stored = self.requests.get_for_owner(owner, request["request_id"]) or stored
         return {
             "handled": True, "request_id": request["request_id"], "state": stored["status"],
-            "candidates": batch, "message": self._render_candidates(stored, batch), "trace_dir": result.get("trace_dir", ""),
+            "candidates": batch, **self._candidate_reply(stored, batch).as_payload(), "trace_dir": result.get("trace_dir", ""),
             "decision_summary": {
                 "pass_count": int(result.get("pass_count") or len(recommendations)),
                 "reject_count": int(result.get("reject_count") or 0),
@@ -641,25 +542,21 @@ class HiringManagerWorkflow:
 
     def _list_progress(self, owner: str) -> dict[str, Any]:
         items = self.requests.list_for_owner(owner)
-        if not items:
-            return {"handled": True, "request_count": 0, "message": "你目前还没有发起过招聘需求。直接告诉我想招什么岗位即可开始。"}
-        lines = ["### 📌 我的招聘进展"]
-        for i, item in enumerate(items[:20], 1):
-            total = len(item.get("ranking") or [])
-            shown = len(item.get("recommended_candidate_ids") or [])
-            label = STATUS_LABELS.get(item["status"], item["status"])
-            pending = item["request"].get("pending_evaluations") or []
-            extra = f"｜{len(pending)} 人评估未完成，可重试或请 HR 核实" if pending else ""
-            if item["status"] == "WAITING_HR_SOURCING":
+        rows = []
+        for item in items[:20]:
+            status = item["status"]
+            has_new_resumes = False
+            if status == "WAITING_HR_SOURCING":
                 try:
-                    current_count = int(self.resumes.count())
-                    if current_count > int(item.get("last_screen_resume_count") or 0):
-                        extra = "｜已有新简历进入，可继续推荐"
+                    has_new_resumes = int(self.resumes.count()) > int(item.get("last_screen_resume_count") or 0)
                 except Exception:
                     pass
-            lines.append(f"**{i}. {item.get('position_title') or '未命名岗位'}**｜{label}｜已推荐 {shown}/{total if total else '-'} 人｜创建人：{item['creator_oa_account']}｜{item['request_id']}{extra}")
-        lines.append("\n需要继续某个需求，直接说岗位名或 Request ID + 「继续/换一批」。")
-        return {"handled": True, "request_count": len(items), "message": "\n".join(lines)}
+            rows.append(ProgressRow(
+                request_id=item["request_id"], title=item.get("position_title") or "", status=status,
+                shown=len(item.get("recommended_candidate_ids") or []), total=len(item.get("ranking") or []),
+                pending=len(item["request"].get("pending_evaluations") or []), has_new_resumes=has_new_resumes,
+            ))
+        return {"handled": True, "request_count": len(items), **render_progress(rows).as_payload()}
 
     def handle(self, owner_staff_id: str, text: str, conversation_id: str = "") -> dict[str, Any]:
         owner = str(owner_staff_id or "").strip()
@@ -782,49 +679,18 @@ class HiringManagerWorkflow:
 
         if req_status in {"CANDIDATES_READY", "REVIEWING_CANDIDATES", "EVALUATION_PENDING"}:
             if intent == "select":
-                idx, name = _selection_reference(t, semantic)
-                if idx is not None or name:
-                    ranking = request.get("ranking") or []
-                    shown_ids = request.get("recommended_candidate_ids") or []
-                    shown = [x for x in ranking if x.get("candidate_id") in shown_ids]
-                    target = _latest_batch(request, shown)[idx] if idx is not None and len(_latest_batch(request, shown)) > idx else next((x for x in shown if name and name in str(x.get("name") or "")), None)
-                    if target:
-                        selected = self.requests.select_candidate(owner, request["request_id"], str(target["candidate_id"]))
-                        result = {"handled": True, "request_id": request["request_id"], "state": selected["status"], "message": f"已记录你选择 **{target.get('name') or target.get('candidate_id')}**。该招聘需求已进入 SELECTED 状态，后续面试/录用仍由 HR 与业务流程确认。"}
-                        selected = self._set_candidate_contact_status(owner, selected, target, "AWAITING_CONFIRMATION", "CANDIDATE_CONTACT_PENDING_HR")
-                        if self.delivery is not None:
-                            try:
-                                result["resume_delivery"] = self.delivery.prepare(selected)
-                            except ResumeDeliveryError as exc:
-                                _diagnose("resume_delivery_failed", request=request.get("request_id"),
-                                          candidate=target.get("candidate_id"),
-                                          reason=str(exc) or type(exc).__name__)
-                                result["message"] += " 简历原件暂未准备完成，HR 将协助补发。"
-                        return result
-            idx, name = _selection_reference(t, semantic)
-            if idx is not None or name:
-                ranking = request.get("ranking") or []
-                shown_ids = request.get("recommended_candidate_ids") or []
-                shown = [x for x in ranking if x.get("candidate_id") in shown_ids]
-                target = _latest_batch(request, shown)[idx] if idx is not None and len(_latest_batch(request, shown)) > idx else next((x for x in shown if name and name in str(x.get("name") or "")), None)
+                target = self._shown_selection_target(request, semantic)
                 if target:
-                    selected = self.requests.select_candidate(owner, request["request_id"], str(target["candidate_id"]))
-                    result = {"handled": True, "request_id": request["request_id"], "state": selected["status"], "message": f"已记录你选择 **{target.get('name') or target.get('candidate_id')}**。该招聘需求已进入 SELECTED 状态，后续面试/录用仍由 HR 与业务流程确认。"}
-                    selected = self._set_candidate_contact_status(owner, selected, target, "AWAITING_CONFIRMATION", "CANDIDATE_CONTACT_PENDING_HR")
-                    if self.delivery is not None:
-                        try:
-                            result["resume_delivery"] = self.delivery.prepare(selected)
-                        except ResumeDeliveryError as exc:
-                            _diagnose("resume_delivery_failed", request=request.get("request_id"),
-                                      candidate=target.get("candidate_id"),
-                                      reason=str(exc) or type(exc).__name__)
-                            result["message"] += " 简历原件暂未准备完成，HR 将协助补发。"
-                    return result
+                    return self._select_candidate(owner, request, target)
             if intent == "next_batch":
                 batch = self.requests.next_batch(owner, request["request_id"], 3)
                 latest = self.requests.get_for_owner(owner, request["request_id"]) or request
-                return {"handled": True, "request_id": request["request_id"], "state": latest["status"], "candidates": batch, "message": self._render_candidates(latest, batch)}
-            return {"handled": True, "request_id": request["request_id"], "state": request["status"], "message": "当前正在候选人评审阶段。说「换一批」获取下一组 3 人，或说「选第1个/第2个/第3个」。"}
+                return {"handled": True, "request_id": request["request_id"], "state": latest["status"], "candidates": batch, **self._candidate_reply(latest, batch).as_payload()}
+            shown = set(request.get("recommended_candidate_ids") or [])
+            shown_rows = [row for row in request.get("ranking") or [] if row.get("candidate_id") in shown]
+            actions = candidate_actions(len(_latest_batch(request, shown_rows)))
+            reply = RenderedReply("candidate_recommendation", f"当前正在评审候选人。{actions}")
+            return {"handled": True, "request_id": request["request_id"], "state": request["status"], **reply.as_payload()}
 
         if req_status == "SCREENING":
             if intent == "next_batch":
@@ -835,7 +701,7 @@ class HiringManagerWorkflow:
                 self._store_evaluations(owner, request, {**result, "recommendations": new_ranking})
                 batch = self.requests.next_batch(owner, request["request_id"], 3)
                 latest = self.requests.get_for_owner(owner, request["request_id"]) or request
-                return {"handled": True, "request_id": request["request_id"], "state": latest["status"], "candidates": batch, "message": self._render_candidates(latest, batch)}
+                return {"handled": True, "request_id": request["request_id"], "state": latest["status"], "candidates": batch, **self._candidate_reply(latest, batch).as_payload()}
             return {"handled": True, "request_id": request["request_id"], "state": req_status, "message": "服务中断后状态重置中。回复「继续推荐」从断点恢复。"}
         if req_status == "WAITING_HR_SOURCING":
             if intent == "next_batch":
@@ -845,7 +711,7 @@ class HiringManagerWorkflow:
                 self._store_evaluations(owner, request, {**result, "recommendations": new_ranking})
                 batch = self.requests.next_batch(owner, request["request_id"], 3)
                 latest = self.requests.get_for_owner(owner, request["request_id"]) or request
-                return {"handled": True, "request_id": request["request_id"], "state": latest["status"], "candidates": batch, "message": self._render_candidates(latest, batch)}
+                return {"handled": True, "request_id": request["request_id"], "state": latest["status"], "candidates": batch, **self._candidate_reply(latest, batch).as_payload()}
             if intent is None:
                 return {"handled": True, "request_id": request["request_id"], "state": req_status, "message": "这个招聘需求当前在 **等待 HR 寻源**。有新简历进入后，回复「继续推荐」即可重新筛选。"}
             return {"handled": True, "request_id": request["request_id"], "state": req_status, "message": "这个招聘需求在等待新简历。有新简历入库后随时告诉我。"}
@@ -857,8 +723,8 @@ class HiringManagerWorkflow:
                 if restored["status"] in {"CANDIDATES_READY", "REVIEWING_CANDIDATES", "EVALUATION_PENDING"}:
                     batch = self.requests.next_batch(owner, restored["request_id"], 3)
                     latest = self.requests.get_for_owner(owner, restored["request_id"]) or restored
-                    return {"handled": True, "request_id": restored["request_id"], "state": latest["status"], "candidates": batch, "message": self._render_candidates(latest, batch)}
+                    return {"handled": True, "request_id": restored["request_id"], "state": latest["status"], "candidates": batch, **self._candidate_reply(latest, batch).as_payload()}
                 return {"handled": True, "request_id": restored["request_id"], "state": restored["status"], "message": "已恢复这个招聘需求，可以继续处理。"}
             return {"handled": True, "request_id": request["request_id"], "state": "PAUSED", "message": "这个招聘需求目前已暂停。说「继续」可恢复。"}
 
-        return {"handled": True, "request_id": request["request_id"], "state": req_status, "message": f"该招聘需求当前状态为 {req_status}。"}
+        return {"handled": True, "request_id": request["request_id"], "state": req_status, "message": f"这条招聘需求的进展为「{status_label(req_status)}」。"}

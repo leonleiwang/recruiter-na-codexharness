@@ -12,6 +12,7 @@ import {
 } from '../vendor/codexharness-im/src/index.mjs';
 import { handleControlCommand, shouldUseHiringWorkflow } from './router.mjs';
 import { recordTrustedTenant } from './resume-tenant.mjs';
+import { deliverWorkflowReply, presentationDiagnostic, startWorkflowProgress, WORKFLOW_ERROR } from './presentation.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -90,24 +91,14 @@ function hostWorkflow(envelope, progress) {
       await drain();
       try { fs.unlinkSync(progressFile); } catch {}
       try { resolve(JSON.parse(out.trim() || '{}')); }
-      catch { resolve({ handled: true, error: err || 'workflow parse error', message: '处理招聘需求时出现问题，请稍后重试。' }); }
+      catch { resolve({ handled: true, error: err || 'workflow parse error', message: WORKFLOW_ERROR }); }
     });
     child.on('error', async e => {
       clearInterval(poller);
       await drain();
-      resolve({ handled: true, error: e.message, message: '处理招聘需求时出现问题，请稍后重试。' });
+      resolve({ handled: true, error: e.message, message: WORKFLOW_ERROR });
     });
   });
-}
-
-async function finishProgress(responder, progress, text) {
-  if (progress?.active && progress?.finish) {
-    try {
-      const finalized = await progress.finish(text);
-      if (finalized) return;
-    } catch {}
-  }
-  await responder.reply?.(text);
 }
 
 const bridge = new UnifiedImBridge({
@@ -148,47 +139,21 @@ await channel.start(async (envelope, responder) => {
 
   if (shouldUseHiringWorkflow(envelope.text)) {
     const progress = responder.progress;
-    let cardStarted = false;
+    const cardStarted = await startWorkflowProgress(progress);
     try {
-      if (progress?.start) cardStarted = Boolean(await progress.start({ stage: 'HIRING_WORKFLOW', text: '正在处理你的招聘需求…' }));
       const result = await hostWorkflow(envelope, progress);
-      if (result.error) {
+      if (result?.error) {
         // 内部错误只进 journalctl，不回给用人经理（避免泄露后端实现细节）。
         console.error(`[workflow] msg=${mid} error=${result.error}`);
       }
-      let text = result.message || (result.error ? '抱歉，这次没能完成处理，请稍后重试。' : '已处理。');
-      const followUpMessage = result.follow_up_message || '';
-      if (result.resume_delivery) {
-        let directSubmitted = false;
-        if (typeof responder.sendFile === 'function') {
-          try {
-            const receipt = await responder.sendFile({ filePath: result.resume_delivery.file_path, filename: result.resume_delivery.filename });
-            // The adapter returns the DingTalk business response. Require an
-            // explicit acknowledgement; absence is not evidence of submission.
-            const code = receipt?.errcode ?? receipt?.errCode ?? receipt?.code;
-            directSubmitted = Boolean(receipt && receipt.success !== false
-              && code != null && ['0', 'ok'].includes(String(code).toLowerCase()));
-            if (!directSubmitted) console.error('[resume-delivery] submission not acknowledged');
-          } catch {
-            // Provider errors may contain paths, tokens or resume metadata.
-            console.error('[resume-delivery] submission failed');
-          }
-        }
-        // Recommendation links are rendered by the workflow. Do not repeat a
-        // download link in the selection reply or create a static public copy.
-        // An accepted API submission does not prove recipient receipt.
-        text += directSubmitted
-          ? ' 已提交钉钉文件投递。'
-          : ' 已选中该候选人，但简历暂未送达，请稍后重试或联系 HR 安全获取。';
+      const submitted = await deliverWorkflowReply(result, responder, cardStarted);
+      if (submitted) {
+        console.log(`[reply] source=hiring-workflow msg=${mid} state=${result?.state || '-'} request=${result?.request_id || '-'}${presentationDiagnostic(result?.presentation)}`);
       }
-      if (cardStarted) await finishProgress(responder, progress, text);
-      else await responder.reply?.(text);
-      if (followUpMessage) await responder.reply?.(followUpMessage);
-      console.log(`[reply] source=hiring-workflow msg=${mid} state=${result.state || '-'} request=${result.request_id || '-'}`);
       return;
     } catch (error) {
       if (cardStarted && progress?.fail) await progress.fail('处理失败，请稍后重试。').catch(() => {});
-      else await responder.reply?.('抱歉，处理招聘需求时出现问题，请稍后重试。');
+      else await responder.reply?.(WORKFLOW_ERROR);
       console.error(`[workflow] failed msg=${mid}: ${error.stack || error}`);
       return;
     }
