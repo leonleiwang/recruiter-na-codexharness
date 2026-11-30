@@ -4,13 +4,16 @@ from __future__ import annotations
 import argparse
 from collections import defaultdict
 import html
+import io
 import json
 import math
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import sys
+import tarfile
+from tempfile import TemporaryDirectory
 from time import perf_counter_ns
 from types import SimpleNamespace
 
@@ -132,7 +135,7 @@ def _replay(runtime: Path, *, legacy: bool = False, config: Path | None = None) 
     env = os.environ.copy()
     if config:
         env["RECRUITER_PRESENTATION_CONFIG"] = str(config)
-    elif legacy:
+    elif legacy or runtime != ROOT / "runtime":
         env.pop("RECRUITER_PRESENTATION_CONFIG", None)
     command = [sys.executable, str(Path(__file__).resolve()), "--worker", str(runtime)]
     if legacy:
@@ -182,7 +185,7 @@ def _report(cases: list[Case], versions: dict[str, dict]) -> dict:
             (current[row["id"]], row) for row in output["cases"]
             if groups[row["id"]] == "候选推荐" and "chars" in row and row["id"] in current
         ]
-        is_baseline = version == "v0.2.4"
+        is_baseline = output.get("source", {}).get("kind") == "git_ref" or version == "v0.2.4"
         reference_index = 1 if is_baseline else 0
         tested_index = 1 - reference_index
         comparison = comparisons[version] = {
@@ -222,8 +225,51 @@ def _runtime(path: Path) -> Path:
     return runtime
 
 
+def _git(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, timeout=30)
+
+
+def _current_source() -> dict:
+    try:
+        head = _git("rev-parse", "--verify", "HEAD")
+        if head.returncode:
+            return {"kind": "worktree", "ref": "本地源码"}
+        branch = _git("symbolic-ref", "--quiet", "--short", "HEAD")
+        status = _git("status", "--porcelain")
+        return {
+            "kind": "worktree", "ref": branch.stdout.decode().strip() or "HEAD",
+            "commit": head.stdout.decode().strip(), "dirty": bool(status.stdout),
+        }
+    except FileNotFoundError:
+        return {"kind": "worktree", "ref": "本地源码"}
+
+
+def _compare_ref(ref: str) -> dict:
+    resolved = _git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}")
+    if resolved.returncode:
+        raise ValueError(f"找不到 Git 版本 {ref!r}，请先在本地准备对应分支或标签")
+    commit = resolved.stdout.decode().strip()
+    archive = _git("archive", "--format=tar", commit, "--", "runtime")
+    if archive.returncode:
+        raise ValueError(f"Git 版本 {ref!r} 无法导出运行时代码")
+    with TemporaryDirectory(prefix="recruiter-response-") as directory:
+        with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as source:
+            for member in source.getmembers():
+                path = PurePosixPath(member.name)
+                if (not path.parts or path.parts[0] != "runtime" or ".." in path.parts
+                        or not (member.isfile() or member.isdir())):
+                    raise ValueError(f"Git 版本 {ref!r} 的运行时含不支持的归档条目")
+            source.extractall(directory)
+        runtime = _runtime(Path(directory))
+        result = _replay(runtime, legacy=not (runtime / "rn" / "presentation" / "__init__.py").is_file())
+    result["runtime"] = "runtime"
+    result["source"] = {"kind": "git_ref", "ref": ref, "commit": commit}
+    return result
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--compare", action="append", default=[], metavar="GIT_REF", help="从本地 Git 分支、标签或提交回放对照，可重复")
     parser.add_argument("--baseline", type=Path, help="v0.2.4 源码导出目录或 runtime 目录")
     parser.add_argument("--variant", action="append", default=[], metavar="NAME=YAML", help="同一渲染器的另一份完整展示配置，可重复")
     parser.add_argument("--json", type=Path, help="写入逐例报告")
@@ -236,27 +282,42 @@ def main() -> int:
         return 0
 
     try:
+        taken = {"当前"}
+        for ref in args.compare:
+            if not ref.strip() or ref in taken:
+                raise ValueError(f"对照版本名称为空或重复 {ref!r}")
+            taken.add(ref)
+        if args.baseline:
+            if "v0.2.4" in taken:
+                raise ValueError("v0.2.4 已由 --compare 指定")
+            taken.add("v0.2.4")
         variants = {}
         for spec in args.variant:
             name, sep, config = spec.partition("=")
             name = name.strip()
-            if not sep or not name or name in {"当前", "v0.2.4"} or name in variants or not Path(config).is_file():
+            if not sep or not name or name in taken or name == "v0.2.4" or not Path(config).is_file():
                 raise ValueError(f"无效变体 {spec!r}，请使用唯一的名称和已有 YAML 文件")
+            taken.add(name)
             variants[name] = Path(config).resolve()
         current = _runtime(ROOT)
-        versions = {"当前": _replay(current)}
+        versions = {"当前": {**_replay(current), "source": _current_source()}}
+        for ref in args.compare:
+            versions[ref] = _compare_ref(ref)
         if args.baseline:
-            versions["v0.2.4"] = _replay(_runtime(args.baseline), legacy=True)
+            versions["v0.2.4"] = {
+                **_replay(_runtime(args.baseline), legacy=True),
+                "source": {"kind": "archive", "ref": "v0.2.4"},
+            }
         versions.update((name, _replay(current, config=config)) for name, config in variants.items())
         report = _report(all_cases(), versions)
-    except (ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
+    except (ValueError, RuntimeError, FileNotFoundError, tarfile.TarError, subprocess.TimeoutExpired) as error:
         parser.exit(2, f"{error}\n")
 
     for version, output in report["versions"].items():
         metrics = output["metrics"]
         print(f"{version}  通过 {metrics['passed']}/{metrics['total']}，失败 {metrics['failed']}，无法回放 {metrics['unavailable']}")
         print(f"  渲染 P95 {metrics['p95_render_ms']:.3f} ms" if metrics["p95_render_ms"] is not None else "  无渲染耗时")
-        if version != "v0.2.4":
+        if version != "v0.2.4" and output.get("source", {}).get("kind") != "git_ref":
             for row in output["cases"]:
                 if row["status"] != "pass":
                     print(f"  {row['id']}  {'；'.join(row['issues']) or row['status']}")
@@ -273,7 +334,10 @@ def main() -> int:
         args.json.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     if args.html:
         _write_html(args.html, report)
-    return int(any(output["metrics"]["passed"] != len(report["cases"]) for version, output in report["versions"].items() if version != "v0.2.4"))
+    return int(any(
+        report["versions"][name]["metrics"]["passed"] != len(report["cases"])
+        for name in ("当前", *variants)
+    ))
 
 
 if __name__ == "__main__":

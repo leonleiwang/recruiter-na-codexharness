@@ -4,7 +4,7 @@
 
 ## 运行本地回放
 
-在仓库根目录运行。需要项目的 Python 依赖。
+在仓库根目录运行。首次使用请在项目 Python 环境中运行 `python3 -m pip install -r requirements.txt`。
 
 ```bash
 python evals/response/run_eval.py
@@ -23,33 +23,25 @@ python evals/response/run_eval.py
 
 每组包含必须保留的信息、禁止输出的字段，或稳定的候选人与简历链接顺序等断言。评测也记录渲染异常、原始字符数、去掉链接地址的字符数和渲染时间。当前方案或实验配置任何样例未通过，命令都会返回非零状态。旧版仅供对照，其断言失败和无法回放的样例会单独记录。
 
-## 与旧版或实验配置对照
+## 生成工作台
 
-从现有标签导出旧版源码，再生成离线工作台和逐例报告。用浏览器打开生成的 HTML，切换场景、对照版本和手机宽度。预览近似钉钉排版，保留实际 Markdown 供核对。
-
-```bash
-baseline=$(mktemp -d)
-git archive v0.2.4 runtime | tar -xf - -C "$baseline"
-python evals/response/run_eval.py --baseline "$baseline" \
-  --html /tmp/recruiter-na-response-studio.html \
-  --json /tmp/recruiter-na-response-report.json
-```
-
-复制一份完整展示 YAML，只改一项后传给 `--variant`。同样的样例会在独立进程中按实验配置重新渲染。多个对照可重复提供 `--variant`。
+在仓库根目录执行。下面的左侧显示当前工作区的卡片，右侧显示 Git 标签 `v0.2.4` 的卡片。也可以把标签换成已有的分支、远端跟踪分支或提交号。每多写一次 `--compare`，工作台就多一个真实 Git 对照。
 
 ```bash
-python evals/response/run_eval.py --baseline "$baseline" \
-  --variant '推荐依据试验=/tmp/response-experiment.yaml' \
-  --html /tmp/recruiter-na-response-studio.html
+python3 evals/response/run_eval.py --compare v0.2.4 --html /tmp/recruiter-na-response-studio.html --json /tmp/recruiter-na-response-report.json
 ```
 
-旧版选人回执内嵌在执行工作流里，评测中标为无法回放。候选卡 P90 比较仅纳入双方都生成了回复的候选推荐样例，报告列出参与比较的组数。旧版中断渲染的样例仍保留在失败统计中。去掉链接地址的字符数仍包含 Markdown 标记和链接标题。渲染时间为本机单次离线调用，模型、传输和客户端耗时另测。
+Windows PowerShell 可把 `python3` 换成 `python`，把两个 `/tmp/...` 路径换成 `"$env:TEMP/recruiter-na-response-studio.html"` 和 `"$env:TEMP/recruiter-na-response-report.json"`。
 
-## 调整产品展示
+1. 浏览器打开生成的 HTML，选择「场景类别」和「样例编号」。例如选「候选推荐」下的 `21. 3 人 · 典型推荐`，可同时检查 1、2、3 号候选人。
+2. 在「对照版本」选择一个 Git 版本。两边用同一条合成数据，显示分支或标签与对应提交。点击「手机宽度」看窄屏，展开「查看或复制 Markdown」看机器人发送的原始文案。
+3. 看左侧指标及卡片下方的断言失败原因。候选卡 P90 用两版都能生成回复的样例计算。去掉链接地址的字符数仍包含 Markdown 标记与链接文字。旧版缺少独立入口的选人回执会标为「无法回放」。
 
-默认配置在 `runtime/rn/presentation/default.yaml`。同一份配置包含展示版本、候选卡字段顺序、推荐依据和面试重点条数、JD 摘要及进展标题。受控测试实例可通过 `RECRUITER_PRESENTATION_CONFIG` 指定一份完整 YAML。配置在招聘工作流加载时校验，可先用本工具回放。
+## 调整 YAML 后重新生成
 
-候选资格与核实信息是固定必需区块。候选顺序、简历地址、选人序号和换批操作来自工作流。钉钉卡片和文字降级共用业务事实，评测无需访问候选数据库。
+默认配置在 `runtime/rn/presentation/default.yaml`。例如修改 `candidate_recommendation.max_interview_items`，再用上面的命令生成 HTML，最后刷新浏览器。工作台会标记当前工作区有未提交修改。右侧 Git 对照始终使用该提交里的 YAML 与渲染器。评测命令从代码加载 100 组合成数据和默认 YAML，生成逐例 JSON 并嵌入 HTML。
+
+线上招聘工作流会调用展示层函数生成最终内容。受控实例可用 `RECRUITER_PRESENTATION_CONFIG` 加载一份完整 YAML。配置决定标题、展示顺序与条数，候选资格、排序、简历链接与操作来自工作流。开发入口可以从 `runtime/rn/presentation/__init__.py` 中的渲染函数开始看，钉钉投递入口在 `im/presentation.mjs`。
 
 ## 人工验收
 

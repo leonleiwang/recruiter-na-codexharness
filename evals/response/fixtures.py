@@ -49,8 +49,8 @@ def _batch() -> list[Case]:
                 request["request"]["pending_evaluations"] = [{"candidate_id": "eval-pending-internal"}]
                 required.append("尚未完成评估")
                 forbidden.append("eval-pending-internal")
-            for index, letter in enumerate("甲乙丙"[:size]):
-                name = f"示例候选{letter}"
+            for index in range(size):
+                name = f"示例候选{index + 1}"
                 key = f"eval-private-candidate-{size}-{scenario}-{index}"
                 # All paths are reserved test names, including any disabled links in previews.
                 url = f"https://preview.invalid/recruiter-resumes/d/example-{size}-{scenario}-{index}"
@@ -251,11 +251,11 @@ def _progress() -> list[Case]:
 
 def _selection() -> list[Case]:
     combinations = (
-        ("样例甲", False, False), ("样例乙", False, True),
-        ("样例丙", True, False), ("样例丁", True, True),
-        ("样例姓名（括号）", False, False), ("样例甲·乙", True, True),
-        ("样例甲&乙", False, True), ("样例甲；乙", True, False),
-        ("样例壬", False, False), ("样例癸", True, True),
+        ("样例1", False, False), ("样例2", False, True),
+        ("样例3", True, False), ("样例4", True, True),
+        ("样例5（括号）", False, False), ("样例6·1", True, True),
+        ("样例7&1", False, True), ("样例8；1", True, False),
+        ("样例9", False, False), ("样例10", True, True),
     )
     cases = []
     for index, (name, changed, unavailable) in enumerate(combinations, 1):

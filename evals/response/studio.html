@@ -67,6 +67,7 @@
     textarea { display: block; width: 100%; min-height: 120px; margin-top: 6px; border: 1px solid var(--line); border-radius: 6px; padding: 8px; background: #fff; color: inherit; }
     .issues { margin: 0; padding: 10px 15px 12px 32px; color: #853f19; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
     .count { color: var(--muted); font-size: 12px; }
+    .pane-top h2 { overflow-wrap: anywhere; }
     [hidden] { display: none !important; }
     @media (max-width: 920px) {
       .workspace { grid-template-columns: minmax(0, 1fr); }
@@ -82,7 +83,7 @@
     <header class="headline">
       <div>
         <h1>招聘娜回复工作台</h1>
-        <p class="subtle">用合成招聘结果比较实际渲染器输出。预览为钉钉消息近似效果，示例链接不可点击。</p>
+        <p class="subtle">选场景和样例，对照两版回复。这里显示离线回放结果，改 YAML 后需重新生成本页。</p>
       </div>
       <p id="fixture-count" class="count"></p>
     </header>
@@ -90,7 +91,7 @@
       <aside class="sidebar" aria-label="预览设置">
         <div class="fields">
           <label>场景类别<select id="groups"></select></label>
-          <label>固定样例<select id="cases"></select></label>
+          <label>样例编号<select id="cases"></select></label>
           <label>对照版本<select id="reference"></select></label>
         </div>
         <div class="widths" aria-label="预览宽度">
@@ -160,12 +161,19 @@
       return content;
     }
 
+    function versionLabel(version) {
+      const source = report.versions[version].source;
+      if (!source) return version;
+      const commit = source.commit ? ' · ' + source.commit.slice(0, 7) : '';
+      return source.ref + commit + (source.dirty ? ' · 工作区有修改' : '');
+    }
+
     function pane(version, row) {
       const card = element('article', null, 'pane');
       const header = element('div', null, 'pane-top');
       const state = element('span', labels[row.status], 'state');
       state.dataset.state = row.status;
-      header.append(element('h2', version), state);
+      header.append(element('h2', versionLabel(version)), state);
       card.append(header);
 
       const chat = element('div', null, 'chat');
@@ -181,7 +189,7 @@
         const source = element('details');
         const sourceBox = element('textarea');
         sourceBox.readOnly = true;
-        sourceBox.setAttribute('aria-label', version + ' Markdown');
+        sourceBox.setAttribute('aria-label', versionLabel(version) + ' Markdown');
         sourceBox.value = row.message;
         source.append(element('summary', '查看或复制 Markdown'), sourceBox);
         card.append(source);
@@ -190,7 +198,10 @@
     }
 
     function showCases() {
-      populate(cases, report.cases.filter((c) => c.group === groups.value).map((c) => [c.id, c.title]));
+      populate(cases, report.cases
+        .map((item, index) => ({ ...item, number: index + 1 }))
+        .filter((item) => item.group === groups.value)
+        .map((item) => [item.id, item.number + '. ' + item.title]));
     }
 
     function render() {
@@ -203,8 +214,9 @@
       if (current.p95_render_ms !== null) values.push(['渲染 P95', current.p95_render_ms.toFixed(3) + ' ms']);
       const comparisonMetrics = report.comparisons[reference.value];
       if (comparisonMetrics?.visible_chars.reduction_percent != null) {
-        const { reduction_percent: reduction } = comparisonMetrics.visible_chars;
-        values.push(['候选卡字符 P90', (reduction > 0 ? '−' : reduction < 0 ? '+' : '') + Math.abs(reduction) + '%']);
+        const { reference_p90: before, tested_p90: after, reduction_percent: reduction } = comparisonMetrics.visible_chars;
+        const delta = (reduction > 0 ? '−' : reduction < 0 ? '+' : '') + Math.abs(reduction) + '%';
+        values.push(['候选卡 P90（去掉链接地址）', before + ' → ' + after + '（' + delta + '）']);
         values.push(['候选卡可比较样例', String(comparisonMetrics.paired_candidate_cases)]);
       }
       byId('metrics').replaceChildren(...values.flatMap(([term, value]) => [element('dt', term), element('dd', value)]));
@@ -212,7 +224,7 @@
 
     byId('fixture-count').textContent = report.cases.length + ' 组固定样例';
     populate(groups, [...new Set(report.cases.map((test) => test.group))].map((group) => [group, group]));
-    populate(reference, [['', '仅看当前版'], ...versions.filter((name) => name !== '当前').map((name) => [name, name])]);
+    populate(reference, [['', '仅看当前版'], ...versions.filter((name) => name !== '当前').map((name) => [name, versionLabel(name)])]);
     if (versions.length > 1) reference.selectedIndex = 1;
     showCases();
     if ([...cases.options].some((option) => option.value === 'candidate-3-00')) cases.value = 'candidate-3-00';
