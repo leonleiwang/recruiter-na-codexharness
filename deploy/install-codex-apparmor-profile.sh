@@ -50,7 +50,12 @@ echo "Codex wrapper: $WRAPPER"
 echo "Native Codex:  $NATIVE"
 file -L "$NATIVE"
 
-PROFILE=/etc/apparmor.d/codex-native
+PROFILE_NAME="${CODEX_APPARMOR_PROFILE:-codex-native}"
+if [[ ! "$PROFILE_NAME" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]]; then
+  echo "Invalid AppArmor profile name" >&2
+  exit 5
+fi
+PROFILE="/etc/apparmor.d/$PROFILE_NAME"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 if [[ -f "$PROFILE" ]]; then
   cp -a "$PROFILE" "${PROFILE}.backup-${STAMP}"
@@ -64,10 +69,10 @@ include <tunables/global>
 
 # Targeted exception for Codex's own Bubblewrap/user-namespace sandbox.
 # Global Ubuntu/AppArmor restrictions remain enabled.
-profile codex-native @{codex_bin} flags=(unconfined) {
+profile ${PROFILE_NAME} @{codex_bin} flags=(unconfined) {
   userns,
   @{codex_bin} mr,
-  include if exists <local/codex-native>
+  include if exists <local/${PROFILE_NAME}>
 }
 EOF
 
