@@ -126,11 +126,11 @@ def test_decide_from_policy_report_veto_or_group_red_line_and_delta():
         ],
     }
     base_assessments = [
-        {"criterion_id": "C1", "criterion_result": "satisfied", "evidence_status": "confirmed", "channel_status": {"resume": "processed"}, "evidence": [{"quote": "本科学历"}]},
-        {"criterion_id": "C2", "criterion_result": "not_satisfied", "evidence_status": "confirmed", "channel_status": {"resume": "processed"}, "evidence": [{"quote": "无临床经验"}]},
-        {"criterion_id": "C3", "criterion_result": "satisfied", "evidence_status": "confirmed", "channel_status": {"resume": "processed"}, "evidence": [{"quote": "3年生信经验"}]},
-        {"criterion_id": "R1", "criterion_result": "unknown", "evidence_status": "none", "red_line_state": "unconfirmed", "channel_status": {"resume": "processed"}, "evidence": []},
-        {"criterion_id": "C4", "criterion_result": "satisfied", "evidence_status": "confirmed", "channel_status": {"resume": "processed"}, "evidence": [{"quote": "熟悉SOP流程"}]},
+        {"criterion_id": "C1", "criterion_result": "satisfied", "evidence_status": "confirmed", "channel_status": {"resume": "processed"}, "evidence": [{"source_ref": {"quote": "本科学历"}}]},
+        {"criterion_id": "C2", "criterion_result": "not_satisfied", "evidence_status": "confirmed", "channel_status": {"resume": "processed"}, "evidence": [{"source_ref": {"quote": "无临床经验"}}]},
+        {"criterion_id": "C3", "criterion_result": "satisfied", "evidence_status": "confirmed", "channel_status": {"resume": "processed"}, "evidence": [{"source_ref": {"quote": "3年生信经验"}}]},
+        {"criterion_id": "R1", "criterion_result": "unknown", "evidence_status": "none", "red_line_state": "unconfirmed", "channel_status": {"resume": "processed"}, "evidence": [], "reasoning_summary": "简历未提及科研或临床限制"},
+        {"criterion_id": "C4", "criterion_result": "satisfied", "evidence_status": "confirmed", "channel_status": {"resume": "processed"}, "evidence": [{"source_ref": {"quote": "熟悉SOP流程"}}]},
         {"criterion_id": "C5", "criterion_result": "unknown", "evidence_status": "none", "channel_status": {"interview": "pending"}, "evidence": []},
         {"criterion_id": "C6", "criterion_result": "unknown", "evidence_status": "none", "channel_status": {"document": "pending"}, "evidence": []},
     ]
@@ -145,7 +145,9 @@ def test_decide_from_policy_report_veto_or_group_red_line_and_delta():
     assert decision["applicable_tag_count"] == 3  # C2, C3, C4
     assert any(x["item"] == "能接受出差" for x in decision["needs_verification"])
     assert any(x["item"] == "证书原件" for x in decision["needs_verification"])
+    assert any(x["item"] == "禁止纯科研" and "未提及科研或临床限制" in x["reason"] for x in decision["needs_verification"])
     assert any(x["item"] == "抗压" for x in decision["interview_focus"])
+    assert "生信经验：3年生信经验" in decision["recommendation_reasons"]
     assert all("抗压" not in r for r in decision["recommendation_reasons"])
 
     # Dynamic hard condition rendering works for non-inspection roles

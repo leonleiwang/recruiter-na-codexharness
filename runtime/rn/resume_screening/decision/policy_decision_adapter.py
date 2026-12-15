@@ -89,7 +89,16 @@ def build_document_input_from_resume(
 def _first_quote(row: dict[str, Any]) -> str:
     ev = row.get("evidence") or []
     if ev and isinstance(ev[0], dict):
-        return str(ev[0].get("quote") or ev[0].get("text") or "").strip()
+        src_ref = ev[0].get("source_ref")
+        raw = ""
+        if isinstance(src_ref, dict):
+            raw = str(src_ref.get("quote") or "")
+        if not raw:
+            raw = str(ev[0].get("quote") or ev[0].get("text") or "")
+        cleaned = re.sub(r"\s+", " ", raw).strip()
+        if len(cleaned) > 80:
+            return cleaned[:77] + "..."
+        return cleaned
     return ""
 
 
@@ -162,7 +171,7 @@ def decide_from_policy_report(
         channel_status = row.get("channel_status") or {}
         res, ev_status = _criterion_status(row)
         quote = _first_quote(row)
-        reason = str(row.get("uncertainty_reason") or "").strip()
+        reason = str(row.get("reasoning_summary") or row.get("uncertainty_reason") or "").strip()
 
         is_hard = cid in hard_ids
         is_red = cid in red_ids
@@ -192,8 +201,8 @@ def decide_from_policy_report(
                     hard_items.append({"criterion_id": cid, "name": name, "status": "unknown", "reason": "备选组内存在其他可满足条件", "evidence": quote})
             elif _is_confirmed_satisfied(row):
                 if channel_status.get("document") == "pending":
-                    needs_verification.append({"item": name, "reason": "需查验相关证明材料"})
-                    hard_items.append({"criterion_id": cid, "name": name, "status": "unknown", "reason": "待核验证明材料", "evidence": quote})
+                    needs_verification.append({"item": name, "reason": "简历已满足，需查验相关证明材料"})
+                    hard_items.append({"criterion_id": cid, "name": name, "status": "pass", "reason": "待核验证明材料", "evidence": quote})
                 else:
                     hard_items.append({"criterion_id": cid, "name": name, "status": "pass", "reason": "", "evidence": quote})
             else:
