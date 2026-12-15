@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "routes": [
+    {
+      "policy_id": "POL-INSPECTION-FRESH",
+      "version": 1,
+      "profile_ids": [
+        "PROFILE-91603AA55F6E"
+      ],
+      "titles": [
+        "检验技术员（应届）"
+      ],
+      "retrieval_queries": [
+        "检验技术员",
+        "医学检验",
+        "检验科",
+        "检验"
+      ],
+      "default_location": "杭州"
+    },
+    {
+      "policy_id": "POL-INSPECTION-EXP",
+      "version": 1,
+      "profile_ids": [
+        "PROFILE-412167F2937C"
+      ],
+      "titles": [
+        "检验技术员（社招）",
+        "检验技术员"
+      ],
+      "retrieval_queries": [
+        "检验技术员",
+        "医学检验",
+        "检验科",
+        "检验"
+      ],
+      "default_location": "杭州"
+    }
+  ]
+}

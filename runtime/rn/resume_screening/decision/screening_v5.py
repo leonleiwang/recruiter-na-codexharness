@@ -13,11 +13,15 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
+from match.policy_evidence import RunConfig, review_document
 from rn.resume_screening.decision.candidate_decision_v5 import decide_candidate, recommendation_order_key
 from rn.resume_screening.decision.criteria_adapter_v5 import build_actual_criteria, load_inspection_technician_policy, supports_inspection_technician
 from rn.resume_screening.decision.decision_evidence_evaluator import DecisionEvidenceEvaluator, validate_decision_evidence_contract
 from rn.resume_screening.decision.evidence_grounding import repair_decision_grounding, validate_decision_grounding
 from rn.resume_screening.decision.job_contract_v3 import normalize_resume_facts
+from rn.resume_screening.decision.policy_decision_adapter import build_document_input_from_resume, decide_from_policy_report
+from rn.resume_screening.decision.policy_model_bridge import FallbackStructuredModel
+from rn.resume_screening.decision.policy_registry import PolicyRegistry, PolicyRoute
 from rn.progress import emit_progress
 from rn.resume_screening.analysis.jd_card_tags import match_jd_card_tags
 
@@ -200,13 +204,140 @@ def _positive_int_env(name: str, default: int) -> int:
     return value if value > 0 else default
 
 
+def _screening_engine(
+    explicit_engine: str | None,
+    *,
+    has_legacy_evaluator: bool,
+    has_policy_inputs: bool,
+) -> str:
+    if explicit_engine:
+        engine = explicit_engine.strip()
+    elif (os.environ.get("RECRUITER_SCREENING_ENGINE") or "").strip():
+        engine = os.environ["RECRUITER_SCREENING_ENGINE"].strip()
+    elif has_legacy_evaluator and not has_policy_inputs:
+        engine = "v5_legacy"
+    else:
+        engine = "policy_evidence"
+    if engine not in {"policy_evidence", "v5_legacy"}:
+        raise ValueError(f"Unsupported RECRUITER_SCREENING_ENGINE: {engine!r}")
+    return engine
+
+
+def _resolve_review_kind(explicit_kind: str | None) -> str:
+    return (explicit_kind or os.environ.get("RECRUITER_POLICY_REVIEW_KIND") or "business_approval").strip()
+
+
+def evaluate_candidate_policy_evidence(
+    resume: dict[str, Any],
+    *,
+    request: dict[str, Any],
+    policy_snapshot: dict[str, Any],
+    model: Any | None = None,
+    review_kind: str | None = None,
+    trace_dir: str | Path | None = None,
+) -> dict[str, Any]:
+    active_model = model or FallbackStructuredModel.from_env()
+    facts = normalize_resume_facts(resume)
+    trace = Path(trace_dir) if trace_dir is not None else None
+    if trace:
+        trace.mkdir(parents=True, exist_ok=True)
+        _write_json(trace / "resume_facts.json", facts)
+
+    started = time.perf_counter()
+    timing: dict[str, Any] = {
+        "schema_version": "0.3",
+        "engine": "policy_evidence",
+        "candidate_id": facts.get("candidate_id"),
+        "status": "running",
+        "review_ms": 0,
+        "decision_ms": 0,
+        "total_ms": 0,
+    }
+    try:
+        uses_network = bool(getattr(active_model, "uses_network", False))
+        doc_input = build_document_input_from_resume(resume, facts, authorized_for_network=uses_network)
+        cfg = RunConfig(
+            provider_id=str(getattr(active_model, "provider_id", "offline") or "offline"),
+            model_id=str(getattr(active_model, "model_id", "offline") or "offline"),
+            model_version=getattr(active_model, "model_version", None),
+            prompt_version="review-b3-policy-v2/1.0",
+            schema_version="match-policy-evidence/1.3",
+            mode="ternary",
+            text_authorized=True,
+            network_authorized=uses_network,
+            timeout_seconds=float(_positive_int_env("RECRUITER_DECISION_TIMEOUT_SECONDS", 30)),
+        )
+        t0 = time.perf_counter()
+        report = review_document(
+            policy_snapshot,
+            doc_input,
+            model=active_model,
+            config=cfg,
+            mode="ternary",
+            review_kind=_resolve_review_kind(review_kind),
+        )
+        timing["review_ms"] = round((time.perf_counter() - t0) * 1000, 3)
+
+        t0 = time.perf_counter()
+        decision = decide_from_policy_report(policy_snapshot, report, facts, request=request)
+        decision["candidate_summary"] = {
+            "degree": facts.get("degree"),
+            "current_company": facts.get("current_company"),
+            "current_position": facts.get("current_position"),
+            "total_work_years": facts.get("total_work_years"),
+            "location": facts.get("location"),
+        }
+        decision["source_resume_ref"] = str(resume.get("_mysql_uid") or resume.get("source_resume_ref") or "")
+        timing["decision_ms"] = round((time.perf_counter() - t0) * 1000, 3)
+
+        if trace:
+            _write_json(trace / "review_report.json", report)
+            _write_json(trace / "candidate_decision.json", decision)
+            _write_json(trace / "state.json", {
+                "schema_version": "0.3",
+                "engine": "policy_evidence",
+                "candidate_id": facts.get("candidate_id"),
+                "state": "DECISION_COMPLETE",
+            })
+        timing["status"] = "complete"
+        return decision
+    except Exception as exc:
+        timing["status"] = "failed"
+        timing["error"] = str(exc)
+        raise
+    finally:
+        timing["total_ms"] = round((time.perf_counter() - started) * 1000, 3)
+        if trace:
+            _write_json(trace / "timing.json", timing)
+
+
 class HiringDecisionScreeningService:
-    def __init__(self, *, resume_repo: Any, profile_repo: Any, jd_repo: Any, evaluator: Any | None = None,
-                 run_root: str | Path | None = None, pool_limit: int | None = None):
+    def __init__(
+        self,
+        *,
+        resume_repo: Any,
+        profile_repo: Any,
+        jd_repo: Any,
+        evaluator: Any | None = None,
+        policy_registry: PolicyRegistry | None = None,
+        policy_model: Any | None = None,
+        engine: str | None = None,
+        review_kind: str | None = None,
+        run_root: str | Path | None = None,
+        pool_limit: int | None = None,
+    ):
         self.resumes = resume_repo
         self.profiles = profile_repo
         self.jds = jd_repo
-        self.evaluator = evaluator or DecisionEvidenceEvaluator.from_env()
+        self.engine = _screening_engine(
+            engine,
+            has_legacy_evaluator=evaluator is not None,
+            has_policy_inputs=(policy_registry is not None or policy_model is not None),
+        )
+        self._legacy_evaluator = evaluator
+        self.policy_registry = policy_registry or PolicyRegistry()
+        self._policy_model = policy_model
+        self.review_kind = review_kind
         self.run_root = Path(run_root) if run_root is not None else ROOT / "workspace" / "runs"
         # Interactive screening must remain bounded even when the library grows.
         # Retrieval chooses a small candidate pool; only that pool enters the
@@ -216,18 +347,29 @@ class HiringDecisionScreeningService:
         else:
             self.pool_limit = _positive_int_env("RECRUITER_SCREEN_POOL_LIMIT", 12)
 
-    def _pool(self, request: dict[str, Any], profile: Any | None) -> list[dict[str, Any]]:
+    @property
+    def evaluator(self) -> Any:
+        if self._legacy_evaluator is None:
+            self._legacy_evaluator = DecisionEvidenceEvaluator.from_env()
+        return self._legacy_evaluator
+
+    def _get_policy_model(self) -> Any:
+        if self._policy_model is None:
+            self._policy_model = FallbackStructuredModel.from_env()
+        return self._policy_model
+
+    def _pool(self, request: dict[str, Any], profile: Any | None, *, route: PolicyRoute | None = None) -> list[dict[str, Any]]:
         fields = (request.get("request") or {}).get("fields") or {}
         queries = [str(fields.get("position_title") or request.get("position_title") or "").strip()]
         if profile is not None:
             queries.append(str(getattr(profile, "name", "") or ""))
-        policy = load_inspection_technician_policy()
-        queries.extend(str(x).strip() for x in (policy.get("retrieval_queries") or []) if str(x).strip())
-
-        # 政策里声明的硬性城市（如「杭州」）。检索本身是纯关键词的，若不按城市优先，
-        # 池位会被外地候选人占满，杭州本地候选人根本进不了 LLM 评估 —— 结果是
-        # 「十堰 46 岁 / 期望上海」的候选人被推荐到杭州岗位，只挂一条「待核实」。
-        hard_city = str((policy.get("hard_filters") or {}).get("location") or "").strip()
+        if route is not None:
+            queries.extend(route.retrieval_queries)
+            hard_city = str(fields.get("location") or route.default_location or "").strip()
+        else:
+            policy = load_inspection_technician_policy()
+            queries.extend(str(x).strip() for x in (policy.get("retrieval_queries") or []) if str(x).strip())
+            hard_city = str((policy.get("hard_filters") or {}).get("location") or "").strip()
         # 有硬性城市时多召回一些，做城市优先排序后再截断到 pool_limit。
         gather_limit = self.pool_limit
         if hard_city:
@@ -295,12 +437,25 @@ class HiringDecisionScreeningService:
         screening_started = time.perf_counter()
         request_id = str(request.get("request_id") or "")
         profile = _profile_for_request(request, self.profiles)
-        if not supports_inspection_technician(request, profile):
-            raise UnsupportedScreeningPolicy()
-        actual = build_actual_criteria(request, profile)
+        route: PolicyRoute | None = None
+        policy_snapshot: dict[str, Any] | None = None
+        actual: dict[str, Any] | None = None
+
+        if self.engine == "policy_evidence":
+            resolved = self.policy_registry.resolve(request, profile)
+            if resolved is None:
+                raise UnsupportedScreeningPolicy()
+            route, policy_snapshot = resolved
+            active_model = self._get_policy_model()
+        else:
+            if not supports_inspection_technician(request, profile):
+                raise UnsupportedScreeningPolicy()
+            actual = build_actual_criteria(request, profile)
+            active_model = None
+
         resume_count = int(self.resumes.count())
         if retry_only is None:
-            pool = self._pool(request, profile)
+            pool = self._pool(request, profile, route=route)
         else:
             pool = []
             for pending in retry_only[:self.pool_limit]:
@@ -316,16 +471,35 @@ class HiringDecisionScreeningService:
         stamp = time.strftime("%Y%m%d-%H%M%S")
         run_dir = self.run_root / f"{stamp}-{request_id}-{time.time_ns()}-decision"
         run_dir.mkdir(parents=True, exist_ok=True)
-        _write_json(run_dir / "data_sources.json", {
-            "schema_version": "5.0.2",
-            "request_id": request_id,
-            "policy": {"policy_id": actual.get("policy_id"), "authority": "RECRUITER_V2.3_ACCEPTED"},
-            "profile": {"matched": bool(profile), "profile_id": getattr(profile, "profile_id", None)},
-            "resume": {"count": resume_count, "candidate_pool_count": len(pool)},
-        })
-        _write_json(run_dir / "request_snapshot.json", request)
-        _write_json(run_dir / "decision_policy.json", load_inspection_technician_policy())
-        _write_json(run_dir / "actual_criteria.json", actual)
+        if self.engine == "policy_evidence":
+            assert policy_snapshot is not None
+            _write_json(run_dir / "data_sources.json", {
+                "schema_version": "0.3",
+                "engine": "policy_evidence",
+                "request_id": request_id,
+                "policy": {
+                    "policy_id": policy_snapshot["policy_id"],
+                    "version": policy_snapshot["version"],
+                    "snapshot_sha256": policy_snapshot["snapshot_sha256"],
+                },
+                "profile": {"matched": bool(profile), "profile_id": getattr(profile, "profile_id", None)},
+                "resume": {"count": resume_count, "candidate_pool_count": len(pool)},
+            })
+            _write_json(run_dir / "request_snapshot.json", request)
+            _write_json(run_dir / "policy_snapshot.json", policy_snapshot)
+        else:
+            assert actual is not None
+            _write_json(run_dir / "data_sources.json", {
+                "schema_version": "5.0.2",
+                "engine": "v5_legacy",
+                "request_id": request_id,
+                "policy": {"policy_id": actual.get("policy_id"), "authority": "RECRUITER_V2.3_ACCEPTED"},
+                "profile": {"matched": bool(profile), "profile_id": getattr(profile, "profile_id", None)},
+                "resume": {"count": resume_count, "candidate_pool_count": len(pool)},
+            })
+            _write_json(run_dir / "request_snapshot.json", request)
+            _write_json(run_dir / "decision_policy.json", load_inspection_technician_policy())
+            _write_json(run_dir / "actual_criteria.json", actual)
         emit_progress("RESUME_FETCH", f"已建立 {len(pool)} 人候选池，开始逐份执行候选人决策…", current=0, total=len(pool))
 
         decisions: list[dict[str, Any]] = []
@@ -339,14 +513,25 @@ class HiringDecisionScreeningService:
             try:
                 if resume.get("_retry_missing"):
                     raise RuntimeError("PENDING_RESUME_UNAVAILABLE")
-                result = evaluate_candidate_v5(
-                    resume,
-                    request=request,
-                    profile=profile,
-                    evaluator=self.evaluator,
-                    criteria=actual,
-                    trace_dir=run_dir / "candidates" / cid,
-                )
+                if self.engine == "policy_evidence":
+                    assert policy_snapshot is not None
+                    result = evaluate_candidate_policy_evidence(
+                        resume,
+                        request=request,
+                        policy_snapshot=policy_snapshot,
+                        model=active_model,
+                        review_kind=self.review_kind,
+                        trace_dir=run_dir / "candidates" / cid,
+                    )
+                else:
+                    result = evaluate_candidate_v5(
+                        resume,
+                        request=request,
+                        profile=profile,
+                        evaluator=self.evaluator,
+                        criteria=actual,
+                        trace_dir=run_dir / "candidates" / cid,
+                    )
                 result["_pool_index"] = idx
                 elapsed_ms = round((time.perf_counter() - candidate_started) * 1000, 3)
                 return idx, result, None, elapsed_ms
@@ -390,7 +575,17 @@ class HiringDecisionScreeningService:
 
         recommendations: list[dict[str, Any]] = []
         for order, item in enumerate(passed, 1):
-            tag_view = item["jd_tag_summary"]
+            if self.engine == "policy_evidence":
+                matched_tag_count = int(item.get("matched_tag_count") or 0)
+                matched_tag_names = list(item.get("matched_tag_names") or [])
+                applicable_tag_count = int(item.get("applicable_tag_count") or 0)
+                tag_match_source = str(item.get("tag_match_source") or "policy_evidence")
+            else:
+                tag_view = item["jd_tag_summary"]
+                matched_tag_count = tag_view["matched_tag_count"]
+                matched_tag_names = tag_view["matched_tag_names"]
+                applicable_tag_count = tag_view["applicable_tag_count"]
+                tag_match_source = tag_view["source"]
             recommendations.append({
                 "recommendation_order": order,
                 "candidate_id": item.get("candidate_id"),
@@ -402,10 +597,10 @@ class HiringDecisionScreeningService:
                 "preference_signals": item.get("preference_signals") or [],
                 "recommendation_reasons": item.get("recommendation_reasons") or [],
                 "source_resume_ref": item.get("source_resume_ref") or "",
-                "matched_tag_count": tag_view["matched_tag_count"],
-                "matched_tag_names": tag_view["matched_tag_names"],
-                "applicable_tag_count": tag_view["applicable_tag_count"],
-                "tag_match_source": tag_view["source"],
+                "matched_tag_count": matched_tag_count,
+                "matched_tag_names": matched_tag_names,
+                "applicable_tag_count": applicable_tag_count,
+                "tag_match_source": tag_match_source,
                 # 学历/资格证/工作地点单独一行展示，不混进「符合标签」。
                 "hard_check_summary": item.get("hard_check_summary") or {},
                 "summary": item.get("candidate_summary") or {},

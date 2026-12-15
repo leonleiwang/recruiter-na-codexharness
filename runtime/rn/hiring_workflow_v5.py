@@ -265,6 +265,21 @@ _HARD_FAIL_STATUSES = {"not_matched", "expired", "none", "refused"}
 
 def _hard_condition_line(hard_summary: Any) -> str:
     """资格门槛单独一行展示；它们不是「符合标签」，也不进命中率。"""
+    items = (hard_summary or {}).get("items") or []
+    if items:
+        bits = []
+        for item in items:
+            label = str(item.get("name") or item.get("criterion_id") or "").strip()
+            status = str(item.get("status") or "unknown")
+            if not label:
+                continue
+            if status == "pass":
+                bits.append(f"{label}✅")
+            elif status == "fail":
+                bits.append(f"{label}❌")
+            else:
+                bits.append(f"{label}待核实")
+        return "**硬性条件：** " + "、".join(bits) if bits else ""
     details = (hard_summary or {}).get("details") or {}
     if not details:
         return ""
@@ -587,7 +602,7 @@ class HiringManagerWorkflow:
                 "handled": True,
                 "request_id": request["request_id"],
                 "state": restored["status"],
-                "message": "当前 v5.0.2 的候选人决策策略只对 **检验技术员（应届/社招）** 完成业务验收。这个岗位的招聘需求与 JD 已保留，但不会回退到旧评分系统；等对应岗位 Decision Policy 完成后再启用候选筛选。",
+                "message": "当前岗位尚未配置已冻结的 Decision Policy，暂不支持自动筛选。你的招聘需求与 JD 已保留，不会回退到旧评分系统；等对应岗位 Policy 冻结后再启用候选筛选。",
             }
         except Exception as exc:
             # 后端/凭据类故障只对运维可见，绝不把内部错误原文回给用人经理。

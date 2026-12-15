@@ -279,8 +279,8 @@ def test_unsupported_role_policy_does_not_leave_request_stuck_in_screening(tmp_p
     _ready(wf)
     out = wf.handle("dingtalk:alice", "开始筛选")
     assert out["state"] == "JD_READY"
-    assert "当前 v5.0.2" in out["message"]
-    assert "检验技术员" in out["message"]
+    assert "尚未配置已冻结的 Decision Policy" in out["message"]
+    assert "不会回退到旧评分系统" in out["message"]
     stored = wf.requests.latest_for_owner("dingtalk:alice")
     assert stored["status"] == "JD_READY"
 

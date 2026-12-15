@@ -1,0 +1,145 @@
+"""Deterministic checks for the duration of cited, relevant experience."""
+
+from collections.abc import Mapping, Sequence
+from decimal import Decimal
+import math
+import re
+from typing import Any
+
+from match.resume.text_parsing import find_date_ranges, parse_chinese_integer, parse_month_interval
+from match.resume.quote_location import normalize_source_text
+
+_NUMBER = r"\d{1,2}(?:\.\d+)?|[一二两三四五六七八九十]+"
+_UNIT = r"年|个?月"
+_QUANTITY = rf"(?<![\d.])({_NUMBER})\s*({_UNIT})"
+_RANGE = re.compile(rf"(?<![\d.])({_NUMBER})\s*({_UNIT})?\s*[-~〜–—至到]\s*{_QUANTITY}")
+_MINIMUM = re.compile(
+    rf"(?:至少|不少于|不低于|最低|(?<![不未])满)\s*{_QUANTITY}|{_QUANTITY}\s*(?:及以上|以上|起)",
+)
+_TENURE_REQUIREMENT = re.compile(rf"(?:^|具备|具有|拥有|要求)\s*{_QUANTITY}[^,。;\n]{{0,22}}经验")
+_CLAIM = re.compile(
+    rf"(?:^\s*[-•]?|具备|具有|拥有|已有|有|积累)\s*{_QUANTITY}(?!期|度)[^,。;\n]{{0,24}}(?:经验|从业年限)"
+    rf"|(?:从事|从业|任职|工作|开发|维护|管理|销售|分析|交付)\s*[^,。;\n]{{0,16}}?"
+    rf"(?:累计|共计|已满|满|达)?\s*{_QUANTITY}(?!期|度)"
+    rf"(?:以上|及以上|余|多)?(?=\s*[,、。;\n]|\s*$)"
+)
+_UNCONFIRMED_DURATION = re.compile(r"不足|不到|不满|未满|未达|少于|不超过|以内|以下|最多|计划|预计|未来|希望")
+_NON_TENURE = re.compile(rf"(?:最近|近|过去|前)\s*(?:{_NUMBER})\s*(?:{_UNIT})|周期|奖学金|随访|每年|每月|合同期|质保")
+_EXPERIENCE_TEXT = re.compile(r"经验|经历|实践|从业|年限|工作|实习")
+_COUNTING_ASSUMPTION = re.compile(
+    rf"(?<![不非])(?:累计|连续)(?=\s*(?:{_QUANTITY}|(?:相关)?(?:工作|从业)?经验(?:时长|年限)|至少|不少于|不低于|满))"
+)
+_EXPERIENCE_SECTIONS = {"work", "internship", "project"}
+_CJK_DATE_SPACE = re.compile(r"(?<=\d)\s+(?=[年月])|(?<=[年月])\s+(?=\d)")
+
+
+def _months(quantity: str, unit: str) -> int | Decimal:
+    number = Decimal(quantity) if quantity[0].isdigit() else parse_chinese_integer(quantity)
+    return (number or 0) * (12 if unit == "年" else 1)
+
+
+def explicit_required_tenure_months(text: str) -> int | None:
+    """只接受明确写成下限的相关经验，供岗位起草提议门槛。"""
+    normalized = normalize_source_text(text)
+    if (
+        not re.search(r"经验|从业年限|工作年限", normalized)
+        or re.search(r"优先|加分|更佳|优先考虑", normalized)
+        or _NON_TENURE.search(normalized) or _UNCONFIRMED_DURATION.search(normalized)
+    ):
+        return None
+    thresholds = {
+        math.ceil(_months(quantity, unit))
+        for match in _MINIMUM.finditer(normalized)
+        for quantity, unit in [tuple(value for value in match.groups() if value is not None)]
+    }
+    return next(iter(thresholds)) if len(thresholds) == 1 else None
+
+
+def remove_unstated_counting(text: str, cited_text: str) -> str:
+    """从最低年限判定中移除源文没有规定的累计或连续假设。"""
+    def replace(match):
+        if match.group() in cited_text:
+            return match.group()
+        before = text[:match.start()]
+        if before.rstrip().endswith(("不要求", "无需", "不限", "不限定", "未规定", "是否", "可以", "可", "允许")):
+            return match.group()
+        return "具有" if before.endswith("领域") and _MINIMUM.match(text, match.end()) else ""
+
+    return _COUNTING_ASSUMPTION.sub(replace, text)
+
+
+def minimum_experience_months(criterion: Mapping[str, Any]) -> int | None:
+    facts = criterion["evidence_standard"]["required_facts"]
+    sources = [ref["quote"] for ref in criterion["source_refs"]]
+    texts = [criterion["definition"], *facts, *sources]
+    if not any(_EXPERIENCE_TEXT.search(text) for text in texts):
+        return None
+    thresholds = set()
+    for text in texts:
+        normalized = normalize_source_text(text)
+        for match in _RANGE.finditer(normalized):
+            lower, lower_unit, _, upper_unit = match.groups()
+            if months := math.ceil(_months(lower, lower_unit or upper_unit)):
+                thresholds.add(months)
+        normalized = _RANGE.sub(" ", normalized)
+        matches = list(_MINIMUM.finditer(normalized)) or list(_TENURE_REQUIREMENT.finditer(normalized))
+        for match in matches:
+            quantity, unit = (group for group in match.groups() if group is not None)
+            if months := math.ceil(_months(quantity, unit)):
+                thresholds.add(months)
+    return next(iter(thresholds)) if len(thresholds) == 1 else None
+
+
+def cited_experience_months(
+    evidence: Sequence[Mapping[str, Any]], segments: Mapping[str, Mapping[str, Any]],
+) -> int:
+    qualified_ids = set()
+    explicit_months = 0
+    date_refs = []
+    explicit_date_exp_ids = set()
+    spans = []
+    for item in evidence:
+        ref = item["source_ref"]
+        segment = segments[ref["segment_id"]]
+        quote = normalize_source_text(ref["quote"])
+        if segment.get("segment_kind") == "experience_date":
+            if quote == normalize_source_text(segment["text"]):
+                exp_id = segment["experience_id"]
+                date_refs.append((exp_id, quote))
+                explicit_date_exp_ids.add(exp_id)
+        else:
+            if segment["section"] in _EXPERIENCE_SECTIONS and segment.get("experience_id"):
+                qualified_ids.add(segment["experience_id"])
+            if not _UNCONFIRMED_DURATION.search(quote) and not _NON_TENURE.search(quote):
+                for match in _CLAIM.finditer(quote):
+                    quantity, unit = (group for group in match.groups() if group is not None)
+                    explicit_months = max(explicit_months, math.floor(_months(quantity, unit)))
+                if segment["section"] in _EXPERIENCE_SECTIONS:
+                    compact_quote = _CJK_DATE_SPACE.sub("", quote)
+                    has_inline_date = False
+                    for match in find_date_ranges(compact_quote):
+                        if span := parse_month_interval(match.group(0), allow_year_lower_bound=True):
+                            spans.append(span)
+                            has_inline_date = True
+                    if has_inline_date and segment.get("experience_id"):
+                        explicit_date_exp_ids.add(segment["experience_id"])
+
+    # 若模型已引用某段经历的职责、且该经历下存在唯一 experience_date 且模型未显式引用，则自动关联
+    dates_by_exp: dict[str, list[str]] = {}
+    for seg in segments.values():
+        if seg.get("segment_kind") == "experience_date" and seg.get("experience_id"):
+            dates_by_exp.setdefault(seg["experience_id"], []).append(normalize_source_text(seg["text"]))
+    for exp_id in qualified_ids - explicit_date_exp_ids:
+        unique_dates = dates_by_exp.get(exp_id, [])
+        if len(unique_dates) == 1:
+            date_refs.append((exp_id, unique_dates[0]))
+
+    for experience_id, quote in date_refs:
+        compact_date = _CJK_DATE_SPACE.sub("", quote)
+        if experience_id in qualified_ids and (span := parse_month_interval(compact_date, allow_year_lower_bound=True)):
+            spans.append(span)
+    total, previous_end = 0, 0
+    for start, end in sorted(spans):
+        total += max(0, end - max(start, previous_end))
+        previous_end = max(previous_end, end)
+    return max(explicit_months, total)

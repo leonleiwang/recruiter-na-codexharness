@@ -1,0 +1,15 @@
+{
+  "policy_id": "POL-INSPECTION-FRESH",
+  "latest_version": 1,
+  "versions": [
+    {
+      "version": 1,
+      "snapshot_sha256": "b5c5eefba22bbed1a583c5526a5c9ef3d07fb73651bb301a5cdd8b2041286c59",
+      "role_id": "ROLE-INSPECTION-FRESH",
+      "role_name": "检验技术员（应届）",
+      "profile_id": "PROFILE-91603AA55F6E",
+      "approved_by": "Yushilong_allprocess_v2.3",
+      "approved_at": "2026-09-11T00:00:00Z"
+    }
+  ]
+}
