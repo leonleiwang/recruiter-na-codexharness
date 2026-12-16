@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import sys
+from argparse import Namespace
 from pathlib import Path
 from typing import Any
 
@@ -12,7 +13,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "runtime"))
 
 from match.policy_evidence import LocalJsonPolicyStore
+from match.policy_evidence import cli as policy_cli
+from match.policy_evidence.config import RunConfig
 from match.policy_evidence.policy_v2 import validate_policy_v2_snapshot
+from match.policy_evidence.recall_queries import generate_recall_queries, load_recall_queries
 from rn.hiring_workflow_v5 import _hard_condition_line, _render_candidates
 from rn.resume_screening.decision.policy_decision_adapter import (
     build_document_input_from_resume,
@@ -387,7 +391,7 @@ def test_dual_pass_rechecks_only_unlocatable_quotes(monkeypatch, tmp_path, repai
         assert row["error_codes"] == ["QUOTE_INVALID"]
 
 
-def test_hybrid_recall_adds_vector_only_resume_and_preserves_double_verification(tmp_path, monkeypatch):
+def test_maxp_recall_supplements_by_mysql_id_and_preserves_double_verification(tmp_path, monkeypatch):
     rows = [
         {"_mysql_uid": 11, "resume_id": "CV-11", "name": "张某", "location": "杭州",
          "raw_text": "张某\n工作经历\n负责临床样本检测和检验设备操作。"},
@@ -395,6 +399,8 @@ def test_hybrid_recall_adds_vector_only_resume_and_preserves_double_verification
          "raw_text": "工作经历\n按标准流程操作检验仪器和执行室内质量控制。"},
         {"_mysql_uid": 13, "resume_id": "CV-13", "name": "", "location": "杭州",
          "raw_text": "工作经历\n负责检验试剂耗材管理。"},
+        {"_mysql_uid": 14, "resume_id": "CV-14", "name": "", "location": "杭州",
+         "raw_text": "工作经历\n在检验科负责库存效期检查和设备维护。"},
     ]
 
     class Transport:
@@ -408,48 +414,157 @@ def test_hybrid_recall_adds_vector_only_resume_and_preserves_double_verification
             ]}
 
     class ResumeRepo(_FakeResumeRepo):
+        queries = []
+
         def search_candidates(self, query="", limit=50):
-            return [rows[0]]
+            self.queries.append(query)
+            return [rows[0], rows[3]]
 
         def get_candidates_by_mysql_ids(self, ids):
-            assert ids == [11, 12, 13]
-            return [{**rows[2], "raw_text": "已更新的简历内容"}, rows[1], rows[0]]
+            self.id_queries.append(ids)
+            return [
+                ({**row, "raw_text": "已更新的简历内容"} if row["_mysql_uid"] == 13 else row)
+                for row in reversed(rows) if row["_mysql_uid"] in ids
+            ]
 
     registry = PolicyRegistry()
     request = _request()
     profile_repo = _FakeProfileRepo()
-    route, policy = registry.resolve(request, profile_repo.get("PROFILE-412167F2937C"))
-    index = build_vector_index(rows, [(policy, route.vector_queries)], transport=Transport())
+    _, policy = registry.resolve(request, profile_repo.get("PROFILE-412167F2937C"))
+    index = build_vector_index(rows[:3], [policy], transport=Transport())
     path = tmp_path / "vector-recall.json"
     path.write_text(json.dumps(index), encoding="utf-8")
     monkeypatch.setenv("RECRUITER_VECTOR_RECALL_INDEX", str(path))
+    monkeypatch.setenv("RECRUITER_RECALL_QUERY_CACHE", str(tmp_path / "cache"))
     monkeypatch.setenv("RECRUITER_DECISION_CONSISTENCY", "strict")
     monkeypatch.setenv("RECRUITER_DECISION_WORKERS", "1")
+    monkeypatch.setenv("RECRUITER_SCREEN_KEYWORD_SLOTS", "1")
     model = _MockPolicyModel(lambda payload: {"assessments": [
         {"criterion_id": criterion["criterion_id"], "criterion_result": "unknown", "evidence_status": "none",
          "evidence": [], "reasoning_summary": "未提及"} for criterion in payload["criteria"]
     ]})
+    repo = ResumeRepo(rows)
+    repo.id_queries = []
     service = HiringDecisionScreeningService(
-        resume_repo=ResumeRepo(rows), profile_repo=profile_repo, jd_repo=_FakeJDRepo(),
-        policy_registry=registry, policy_model=model, run_root=tmp_path / "runs", pool_limit=4,
+        resume_repo=repo, profile_repo=profile_repo, jd_repo=_FakeJDRepo(),
+        policy_registry=registry, policy_model=model, run_root=tmp_path / "runs", pool_limit=3,
     )
     result = service.screen_request(request)
-    assert result["attempted_candidate_ids"] == ["CV-11", "CV-12"]
+    assert result["attempted_candidate_ids"] == ["CV-11", "CV-12", "CV-14"]
+    assert repo.id_queries == [[11, 12, 13], [11, 12, 14]]
     assert result["technical_failure_count"] == 0
-    assert len(model.requests) == 4
+    assert len(model.requests) == 6
     trace = Path(result["trace_dir"])
     assert json.loads((trace / "data_sources.json").read_text(encoding="utf-8"))["recall"] == {
-        "mode": "hybrid_rrf", "keyword_candidates": 1, "vector_candidates": 2, "unique_candidates": 2,
+        "mode": "maxp_with_keyword_supplement", "keyword_candidates": 2, "vector_candidates": 2,
+        "keyword_slots": 1, "keyword_supplements": 1, "unique_candidates": 3,
     }
     for cid in result["attempted_candidate_ids"]:
         report = json.loads((trace / "candidates" / cid / "review_report.json").read_text(encoding="utf-8"))
         assert report["execution"]["verification_passes_completed"] == 2
 
-    index["rankings"] = {}
-    path.write_text(json.dumps(index), encoding="utf-8")
+    path.write_text(json.dumps({**index, "rankings": {}}), encoding="utf-8")
     with pytest.raises(ValueError, match="VECTOR_RECALL_INDEX_POLICY_MISMATCH"):
         service.screen_request(request)
-    assert len(model.requests) == 4
+    assert len(model.requests) == 6
+
+    config = RunConfig(provider_id="mock", model_id="mock-b3", text_authorized=True)
+    generator = _MockPolicyModel(lambda payload: {
+        "keyword_queries": ["样本检测", "室内质控", "病理技术 免疫组化"],
+    })
+    generated, reused = generate_recall_queries(policy, generator, config)
+    assert not reused and len(generator.requests) == 1
+    assert generated["keyword_queries"] == ["样本检测", "室内质控"]
+    assert generate_recall_queries(policy, generator, config) == (generated, True)
+    assert len(generator.requests) == 1
+    assert load_recall_queries({**policy, "role_name": "其他岗位"}) is None
+
+    path.write_text(json.dumps(index), encoding="utf-8")
+    repo.queries.clear()
+    result = service.screen_request(request)
+    assert result["attempted_candidate_ids"] == ["CV-11", "CV-12", "CV-14"]
+    trace = Path(result["trace_dir"])
+    assert json.loads((trace / "data_sources.json").read_text(encoding="utf-8"))["recall"]["query_source"] == (
+        "automatic_cache"
+    )
+    assert "样本检测" in repo.queries and "医学检验" not in repo.queries
+    assert len(model.requests) == 12 and len(generator.requests) == 1
+    repo.queries.clear()
+    vector_only = HiringDecisionScreeningService(
+        resume_repo=repo, profile_repo=profile_repo, jd_repo=_FakeJDRepo(),
+        policy_registry=registry, policy_model=model, run_root=tmp_path / "runs", pool_limit=3, keyword_slots=0,
+    )
+    assert vector_only.screen_request(request)["attempted_candidate_ids"] == ["CV-11", "CV-12"]
+    assert not repo.queries
+
+
+def test_index_embeds_whole_jd_and_uses_best_structural_chunk():
+    jd = "负责医院检验科样本检测和质控。"
+    policy = {"snapshot_sha256": "test", "sources": [
+        {"kind": "jd", "content": jd}, {"kind": "profile", "content": "画像文本"},
+    ]}
+
+    class Transport:
+        def post(self, path, payload, timeout_seconds):
+            texts = payload["input"]
+            assert texts.count(jd) == 1 and "画像文本" not in texts
+            work, = (text for text in texts if "临床样本处理" in text)
+            assert "2021.01" in work and "日常设备质控" in work
+            assert "2018.01" not in work and "一般文档整理" not in work
+            return {"model": MODEL, "data": [
+                {"index": i, "embedding": ([1, 0] if text in (work, jd) else [0, 1]) + [0] * (DIMENSIONS - 2)}
+                for i, text in enumerate(texts)
+            ]}
+
+    rows = [
+        {"_mysql_uid": 1, "name": "", "raw_text": "工作经历\n负责非检验方向的行政记录维护。"},
+        {"_mysql_uid": 2, "name": "", "raw_text": (
+            "工作经历\n2021.01–2024.01  检验技术员\n负责临床样本处理。\n负责日常设备质控。"
+            "\n2018.01–2020.12  行政助理\n负责一般文档整理。"
+        )},
+    ]
+    index = build_vector_index(rows, [policy], transport=Transport())
+    assert list(index["rankings"].values()) == [[2, 1]]
+
+
+@pytest.mark.parametrize("valid_queries", [True, False])
+def test_online_policy_draft_generates_recall_cache_without_blocking_draft(
+    tmp_path, monkeypatch, capsys, valid_queries,
+):
+    monkeypatch.setenv("RECRUITER_RECALL_QUERY_CACHE", str(tmp_path / "cache"))
+    jd = tmp_path / "jd.txt"
+    jd.write_text("临床检验员需要样本检测和室内质控经验。", encoding="utf-8")
+    draft_path = tmp_path / "draft.json"
+    draft = {
+        "draft_id": "DRF-TEST", "draft_sha256": "test", "policy_id": "POL-TEST",
+        "role_name": "临床检验员", "state": "pending_review",
+        "sources": [{"kind": "jd", "content": jd.read_text(encoding="utf-8")}],
+        "proposed_criteria": [], "proposed_groups": [], "issues": [],
+    }
+    model = _MockPolicyModel(lambda _: {
+        "keyword_queries": ["样本检测", "室内质控"] if valid_queries else ["工作", "经验"],
+    })
+    monkeypatch.setattr(policy_cli, "_resolve_model", lambda _: (model, "mock", "mock-b3"))
+    monkeypatch.setattr(policy_cli, "export_v2_review", lambda *args, **kwargs: {"markdown": "", "excel": ""})
+
+    def prepare(*args, artifact_dir, **kwargs):
+        artifact_dir.mkdir()
+        for filename in ("jd_ir.json", "validation.json"):
+            (artifact_dir / filename).write_text("{}", encoding="utf-8")
+        return draft
+
+    monkeypatch.setattr(policy_cli, "prepare_policy_draft", prepare)
+    args = Namespace(out=str(draft_path), schema_version="2.0", jd_json=None, jd=str(jd), profile=None,
+                     full_policy=False, role_id="ROLE-TEST", role_name="临床检验员", policy_id="POL-TEST",
+                     profile_id=None, department=None, base_version=None, temperature=0.0,
+                     timeout_seconds=30, max_input_chars=20000, max_output_tokens=None,
+                     allow_network=True, text_authorized=True)
+    assert policy_cli._cmd_draft(args) == 0
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["recall_queries"]["state"] == ("ready" if valid_queries else "fallback")
+    assert len(model.requests) == 1
+    assert json.loads(draft_path.read_text(encoding="utf-8")) == draft
+    assert (load_recall_queries(draft) is not None) == valid_queries
 
 
 def test_build_document_input_synthesizes_when_raw_text_missing():

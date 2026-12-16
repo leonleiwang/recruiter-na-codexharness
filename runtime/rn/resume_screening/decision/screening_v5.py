@@ -15,6 +15,7 @@ from typing import Any
 
 from match.policy_evidence import RunConfig, review_document
 from match.policy_evidence.policy_v2_runtime import V2_REVIEW_PROMPT_VERSION
+from match.policy_evidence.recall_queries import load_recall_queries
 from rn.resume_screening.decision.candidate_decision_v5 import decide_candidate, recommendation_order_key
 from rn.resume_screening.decision.criteria_adapter_v5 import build_actual_criteria, load_inspection_technician_policy, supports_inspection_technician
 from rn.resume_screening.decision.decision_evidence_evaluator import DecisionEvidenceEvaluator, validate_decision_evidence_contract
@@ -23,7 +24,7 @@ from rn.resume_screening.decision.job_contract_v3 import normalize_resume_facts
 from rn.resume_screening.decision.policy_decision_adapter import build_document_input_from_resume, decide_from_policy_report
 from rn.resume_screening.decision.policy_model_bridge import FallbackStructuredModel
 from rn.resume_screening.decision.policy_registry import PolicyRegistry, PolicyRoute
-from rn.resume_screening.decision.vector_recall import reciprocal_rank_fusion, vector_recall
+from rn.resume_screening.decision.vector_recall import vector_recall
 from rn.progress import emit_progress
 from rn.resume_screening.analysis.jd_card_tags import match_jd_card_tags
 
@@ -335,6 +336,7 @@ class HiringDecisionScreeningService:
         review_kind: str | None = None,
         run_root: str | Path | None = None,
         pool_limit: int | None = None,
+        keyword_slots: int | None = None,
     ):
         self.resumes = resume_repo
         self.profiles = profile_repo
@@ -358,6 +360,10 @@ class HiringDecisionScreeningService:
             self.pool_limit = max(1, int(pool_limit))
         else:
             self.pool_limit = _positive_int_env("RECRUITER_SCREEN_POOL_LIMIT", 12)
+        keyword_slots = int(os.environ.get("RECRUITER_SCREEN_KEYWORD_SLOTS") or "2") if keyword_slots is None else keyword_slots
+        if keyword_slots < 0:
+            raise ValueError("RECRUITER_SCREEN_KEYWORD_SLOTS must be non-negative")
+        self.keyword_slots = min(keyword_slots, self.pool_limit)
 
     @property
     def evaluator(self) -> Any:
@@ -380,7 +386,6 @@ class HiringDecisionScreeningService:
         if profile is not None:
             queries.append(str(getattr(profile, "name", "") or ""))
         if route is not None:
-            queries.extend(route.retrieval_queries)
             hard_city = str(fields.get("location") or route.default_location or "").strip()
         else:
             policy = load_inspection_technician_policy()
@@ -391,6 +396,8 @@ class HiringDecisionScreeningService:
         if hard_city:
             multiplier = _positive_int_env("RECRUITER_SCREEN_GATHER_MULTIPLIER", 3)
             gather_limit = max(self.pool_limit, self.pool_limit * multiplier)
+        if route is not None and self.vector_index is not None:
+            gather_limit = max(gather_limit, self.pool_limit + self.keyword_slots)
 
         # 逐个检索词收集，再**轮询合并**。不能按顺序填满：第一个词往往是
         # position_title（如「检验技术员」），MySQL 侧要求精确子串命中，召回的
@@ -404,8 +411,22 @@ class HiringDecisionScreeningService:
             probe_limit = _positive_int_env("RECRUITER_SCREEN_CITY_PROBE_LIMIT", 200)
             retrieval_limit = max(retrieval_limit, probe_limit)
 
+        vector_rows = None
+        if route is not None:
+            generated = load_recall_queries(policy_snapshot) if policy_snapshot is not None else None
+            keyword_queries = [term.lower() for term in generated["keyword_queries"]] if generated else route.retrieval_queries
+            if generated and recall is not None:
+                recall["query_source"] = "automatic_cache"
+            if self.vector_index is not None:
+                if policy_snapshot is None:
+                    raise ValueError("VECTOR_RECALL_POLICY_REQUIRED")
+                vector_rows = vector_recall(self.vector_index, policy_snapshot, self.resumes, limit=retrieval_limit)
+            queries.extend(keyword_queries)
+
         per_query: list[list[dict[str, Any]]] = []
-        hybrid = self.vector_index is not None and route is not None
+        hybrid = vector_rows is not None
+        if hybrid and self.keyword_slots == 0:
+            queries = []
         for query in [q for q in queries if q]:
             try:
                 rows = self.resumes.search_candidates(query, limit=retrieval_limit)
@@ -439,18 +460,25 @@ class HiringDecisionScreeningService:
 
         if recall is not None:
             recall.update(mode="keyword", keyword_candidates=len(collected))
-        if self.vector_index is not None and route is not None:
-            if policy_snapshot is None or not route.vector_queries:
-                raise ValueError("VECTOR_RECALL_POLICY_QUERIES_REQUIRED")
-            vector_rows = vector_recall(
-                self.vector_index, policy_snapshot, route.vector_queries, self.resumes, limit=retrieval_limit,
-            )
-            keyword_ids = [row["_mysql_uid"] for row in collected]
-            vector_ids = [row["_mysql_uid"] for row in vector_rows]
-            by_id = {row["_mysql_uid"]: row for row in [*vector_rows, *collected]}
-            collected = [by_id[resume_id] for resume_id in reciprocal_rank_fusion(keyword_ids, vector_ids)]
+        if vector_rows is not None:
+            if hard_city:
+                vector_rows.sort(key=lambda row: not _matches_city(row, hard_city))
+            baseline_ids = {row["_mysql_uid"] for row in vector_rows[:self.pool_limit]}
+            supplements = [row for row in collected if row["_mysql_uid"] not in baseline_ids][:self.keyword_slots]
+            selected = [*vector_rows[:self.pool_limit - len(supplements)], *supplements]
+            ids = [row["_mysql_uid"] for row in selected]
+            current = {row["_mysql_uid"]: row for row in self.resumes.get_candidates_by_mysql_ids(ids)}
+            collected = [
+                current[resume_id] for resume_id, row in zip(ids, selected)
+                if resume_id in current and current[resume_id].get("raw_text") == row.get("raw_text")
+            ]
             if recall is not None:
-                recall.update(mode="hybrid_rrf", vector_candidates=len(vector_rows), unique_candidates=len(collected))
+                recall.update(mode="maxp_with_keyword_supplement", vector_candidates=len(vector_rows),
+                              keyword_slots=self.keyword_slots,
+                              keyword_supplements=len({row["_mysql_uid"] for row in collected}
+                                                      & {row["_mysql_uid"] for row in supplements}),
+                              unique_candidates=len(collected))
+            return collected
 
         if not collected:
             if recall is not None:

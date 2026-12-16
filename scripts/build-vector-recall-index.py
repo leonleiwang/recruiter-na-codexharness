@@ -1,4 +1,4 @@
-"""Build an RRF vector recall snapshot from an approved, MySQL-ID-keyed export."""
+"""Build a whole-JD MaxP recall snapshot from an approved, MySQL-ID-keyed export."""
 from __future__ import annotations
 
 import argparse
@@ -19,12 +19,9 @@ def main() -> None:
     parser.add_argument("output", type=Path, help="Private output ranking snapshot")
     args = parser.parse_args()
     registry = PolicyRegistry()
-    policies = [
-        (registry.store.load_snapshot(route.policy_id, version=route.version), route.vector_queries)
-        for route in registry.routes()
-    ]
-    if not policies or any(not queries for _, queries in policies):
-        parser.error("Every configured route must have a frozen Policy and vector_queries")
+    policies = [registry.store.load_snapshot(route.policy_id, version=route.version) for route in registry.routes()]
+    if not policies:
+        parser.error("At least one configured frozen Policy is required")
     if args.resumes.resolve() == args.output.resolve():
         parser.error("Input and output must be different files")
     with args.resumes.open(encoding="utf-8-sig") as stream:

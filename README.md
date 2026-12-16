@@ -89,13 +89,17 @@ Windows 可用 `.venv\Scripts\activate`。新环境使用示例配置，已有�
 
 ### v0.3 混合召回
 
-从获授权的 MySQL 简历导出生成向量召回索引。输入是 UTF-8 JSONL，每行包含 `_mysql_uid`（`candidate_resume.id`）、`name` 和 `raw_text`。`raw_text` 取招聘娜简历仓库返回的正文口径，运行时用它的指纹跳过已删除或变更的索引记录。索引构建程序只读取传入的文件，使用现有的 `MATCH_BAILIAN_BASE_URL` 和 `DASHSCOPE_API_KEY`，将脱敏职业片段和路由中的岗位查询送到百炼生成向量。
+从获授权的 MySQL 简历导出生成向量召回索引。输入是 UTF-8 JSONL，每行包含 `_mysql_uid`（`candidate_resume.id`）、`name` 和 `raw_text`。`raw_text` 取招聘娜简历仓库返回的正文口径，运行时用它的指纹跳过已删除或变更的索引记录。索引构建程序只读取传入的文件，使用现有的 `MATCH_BAILIAN_BASE_URL` 和 `DASHSCOPE_API_KEY`，将脱敏的经历结构块及每个冻结 Policy 关联的整份 JD 送到百炼 `qwen3.7-text-embedding`。按全文 JD 与该简历最相近的结构块（MaxP）预建向量榜。
 
 ```bash
 python scripts/build-vector-recall-index.py workspace/approved-resumes.jsonl workspace/policy-vector-recall.json
 ```
 
-部署时将 `RECRUITER_VECTOR_RECALL_INDEX` 指向生成文件。配置后，招聘娜按 MySQL 主键取回向量候选，与原关键词榜进行等权 RRF（`k=60`），再按现有候选池上限送入全文证据核验。默认双次核验，保留原来的推荐规则。未配置索引时使用原关键词召回。冻结 Policy、向量查询或已授权简历集发生变化时重建索引。导出文件和索引存放在私有工作目录。
+部署时将 `RECRUITER_VECTOR_RECALL_INDEX` 指向新生成的 `rn-vector-recall/2` 索引。用 `RECRUITER_SCREEN_POOL_LIMIT` 设置总容量，`RECRUITER_SCREEN_KEYWORD_SLOTS` 设置关键词独立补位上限（默认 2，设 0 关闭补位）。先找纯向量候选池之外的关键词补位，余下名额按原 MaxP 名次填充。按 MySQL 主键去重并回查入池简历全文，再走默认双次 B3 核验。未配置索引时只走关键词召回。冻结 Policy 或已授权简历集变化时重建索引。导出文件和索引存放在私有目录。
+
+联网执行 `python -m match policy draft` 构建 Policy 2.0 草稿时，会自动生成关键词，保存在 `workspace/policy-recall`。可以用 `RECRUITER_RECALL_QUERY_CACHE` 指定部署用的共享缓存目录。缓存按岗位与 JD/画像内容绑定，筛选时只读取已有关键词，无需为词表单独复核。生成失败时草稿照常保存，筛选读取岗位路由配置。
+
+已有 Policy 可用 `python -m match policy recall-queries --policy <文件> --allow-network --text-authorized` 补建关键词缓存。关键词更新后可直接在下次筛选使用，向量榜仍按完整 JD 维护。
 
 ## 配置与运行
 

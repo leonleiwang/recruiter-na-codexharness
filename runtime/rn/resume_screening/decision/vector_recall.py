@@ -1,9 +1,10 @@
-"""Precompute Bailian candidate rankings for frozen policies and fuse them at recall time."""
+"""Precompute whole-JD MaxP candidate rankings over structural résumé chunks."""
 from __future__ import annotations
 
 import json
 import math
 import os
+import re
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any
@@ -17,39 +18,71 @@ from match.resume.segments import build_resume_segments
 
 MODEL = "qwen3.7-text-embedding"
 DIMENSIONS = 1024
-INDEX_VERSION = "rn-vector-recall/1"
-_SECTIONS = {"work", "internship", "project", "skills", "education", "certificates", "publications", "coursework"}
+INDEX_VERSION = "rn-vector-recall/2"
+MAX_CHUNK_BODY_CHARS = 1800
 
 
-def reciprocal_rank_fusion(*rankings: Sequence[int]) -> list[int]:
-    scores: dict[int, float] = {}
-    for ranking in rankings:
-        for rank, resume_id in enumerate(dict.fromkeys(ranking), 1):
-            scores[resume_id] = scores.get(resume_id, 0.0) + 1 / (60 + rank)
-    return sorted(scores, key=lambda resume_id: (-scores[resume_id], resume_id))
+def _whole_jd(snapshot: dict[str, Any]) -> str:
+    return "\n\n".join(source["content"] for source in snapshot["sources"] if source["kind"] == "jd")
 
 
-def _route_key(snapshot: dict[str, Any], queries: tuple[str, ...]) -> str:
-    return sha256_json([snapshot["snapshot_sha256"], list(queries)])
+def _route_key(snapshot: dict[str, Any]) -> str:
+    return sha256_json([snapshot["snapshot_sha256"], _whole_jd(snapshot)])
 
 
 def _resume_text(row: dict[str, Any]) -> str:
     return str(row.get("raw_text") or "").strip()
 
 
-def _resume_segments(row: dict[str, Any]) -> list[str]:
+def _resume_chunks(row: dict[str, Any]) -> list[str]:
     text = redact_text(_resume_text(row))["redacted_text"]
     name = str(row.get("name") or "").strip()
     if name:
         text = text.replace(name, "<NAME>")
-    segmented = build_resume_segments(
-        text, redacted=True, excluded_line_numbers=private_resume_line_numbers(text),
-    ) if text.strip() else {"segments": []}
-    return list(dict.fromkeys(
-        segment["text"].strip() for segment in segmented["segments"]
-        if segment["section"] in _SECTIONS and segment["text"].strip()
-        and not contains_sensitive_text(segment["text"])
-    ))
+    if not text.strip():
+        return []
+    segments = build_resume_segments(
+        text, redacted=True, experience_evidence=True, excluded_line_numbers=private_resume_line_numbers(text),
+    )["segments"]
+    groups: dict[tuple, tuple[str, list[str]]] = {}
+    for segment in segments:
+        section, body = segment["section"], segment["text"]
+        if (segment.get("segment_kind") == "experience_date" or section in {"basic", "interests", "job_intent"}
+                or not body.strip() or contains_sensitive_text(body)):
+            continue
+        context = segment.get("context_label") or ""
+        if contains_sensitive_text(context):
+            context = ""
+        if section in {"work", "internship", "project", "education"}:
+            anchor = segment.get("experience_id") or segment.get("context_start")
+            key = (section, anchor if anchor is not None else segment["segment_id"])
+        elif section in {"skills", "certificates"}:
+            key = (section,)
+        else:
+            key = (section, segment["segment_id"])
+        groups.setdefault(key, (context, []))[1].append(body)
+
+    chunks = []
+    for context, bodies in groups.values():
+        parts: list[str] = []
+        size = 0
+        for body in bodies:
+            pieces = [body]
+            if len(body) > MAX_CHUNK_BODY_CHARS:
+                sentences = re.split(r"(?<=[。；！？\n])", body)
+                pieces = [part[i:i + MAX_CHUNK_BODY_CHARS] for part in sentences
+                          for i in range(0, len(part), MAX_CHUNK_BODY_CHARS)]
+            for piece in pieces:
+                if not piece.strip():
+                    continue
+                if parts and size + len(piece) > MAX_CHUNK_BODY_CHARS:
+                    chunks.append("\n".join(filter(None, [context, *parts])))
+                    parts, size = [], 0
+                parts.append(piece.strip())
+                size += len(piece)
+        if parts:
+            chunks.append("\n".join(filter(None, [context, *parts])))
+    return list(dict.fromkeys(chunk for chunk in chunks if not contains_sensitive_text(chunk)))
 
 
 def _embed(texts: list[str], transport: BailianTransport) -> dict[str, list[float]]:
@@ -75,7 +108,7 @@ def _embed(texts: list[str], transport: BailianTransport) -> dict[str, list[floa
 
 def build_vector_index(
     rows: Iterable[dict[str, Any]],
-    policies: Sequence[tuple[dict[str, Any], tuple[str, ...]]],
+    policies: Sequence[dict[str, Any]],
     *,
     transport: BailianTransport,
 ) -> dict[str, Any]:
@@ -89,12 +122,12 @@ def build_vector_index(
         if not isinstance(row.get("raw_text"), str) or not isinstance(row.get("name"), str):
             raise ValueError("VECTOR_RECALL_REQUIRES_NAME_AND_RAW_TEXT")
         seen.add(resume_id)
-        segments = _resume_segments(row)
+        segments = _resume_chunks(row)
         if segments:
             segments_by_id[resume_id] = segments
             fingerprints[str(resume_id)] = sha256_text(_resume_text(row))
-    queries = list(dict.fromkeys(query for _, group in policies for query in group))
-    if not segments_by_id or not queries or any(contains_sensitive_text(query) for query in queries):
+    queries = list(dict.fromkeys(_whole_jd(snapshot) for snapshot in policies))
+    if not segments_by_id or not queries or any(not query.strip() or contains_sensitive_text(query) for query in queries):
         raise ValueError("VECTOR_RECALL_INDEX_INPUT_INVALID")
     texts = list(dict.fromkeys([*queries, *(s for parts in segments_by_id.values() for s in parts)]))
     vectors = _embed(texts, transport)
@@ -111,8 +144,7 @@ def build_vector_index(
         "model": MODEL,
         "fingerprints": fingerprints,
         "rankings": {
-            _route_key(snapshot, group): reciprocal_rank_fusion(*(query_ranks[query] for query in group))
-            for snapshot, group in policies
+            _route_key(snapshot): query_ranks[_whole_jd(snapshot)] for snapshot in policies
         },
         "skipped_resumes": len(seen) - len(fingerprints),
     }
@@ -126,13 +158,13 @@ def bailian_embedding_transport() -> BailianTransport:
 
 
 def vector_recall(
-    index_path: Path, snapshot: dict[str, Any], queries: tuple[str, ...],
+    index_path: Path, snapshot: dict[str, Any],
     resume_repo: Any, *, limit: int,
 ) -> list[dict[str, Any]]:
     index = json.loads(index_path.read_text(encoding="utf-8"))
     if index.get("schema_version") != INDEX_VERSION or index.get("model") != MODEL:
         raise ValueError("VECTOR_RECALL_INDEX_INVALID")
-    ranked = index["rankings"].get(_route_key(snapshot, queries))
+    ranked = index["rankings"].get(_route_key(snapshot))
     if not ranked:
         raise ValueError("VECTOR_RECALL_INDEX_POLICY_MISMATCH")
     ids = ranked[:limit]

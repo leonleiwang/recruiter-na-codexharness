@@ -25,6 +25,7 @@ from .contracts import (
     REVIEW_MODES,
     REVIEW_REPORT_SCHEMA_VERSION,
     PolicyEvidenceError,
+    compute_draft_hash,
     parse_strict_json,
 )
 from .policy_draft import build_review_template, prepare_policy_draft
@@ -35,11 +36,12 @@ from .policy_store import (
     load_policy_snapshot,
 )
 from .policy_v2_builder import POLICY_V2_DRAFT_SCHEMA_VERSION, PolicyBuildMock
-from .policy_v2 import REVIEW_KINDS
+from .policy_v2 import REVIEW_KINDS, validate_policy_v2_snapshot
 from .policy_v2_review import revise_v2_draft
 from .policy_v2_review_export import export_v2_review
 from .prompts import FULL_POLICY_DRAFT_PROMPT_VERSION, POLICY_DRAFT_PROMPT_VERSION, review_prompt_for_mode
 from .redactor import redact_file
+from .recall_queries import generate_recall_queries, recall_cache_path
 from .reviewer import make_document_input, review_document
 
 EXIT_OK = 0
@@ -147,6 +149,13 @@ def register_policy_subparser(subparsers: argparse._SubParsersAction) -> None:
     p_draft.add_argument("--max-output-tokens", type=int, default=None, help="可选最大输出 token 数")
     p_draft.add_argument("--timeout-seconds", type=float, default=45.0)
     p_draft.add_argument("--out", required=True, help="草稿输出 JSON 路径")
+
+    p_recall = psub.add_parser("recall-queries", help="为已有 Policy 2.0 草稿或冻结快照补建召回查询缓存")
+    p_recall.add_argument("--policy", required=True)
+    p_recall.add_argument("--allow-network", required=True, action="store_true")
+    p_recall.add_argument("--text-authorized", required=True, action="store_true")
+    p_recall.add_argument("--model", default=None)
+    p_recall.add_argument("--temperature", type=float, default=0.0)
 
     # 2. review-template
     p_tpl = psub.add_parser("review-template", help="从草稿生成人工可编辑审批模板")
@@ -269,18 +278,26 @@ def _cmd_draft(args: argparse.Namespace) -> int:
         config=cfg,
     )
     materials = {}
+    recall = {}
     if is_v2:
         materials = export_v2_review(
             draft, _read_json(artifact_dir / "jd_ir.json"), _read_json(artifact_dir / "validation.json"),
             review_kind="developer_experiment", output_dir=artifact_dir,
         )
         _atomic_write_json(out, draft, allow_overwrite=False)
+        if args.allow_network:
+            try:
+                _, cached = generate_recall_queries(draft, model, cfg)
+                recall = {"state": "ready", "cache_hit": cached, "file": str(recall_cache_path(draft))}
+            except (PolicyEvidenceError, OSError, ValueError) as exc:
+                recall = {"state": "fallback", "error_code": getattr(exc, "code", type(exc).__name__)}
     else:
         _write_draft_bundle(out, workbook_path, draft)
     _print_json({
         "file": str(out),
         **({"jd_ir_file": str(artifact_dir / "jd_ir.json"), "validation_file": str(artifact_dir / "validation.json"),
-            "review_markdown": materials["markdown"], "review_excel": materials["excel"]}
+            "review_markdown": materials["markdown"], "review_excel": materials["excel"],
+            **({"recall_queries": recall} if recall else {})}
            if artifact_dir is not None else {"approval_workbook": str(workbook_path)}),
         "draft_id": draft["draft_id"],
         "policy_id": draft["policy_id"],
@@ -290,6 +307,20 @@ def _cmd_draft(args: argparse.Namespace) -> int:
         "issues_count": len(draft["issues"]),
         "state": draft["state"],
     })
+    return EXIT_OK
+
+
+def _cmd_recall_queries(args: argparse.Namespace) -> int:
+    policy = _read_json(args.policy)
+    if policy.get("schema_version") == POLICY_V2_SCHEMA_VERSION:
+        validate_policy_v2_snapshot(policy)
+    elif policy.get("schema_version") != POLICY_V2_DRAFT_SCHEMA_VERSION or compute_draft_hash(policy) != policy.get("draft_sha256"):
+        raise PolicyEvidenceError("SCHEMA_INVALID", "召回缓存需要有效的 Policy 2.0 草稿或冻结快照")
+    model, provider_id, model_id = _resolve_model(args)
+    config = RunConfig(provider_id=provider_id, model_id=model_id, temperature=args.temperature,
+                       network_authorized=True, text_authorized=True, timeout_seconds=45)
+    queries, reused = generate_recall_queries(policy, model, config)
+    _print_json({"file": str(recall_cache_path(policy)), "cache_hit": reused, **queries})
     return EXIT_OK
 
 
@@ -562,6 +593,8 @@ def dispatch_policy_command(args: argparse.Namespace) -> int:
     try:
         if args.policy_command == "draft":
             return _cmd_draft(args)
+        if args.policy_command == "recall-queries":
+            return _cmd_recall_queries(args)
         if args.policy_command == "review-template":
             return _cmd_review_template(args)
         if args.policy_command == "review-export":
