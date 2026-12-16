@@ -234,16 +234,156 @@ def test_screening_service_policy_evidence_e2e_and_retry(tmp_path: Path):
     assert rec["tag_match_source"] == "policy_evidence"
     assert rec["hard_check_summary"]["mode"] == "policy_v2"
 
-    # Trace artifacts written
+    # Trace artifacts written (default strict mode runs 2 verification passes)
     trace_dir = Path(res["trace_dir"])
     assert (trace_dir / "policy_snapshot.json").exists()
-    assert (trace_dir / "candidates" / "CAND-PASS" / "review_report.json").exists()
+    report_path = trace_dir / "candidates" / "CAND-PASS" / "review_report.json"
+    assert report_path.exists()
+    saved_report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert saved_report["execution"]["verification_passes"] == 2
+    assert len([r for r in model.requests if "医学检验技术" in r["segments"][0]["text"]]) == 2
     assert (trace_dir / "candidates" / "CAND-FAIL-MODEL" / "technical_failure.json").exists()
 
     # Dynamic card rendering
     rendered = _render_candidates(_request(), res["recommendations"])
     assert "李四" in rendered
     assert "学历要求✅" in rendered
+
+
+def test_dual_pass_disagreement_downgrades_to_unknown_and_off_runs_once(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    resume = {
+        "candidate_id": "CAND-SPLIT",
+        "name": "赵六",
+        "_mysql_uid": "103",
+        "location": "杭州",
+        "degree": "本科",
+        "raw_text": "本科学历，医学检验技术专业，持有检验士资格证，期望工作地点杭州。",
+    }
+    call_num = 0
+
+    def split_respond(payload: dict[str, Any]) -> dict[str, Any]:
+        nonlocal call_num
+        call_num += 1
+        seg_id = payload["segments"][0]["source_id"]
+        rows = []
+        for idx, c in enumerate(payload["criteria"]):
+            if c["prohibited_fact"]:
+                rows.append({
+                    "criterion_id": c["criterion_id"],
+                    "criterion_result": "unknown",
+                    "evidence_status": "none",
+                    "evidence": [],
+                    "reasoning_summary": "未提及",
+                })
+            elif idx == 0:
+                # Pass 1 says satisfied, Pass 2 says not_satisfied -> must downgrade to unknown (not FAIL)
+                rows.append({
+                    "criterion_id": c["criterion_id"],
+                    "criterion_result": "satisfied" if call_num == 1 else "not_satisfied",
+                    "evidence_status": "confirmed",
+                    "evidence": [{"source_id": seg_id, "quote": "本科学历，医学检验技术专业"}],
+                    "reasoning_summary": "两次核验分歧测试",
+                })
+            else:
+                rows.append({
+                    "criterion_id": c["criterion_id"],
+                    "criterion_result": "satisfied",
+                    "evidence_status": "confirmed",
+                    "evidence": [{"source_id": seg_id, "quote": "本科学历，医学检验技术专业"}],
+                    "reasoning_summary": "一致满足",
+                })
+        return {"assessments": rows}
+
+    model_strict = _MockPolicyModel(split_respond)
+    service_strict = HiringDecisionScreeningService(
+        resume_repo=_FakeResumeRepo([resume]),
+        profile_repo=_FakeProfileRepo(),
+        jd_repo=_FakeJDRepo(),
+        policy_model=model_strict,
+        run_root=tmp_path / "runs_strict",
+    )
+    res_strict = service_strict.screen_request(_request())
+    assert res_strict["pass_count"] == 1
+    assert res_strict["reject_count"] == 0
+    assert len(model_strict.requests) == 2
+    assert res_strict["recommendations"][0]["readiness"] == "needs_verification"
+
+    monkeypatch.setenv("RECRUITER_DECISION_CONSISTENCY", "off")
+    call_num = 0
+    model_off = _MockPolicyModel(split_respond)
+    service_off = HiringDecisionScreeningService(
+        resume_repo=_FakeResumeRepo([resume]),
+        profile_repo=_FakeProfileRepo(),
+        jd_repo=_FakeJDRepo(),
+        policy_model=model_off,
+        run_root=tmp_path / "runs_off",
+    )
+    res_off = service_off.screen_request(_request())
+    assert len(model_off.requests) == 1
+    saved_off = json.loads((Path(res_off["trace_dir"]) / "candidates" / "CAND-SPLIT" / "review_report.json").read_text(encoding="utf-8"))
+    assert saved_off["execution"]["verification_passes"] == 1
+
+
+@pytest.mark.parametrize("repair", ["valid", "invalid", "none", "ambiguous"])
+def test_dual_pass_rechecks_only_unlocatable_quotes(monkeypatch, tmp_path, repair):
+    monkeypatch.setenv("RECRUITER_DECISION_CONSISTENCY", "strict")
+    text = "本科学历，医学检验技术专业，持有检验士资格证。"
+    if repair == "ambiguous":
+        text += "毕业后在医院检验科工作并参加质量管理与培训，学历登记为本科学历。"
+    invented_quote = "临床检验专业硕士"
+    targets = []
+
+    def respond(payload):
+        source_id = payload["segments"][0]["source_id"]
+        criteria = payload["criteria"]
+        targets.append([row["criterion_id"] for row in criteria])
+        rows = []
+        for criterion in criteria:
+            cid = criterion["criterion_id"]
+            quote = None
+            if cid == targets[0][0]:
+                if repair == "ambiguous":
+                    if len(targets) == 3:
+                        issue = payload["quote_recheck"][0]["issues"][0]
+                        assert issue["source_id"] == source_id
+                        assert issue["error_codes"] == ["QUOTE_AMBIGUOUS"]
+                        assert len(issue["unique_excerpts"]) == 2
+                        quote = issue["unique_excerpts"][0]
+                    else:
+                        quote = "本科学历" if len(targets) == 1 else "本科学历，医学检验技术专业"
+                elif len(targets) == 1 or (len(targets) == 3 and repair == "invalid"):
+                    quote = invented_quote
+                elif len(targets) != 3 or repair == "valid":
+                    quote = "本科学历"
+            rows.append({
+                "criterion_id": cid,
+                "criterion_result": "satisfied" if quote else "unknown",
+                "evidence_status": "confirmed" if quote else "none",
+                "evidence": [{"source_id": source_id, "quote": quote}] if quote else [],
+                "reasoning_summary": "",
+            })
+        return {"assessments": rows}
+
+    service = HiringDecisionScreeningService(
+        resume_repo=_FakeResumeRepo([{"candidate_id": "CAND-QUOTE", "raw_text": text}]),
+        profile_repo=_FakeProfileRepo(), jd_repo=_FakeJDRepo(),
+        policy_model=_MockPolicyModel(respond), run_root=tmp_path / "runs",
+    )
+    result = service.screen_request(_request())
+    path = Path(result["trace_dir"]) / "candidates" / "CAND-QUOTE" / "review_report.json"
+    report = json.loads(path.read_text(encoding="utf-8"))
+    assert targets[0] == targets[1]
+    assert targets[2:] == [[targets[0][0]]]
+    assert report["execution"]["verification_passes_completed"] == 2
+    assert report["execution"]["retries"] == 1
+    row = next(a for a in report["assessments"] if a["criterion_id"] == targets[0][0])
+    if repair in ("valid", "ambiguous"):
+        assert row["criterion_result"] == "satisfied"
+        assert "本科学历" in row["evidence"][0]["source_ref"]["quote"]
+        assert not row["error_codes"]
+    else:
+        assert row["criterion_result"] == "unknown"
+        assert row["error_codes"] == ["QUOTE_INVALID"]
 
 
 def test_build_document_input_synthesizes_when_raw_text_missing():

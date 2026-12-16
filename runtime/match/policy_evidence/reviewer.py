@@ -18,8 +18,8 @@ from typing import Any
 
 from match.ingest.document import DocumentText, load_document
 from match.llm.providers import StructuredModel, provider_calls
-from match.resume.quote_location import normalize_source_text
-from match.resume.segments import build_resume_segments
+from match.resume.quote_location import QuoteMatchError, locate_quote, normalize_source_text
+from match.resume.segments import build_resume_segments, resolve_segment_quote
 
 from .config import RunConfig, invoke_structured_model
 from .contracts import (
@@ -33,7 +33,7 @@ from .contracts import (
     validate_policy_snapshot,
 )
 from .experience import minimum_experience_months
-from .grounding import build_criterion_assessment
+from .grounding import build_criterion_assessment, validate_evidence_item
 from .redactor import private_resume_line_numbers
 from .prompts import review_prompt_for_mode, review_schema_for_mode
 from .policy_v2_runtime import (
@@ -237,6 +237,98 @@ def _index_model_rows(
     return by_cid, issues
 
 
+def _unique_context_quotes(segment: Mapping[str, Any], quote: str, segmented: Mapping[str, Any]) -> list[str]:
+    candidates: list[str] = []
+    for field in ("text", "context_label"):
+        text = segment.get(field)
+        if not text:
+            continue
+        try:
+            locate_quote(text, quote, normalize=True)
+        except QuoteMatchError as exc:
+            if exc.reason != "source_quote_ambiguous":
+                continue
+            matches = exc.matches
+        else:
+            continue
+        for start, end in matches:
+            excerpt = text[max(0, start - 24):end + 24].strip()
+            try:
+                resolve_segment_quote(segmented, segment["source_id"], excerpt, normalize=True)
+            except ValueError:
+                continue
+            if excerpt not in candidates:
+                candidates.append(excerpt)
+    return candidates
+
+
+def _recheck_invalid_quotes(
+    rows: dict[str, Mapping[str, Any]], *, criteria, rules, segmented, mode,
+    model, task, payload, schema, config,
+) -> int:
+    def assess(cid, row):
+        return build_criterion_assessment(
+            criteria[cid], row, segmented_resume=segmented, mode=mode, v2_rules=rules[cid],
+            consistency_result=config.verification_passes == 2,
+        )
+
+    quote_errors = {"QUOTE_INVALID", "QUOTE_AMBIGUOUS"}
+    segments_by_id = {segment["source_id"]: segment for segment in payload["segments"]}
+    issues: dict[str, list[dict[str, Any]]] = {}
+    for cid, row in rows.items():
+        evidence = row.get("evidence")
+        if not isinstance(evidence, list):
+            continue
+        for index, raw in enumerate(evidence):
+            _, errors = validate_evidence_item(
+                raw, criterion=criteria[cid], segmented_resume=segmented, item_index=index,
+            )
+            codes = sorted(quote_errors.intersection(errors))
+            if not codes:
+                continue
+            source_id = raw.get("source_id")
+            segment = segments_by_id.get(source_id) if isinstance(source_id, str) else None
+            issue: dict[str, Any] = {"error_codes": codes}
+            if segment is not None:
+                issue["source_id"] = source_id
+                if "QUOTE_AMBIGUOUS" in codes:
+                    excerpts = _unique_context_quotes(segment, raw["quote"], segmented)
+                    if excerpts:
+                        issue["unique_excerpts"] = excerpts
+            issues.setdefault(cid, []).append(issue)
+    if not issues:
+        return 0
+
+    affected = set(issues)
+    query = {
+        **payload,
+        "criteria": [criterion for criterion in payload["criteria"] if criterion["criterion_id"] in affected],
+        "groups": [group for group in payload["groups"] if affected.intersection(group["criterion_ids"])],
+        "quote_recheck": [{"criterion_id": cid, "issues": details} for cid, details in issues.items()],
+    }
+    try:
+        parsed, metadata = invoke_structured_model(
+            model, task + "\n重新独立核验所列判据。QUOTE_AMBIGUOUS 表示引文重复，换用同一字段内含区分性上下文的原文。"
+            "unique_excerpts 如有提供，是同一 source_id 下能够唯一定位的候选原文；仅选实际支持判据的候选，或另选能唯一定位的原文。"
+            "QUOTE_INVALID 时重新从 text 或 context_label 逐字复制；两个字段分别引用，放在不同的 evidence 项。",
+            query, schema, replace(config, call_budget=1, max_retries=0),
+        )
+    except PolicyEvidenceError as exc:
+        if exc.code == "AUTH_REQUIRED":
+            raise
+        return int(exc.details.get("attempts", 0))
+
+    if set(parsed) == {"assessments"} and isinstance(parsed["assessments"], list):
+        replacements, _ = _index_model_rows(parsed, affected, [])
+        for cid, row in replacements.items():
+            assessment = assess(cid, row)
+            if not assessment["error_codes"] and any(
+                evidence["grounding_status"] == "verified" for evidence in assessment["evidence"]
+            ):
+                rows[cid] = row
+    return metadata["attempts"]
+
+
 def _assess_consistency(
     criterion: Mapping[str, Any],
     first: Mapping[str, Any],
@@ -244,6 +336,7 @@ def _assess_consistency(
     *,
     segmented: Mapping[str, Any],
     mode: str,
+    v2_rules: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     first_result, second_result = first["criterion_result"], second["criterion_result"]
     first_strength, second_strength = first["evidence_status"], second["evidence_status"]
@@ -266,6 +359,7 @@ def _assess_consistency(
         build_criterion_assessment(
             criterion, row, segmented_resume=segmented, mode=mode,
             consistency_result=mode == "ternary",
+            v2_rules=v2_rules,
         )
         for row in (first, second)
     ]
@@ -280,6 +374,7 @@ def _assess_consistency(
                 criterion,
                 {**selected, "criterion_result": result, "evidence_status": strength, "reasoning_summary": ""},
                 segmented_resume=segmented, mode=mode, consistency_result=True,
+                v2_rules=v2_rules,
             )
         else:
             assessment = grounded[0]
@@ -497,6 +592,19 @@ def review_document(
             break
         passes.append(_index_model_rows(parsed, allowed_cids, errors))
 
+    if is_v2 and failed_reason is None and attempts < request_budget:
+        criteria_by_id = {criterion["criterion_id"]: criterion for criterion in evidence_criteria}
+        for rows, _ in passes:
+            if attempts >= request_budget:
+                break
+            used = _recheck_invalid_quotes(
+                rows, criteria=criteria_by_id, rules=rules, segmented=segmented, mode=mode,
+                model=model, task=task_prompt, payload=payload, schema=model_schema, config=cfg,
+            )
+            if used and "quote_recheck_attempted" not in warnings:
+                warnings.append("quote_recheck_attempted")
+            attempts += used
+
     in_tok, out_tok, net_reqs = _extract_delta_usage(model, prev_calls) if model is not None else (None, None, 0)
     assessments: list[dict[str, Any]] = []
     if failed_reason is not None:
@@ -526,7 +634,9 @@ def review_document(
                 continue
             rows = [by_cid[cid] for by_cid, _ in passes]
             if len(rows) == 2:
-                assessments.append(_assess_consistency(crit, *rows, segmented=segmented, mode=mode))
+                assessments.append(_assess_consistency(
+                    crit, *rows, segmented=segmented, mode=mode, v2_rules=rules.get(cid),
+                ))
             else:
                 assessments.append(build_criterion_assessment(
                     crit, rows[0], segmented_resume=segmented, mode=mode, v2_rules=rules.get(cid),

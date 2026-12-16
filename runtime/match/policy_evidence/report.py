@@ -119,7 +119,9 @@ def build_review_report(
         hard_ids, red_ids = set(policy_snapshot["hard_filter_ids"]), set(policy_snapshot["red_line_ids"])
         for row in assessments:
             decorate_v2_assessment(row, criteria[row["criterion_id"]], hard_ids, red_ids)
-        execution = {**execution, "verification_passes": 1, "background_included": False,
+        execution = {**execution,
+                     "verification_passes": execution.get("verification_passes_completed") or execution.get("verification_passes") or 1,
+                     "background_included": False,
                      "evidence_guidelines_ref": policy_snapshot["evidence_guidelines_ref"]}
     status = determine_report_status(assessments, errors, invalid_input=invalid_input)
     summary = summarize_assessments(assessments, policy_v2=is_v2)

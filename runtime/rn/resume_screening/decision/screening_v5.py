@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from match.policy_evidence import RunConfig, review_document
+from match.policy_evidence.policy_v2_runtime import V2_REVIEW_PROMPT_VERSION
 from rn.resume_screening.decision.candidate_decision_v5 import decide_candidate, recommendation_order_key
 from rn.resume_screening.decision.criteria_adapter_v5 import build_actual_criteria, load_inspection_technician_policy, supports_inspection_technician
 from rn.resume_screening.decision.decision_evidence_evaluator import DecisionEvidenceEvaluator, validate_decision_evidence_contract
@@ -227,6 +228,11 @@ def _resolve_review_kind(explicit_kind: str | None) -> str:
     return (explicit_kind or os.environ.get("RECRUITER_POLICY_REVIEW_KIND") or "business_approval").strip()
 
 
+def _policy_verification_passes() -> int:
+    consistency = (os.environ.get("RECRUITER_DECISION_CONSISTENCY") or "strict").strip().casefold()
+    return 1 if consistency == "off" else 2
+
+
 def evaluate_candidate_policy_evidence(
     resume: dict[str, Any],
     *,
@@ -256,13 +262,16 @@ def evaluate_candidate_policy_evidence(
     try:
         uses_network = bool(getattr(active_model, "uses_network", False))
         doc_input = build_document_input_from_resume(resume, facts, authorized_for_network=uses_network)
+        verification_passes = _policy_verification_passes()
         cfg = RunConfig(
             provider_id=str(getattr(active_model, "provider_id", "offline") or "offline"),
             model_id=str(getattr(active_model, "model_id", "offline") or "offline"),
             model_version=getattr(active_model, "model_version", None),
-            prompt_version="review-b3-policy-v2/1.0",
+            prompt_version=V2_REVIEW_PROMPT_VERSION,
             schema_version="match-policy-evidence/1.3",
             mode="ternary",
+            verification_passes=verification_passes,
+            call_budget=4 if verification_passes == 2 else None,
             text_authorized=True,
             network_authorized=uses_network,
             timeout_seconds=float(_positive_int_env("RECRUITER_DECISION_TIMEOUT_SECONDS", 30)),

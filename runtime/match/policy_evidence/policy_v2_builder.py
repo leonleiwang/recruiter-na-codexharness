@@ -30,7 +30,7 @@ from .policy_v2 import (
 from .source import contains_sensitive_text, prepare_source_bundle
 
 POLICY_V2_DRAFT_SCHEMA_VERSION = "match-policy-draft/2.0"
-POLICY_V2_BUILDER_PROMPT_VERSION = "policy-v2-draft-build/1.4"
+POLICY_V2_BUILDER_PROMPT_VERSION = "policy-v2-draft-build/1.5"
 
 POLICY_V2_BUILDER_TASK = (
     "根据已经过结构校验的独立 JD IR 和同一来源条款生成精简岗位 Policy 草稿。"
@@ -43,7 +43,13 @@ POLICY_V2_BUILDER_TASK = (
     "背景只能从 background 单元提出，岗位描述最多一条，业务挑战可以多条；没有原文则留空。"
     "exclusions 仅用于排除 jd_ir.requirements 中已存在的单元；第一阶段 coverage 已标为 excluded 的纯岗位标题或抬头行没有对应 IR 单元，不要放入 exclusions，也不要借用其他单元的 requirement_id。"
     "没被 IR 提取的来源信息只报告为 issue，不新增判据。不要静默丢弃 IR 单元或原始组合。"
-    "核验渠道为 resume/interview/document 的适用集合，trait 仅 interview。无法确定渠道用 []。"
+    "verification_methods 按判据可取得的证据选择，可同时包含 resume、interview、document。"
+    "凡可从简历中的过往经历、项目、工具使用、客户类型、业务动作或业绩取证的判据，应包含 resume。"
+    "例如入院流程、国产产品直销、新客户开发或回款，可从候选人描述的实际工作取证。"
+    "如还需追问个人职责、独立完成程度或业绩口径，同时加 interview，保留 resume。"
+    "trait 及出差意愿等只能由本人当下确认的意愿或承诺仅用 interview。"
+    "需查验证书、学历证明等材料时用 document；若简历可提供相关线索，可同时加 resume，证书声明不等于验真。"
+    "选择 resume 不代表判据已满足，仍按证据标准区分完整、部分和缺失证据。仅当无法确定任何适用渠道时用 []。"
     "按原文标明 education（学历层级）、work_experience（仅用于任职要求/岗位要求中明确要求的过往工作年限或相关行业/岗位工作经历；岗位职责中的日常工作任务如配合评审、协助推广标为 other，不标为 work_experience）、"
     "other（如专业、项目、课程、工具或能力）、prohibition（明确禁止事实）或 undetermined。"
     "explicit_hard 只在原文出现明确硬性或一票否决措辞（如‘硬性要求’‘一票否决’‘必须持有某证书’‘专业不符不考虑’）时才为真；"
