@@ -125,7 +125,7 @@ class BailianTransport:
         self._opener = build_opener(_RejectRedirect())
 
     def post(self, path: str, payload: dict, timeout_seconds: float) -> dict:
-        if path != "chat/completions":
+        if path not in {"chat/completions", "embeddings"}:
             raise ValueError("不支持该百炼接口")
         request = Request(
             f"{self.base_url}/{path}", method="POST",

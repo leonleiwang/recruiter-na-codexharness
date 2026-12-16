@@ -23,6 +23,7 @@ from rn.resume_screening.decision.screening_v5 import (
     HiringDecisionScreeningService,
     UnsupportedScreeningPolicy,
 )
+from rn.resume_screening.decision.vector_recall import DIMENSIONS, MODEL, build_vector_index
 
 
 class _FakeProfileRepo:
@@ -384,6 +385,71 @@ def test_dual_pass_rechecks_only_unlocatable_quotes(monkeypatch, tmp_path, repai
     else:
         assert row["criterion_result"] == "unknown"
         assert row["error_codes"] == ["QUOTE_INVALID"]
+
+
+def test_hybrid_recall_adds_vector_only_resume_and_preserves_double_verification(tmp_path, monkeypatch):
+    rows = [
+        {"_mysql_uid": 11, "resume_id": "CV-11", "name": "张某", "location": "杭州",
+         "raw_text": "张某\n工作经历\n负责临床样本检测和检验设备操作。"},
+        {"_mysql_uid": 12, "resume_id": "CV-12", "name": "", "location": "杭州",
+         "raw_text": "工作经历\n按标准流程操作检验仪器和执行室内质量控制。"},
+        {"_mysql_uid": 13, "resume_id": "CV-13", "name": "", "location": "杭州",
+         "raw_text": "工作经历\n负责检验试剂耗材管理。"},
+    ]
+
+    class Transport:
+        def post(self, path, payload, timeout_seconds):
+            assert path == "embeddings"
+            assert payload["model"] == MODEL and payload["dimensions"] == DIMENSIONS
+            assert all("张某" not in text for text in payload["input"])
+            vector = [1] + [0] * (DIMENSIONS - 1)
+            return {"model": MODEL, "data": [
+                {"index": index, "embedding": vector} for index in range(len(payload["input"]))
+            ]}
+
+    class ResumeRepo(_FakeResumeRepo):
+        def search_candidates(self, query="", limit=50):
+            return [rows[0]]
+
+        def get_candidates_by_mysql_ids(self, ids):
+            assert ids == [11, 12, 13]
+            return [{**rows[2], "raw_text": "已更新的简历内容"}, rows[1], rows[0]]
+
+    registry = PolicyRegistry()
+    request = _request()
+    profile_repo = _FakeProfileRepo()
+    route, policy = registry.resolve(request, profile_repo.get("PROFILE-412167F2937C"))
+    index = build_vector_index(rows, [(policy, route.vector_queries)], transport=Transport())
+    path = tmp_path / "vector-recall.json"
+    path.write_text(json.dumps(index), encoding="utf-8")
+    monkeypatch.setenv("RECRUITER_VECTOR_RECALL_INDEX", str(path))
+    monkeypatch.setenv("RECRUITER_DECISION_CONSISTENCY", "strict")
+    monkeypatch.setenv("RECRUITER_DECISION_WORKERS", "1")
+    model = _MockPolicyModel(lambda payload: {"assessments": [
+        {"criterion_id": criterion["criterion_id"], "criterion_result": "unknown", "evidence_status": "none",
+         "evidence": [], "reasoning_summary": "未提及"} for criterion in payload["criteria"]
+    ]})
+    service = HiringDecisionScreeningService(
+        resume_repo=ResumeRepo(rows), profile_repo=profile_repo, jd_repo=_FakeJDRepo(),
+        policy_registry=registry, policy_model=model, run_root=tmp_path / "runs", pool_limit=4,
+    )
+    result = service.screen_request(request)
+    assert result["attempted_candidate_ids"] == ["CV-11", "CV-12"]
+    assert result["technical_failure_count"] == 0
+    assert len(model.requests) == 4
+    trace = Path(result["trace_dir"])
+    assert json.loads((trace / "data_sources.json").read_text(encoding="utf-8"))["recall"] == {
+        "mode": "hybrid_rrf", "keyword_candidates": 1, "vector_candidates": 2, "unique_candidates": 2,
+    }
+    for cid in result["attempted_candidate_ids"]:
+        report = json.loads((trace / "candidates" / cid / "review_report.json").read_text(encoding="utf-8"))
+        assert report["execution"]["verification_passes_completed"] == 2
+
+    index["rankings"] = {}
+    path.write_text(json.dumps(index), encoding="utf-8")
+    with pytest.raises(ValueError, match="VECTOR_RECALL_INDEX_POLICY_MISMATCH"):
+        service.screen_request(request)
+    assert len(model.requests) == 4
 
 
 def test_build_document_input_synthesizes_when_raw_text_missing():

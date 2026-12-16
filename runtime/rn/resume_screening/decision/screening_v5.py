@@ -23,6 +23,7 @@ from rn.resume_screening.decision.job_contract_v3 import normalize_resume_facts
 from rn.resume_screening.decision.policy_decision_adapter import build_document_input_from_resume, decide_from_policy_report
 from rn.resume_screening.decision.policy_model_bridge import FallbackStructuredModel
 from rn.resume_screening.decision.policy_registry import PolicyRegistry, PolicyRoute
+from rn.resume_screening.decision.vector_recall import reciprocal_rank_fusion, vector_recall
 from rn.progress import emit_progress
 from rn.resume_screening.analysis.jd_card_tags import match_jd_card_tags
 
@@ -345,6 +346,8 @@ class HiringDecisionScreeningService:
         )
         self._legacy_evaluator = evaluator
         self.policy_registry = policy_registry or PolicyRegistry()
+        vector_index = os.environ.get("RECRUITER_VECTOR_RECALL_INDEX", "").strip()
+        self.vector_index = Path(vector_index) if vector_index else None
         self._policy_model = policy_model
         self.review_kind = review_kind
         self.run_root = Path(run_root) if run_root is not None else ROOT / "workspace" / "runs"
@@ -367,7 +370,11 @@ class HiringDecisionScreeningService:
             self._policy_model = FallbackStructuredModel.from_env()
         return self._policy_model
 
-    def _pool(self, request: dict[str, Any], profile: Any | None, *, route: PolicyRoute | None = None) -> list[dict[str, Any]]:
+    def _pool(
+        self, request: dict[str, Any], profile: Any | None, *,
+        route: PolicyRoute | None = None, policy_snapshot: dict[str, Any] | None = None,
+        recall: dict[str, Any] | None = None,
+    ) -> list[dict[str, Any]]:
         fields = (request.get("request") or {}).get("fields") or {}
         queries = [str(fields.get("position_title") or request.get("position_title") or "").strip()]
         if profile is not None:
@@ -398,10 +405,13 @@ class HiringDecisionScreeningService:
             retrieval_limit = max(retrieval_limit, probe_limit)
 
         per_query: list[list[dict[str, Any]]] = []
+        hybrid = self.vector_index is not None and route is not None
         for query in [q for q in queries if q]:
             try:
                 rows = self.resumes.search_candidates(query, limit=retrieval_limit)
             except Exception:
+                if hybrid:
+                    raise
                 rows = []
             rows = list(rows)
             if hard_city:
@@ -417,7 +427,8 @@ class HiringDecisionScreeningService:
                 if depth >= len(rows):
                     continue
                 row = rows[depth]
-                cid = str(row.get("candidate_id") or row.get("resume_id") or row.get("name") or "")
+                cid = str((row.get("_mysql_uid") if hybrid else None)
+                          or row.get("candidate_id") or row.get("resume_id") or row.get("name") or "")
                 if not cid or cid in seen:
                     continue
                 seen.add(cid)
@@ -426,7 +437,24 @@ class HiringDecisionScreeningService:
                     break
             depth += 1
 
+        if recall is not None:
+            recall.update(mode="keyword", keyword_candidates=len(collected))
+        if self.vector_index is not None and route is not None:
+            if policy_snapshot is None or not route.vector_queries:
+                raise ValueError("VECTOR_RECALL_POLICY_QUERIES_REQUIRED")
+            vector_rows = vector_recall(
+                self.vector_index, policy_snapshot, route.vector_queries, self.resumes, limit=retrieval_limit,
+            )
+            keyword_ids = [row["_mysql_uid"] for row in collected]
+            vector_ids = [row["_mysql_uid"] for row in vector_rows]
+            by_id = {row["_mysql_uid"]: row for row in [*vector_rows, *collected]}
+            collected = [by_id[resume_id] for resume_id in reciprocal_rank_fusion(keyword_ids, vector_ids)]
+            if recall is not None:
+                recall.update(mode="hybrid_rrf", vector_candidates=len(vector_rows), unique_candidates=len(collected))
+
         if not collected:
+            if recall is not None:
+                recall["empty_query_fallback"] = True
             for row in self.resumes.search_candidates("", limit=gather_limit):
                 cid = str(row.get("candidate_id") or row.get("resume_id") or row.get("name") or "")
                 if cid and cid not in seen:
@@ -463,8 +491,9 @@ class HiringDecisionScreeningService:
             active_model = None
 
         resume_count = int(self.resumes.count())
+        recall: dict[str, Any] = {"mode": "retry"}
         if retry_only is None:
-            pool = self._pool(request, profile, route=route)
+            pool = self._pool(request, profile, route=route, policy_snapshot=policy_snapshot, recall=recall)
         else:
             pool = []
             for pending in retry_only[:self.pool_limit]:
@@ -493,6 +522,7 @@ class HiringDecisionScreeningService:
                 },
                 "profile": {"matched": bool(profile), "profile_id": getattr(profile, "profile_id", None)},
                 "resume": {"count": resume_count, "candidate_pool_count": len(pool)},
+                "recall": recall,
             })
             _write_json(run_dir / "request_snapshot.json", request)
             _write_json(run_dir / "policy_snapshot.json", policy_snapshot)

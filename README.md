@@ -87,6 +87,16 @@ PYTHONPATH=runtime python -m pytest tests/test_secrets_and_privacy.py tests/test
 
 Windows 可用 `.venv\Scripts\activate`。新环境使用示例配置，已有配置请保留；凭据只写入未跟踪的本地文件。上述命令不启动真实机器人，也不读取生产 MySQL。
 
+### v0.3 混合召回
+
+从获授权的 MySQL 简历导出生成向量召回索引。输入是 UTF-8 JSONL，每行包含 `_mysql_uid`（`candidate_resume.id`）、`name` 和 `raw_text`。`raw_text` 取招聘娜简历仓库返回的正文口径，运行时用它的指纹跳过已删除或变更的索引记录。索引构建程序只读取传入的文件，使用现有的 `MATCH_BAILIAN_BASE_URL` 和 `DASHSCOPE_API_KEY`，将脱敏职业片段和路由中的岗位查询送到百炼生成向量。
+
+```bash
+python scripts/build-vector-recall-index.py workspace/approved-resumes.jsonl workspace/policy-vector-recall.json
+```
+
+部署时将 `RECRUITER_VECTOR_RECALL_INDEX` 指向生成文件。配置后，招聘娜按 MySQL 主键取回向量候选，与原关键词榜进行等权 RRF（`k=60`），再按现有候选池上限送入全文证据核验。默认双次核验，保留原来的推荐规则。未配置索引时使用原关键词召回。冻结 Policy、向量查询或已授权简历集发生变化时重建索引。导出文件和索引存放在私有工作目录。
+
 ## 配置与运行
 
 | 配置/入口 | 用途 |

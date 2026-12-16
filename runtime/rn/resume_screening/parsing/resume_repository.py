@@ -157,6 +157,14 @@ class ResumeRepository:
         except Exception as exc:
             raise RuntimeError(f"RESUME_BACKEND_UNAVAILABLE: {exc}") from exc
 
+    def get_candidates_by_mysql_ids(self, resume_ids: list[int]) -> list[dict[str, Any]]:
+        if self._backend_name != "mysql":
+            raise RuntimeError("VECTOR_RECALL_REQUIRES_MYSQL")
+        try:
+            return self._get_mysql().get_many(resume_ids)
+        except Exception as exc:
+            raise RuntimeError(f"RESUME_BACKEND_UNAVAILABLE: {exc}") from exc
+
     def _search_json(self, query: str = "", limit: int = 20, **filters: Any) -> list[ResumeRecord]:
         """Development-only JSON fallback. Must not be used in production."""
         from rn.resume_screening.parsing.resume_db import JsonResumeStore

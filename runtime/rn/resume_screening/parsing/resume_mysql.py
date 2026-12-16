@@ -534,6 +534,15 @@ class ResumeMySQLBackend(ResumeBackend):
         cur.close()
         return self._resume_row_to_dict(row) if row else None
 
+    def get_many(self, resume_ids: list[int]) -> list[dict]:
+        if not resume_ids:
+            return []
+        placeholders = ", ".join(["%s"] * len(resume_ids))
+        with self._connect().cursor() as cur:
+            cur.execute(f"SELECT * FROM {self.table_resume} WHERE id IN ({placeholders})", tuple(resume_ids))
+            rows = cur.fetchall()
+        return [self._resume_row_to_dict(row) for row in rows]
+
     def upsert(self, resume):
         """MySQL 后端只读。写入本地缓存 workspace/mysql_cache.json"""
         cache_path = Path("workspace/mysql_cache.json")

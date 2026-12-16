@@ -29,11 +29,16 @@ class PolicyRoute:
     titles: tuple[str, ...]
     retrieval_queries: tuple[str, ...]
     default_location: str = ""
+    vector_queries: tuple[str, ...] = ()
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> PolicyRoute:
         ver_raw = raw.get("version")
         version = int(ver_raw) if ver_raw is not None else None
+        vector_queries = raw.get("vector_queries", [])
+        if not isinstance(vector_queries, list) or any(not isinstance(query, str) or not query.strip()
+                                                       for query in vector_queries):
+            raise ValueError("VECTOR_RECALL_POLICY_QUERIES_INVALID")
         return cls(
             policy_id=str(raw["policy_id"]).strip(),
             version=version,
@@ -41,6 +46,7 @@ class PolicyRoute:
             titles=tuple(_normalize_title(x) for x in (raw.get("titles") or []) if _normalize_title(x)),
             retrieval_queries=tuple(str(x).strip() for x in (raw.get("retrieval_queries") or []) if str(x).strip()),
             default_location=str(raw.get("default_location") or "").strip(),
+            vector_queries=tuple(dict.fromkeys(query.strip() for query in vector_queries)),
         )
 
 
