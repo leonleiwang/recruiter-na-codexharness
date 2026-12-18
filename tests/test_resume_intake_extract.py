@@ -1,0 +1,118 @@
+import json
+from copy import deepcopy
+from unittest.mock import Mock
+
+import pytest
+
+from match.llm.bailian import BailianStructuredModel
+from match.llm.providers import FixedStructuredModel
+from rn.resume_intake.recognition.extract import (
+    PROMPT,
+    ExtractionContractError,
+    extract_mock,
+    extraction_schema,
+)
+
+
+SYNTHETIC_TEXT = """姓名：测试某甲
+邮箱：mock-candidate@example.test
+教育经历
+样例大学 | 计算机科学
+工作经历
+甲样例公司 | 测试开发 | 2021年
+求职意向：质量工程师
+期望城市：杭州
+当前城市：未提供
+技能：Python
+"""
+
+GOOD_OUTPUT = {
+    "current_city": None,
+    "expected_city": {"value": "杭州", "quote": "期望城市：杭州"},
+    "current_company": None,
+    "current_position": None,
+    "target_position": {"value": "质量工程师", "quote": "求职意向：质量工程师"},
+    "work_years_text": None,
+    "expected_salary_text": None,
+    "education": [{
+        "quote": "样例大学 | 计算机科学", "school": "样例大学", "major": "计算机科学",
+        "degree": None, "start_date": None, "end_date": None, "graduation_date": None,
+    }],
+    "work_experiences": [{
+        "quote": "甲样例公司 | 测试开发 | 2021年", "company": "甲样例公司", "position": "测试开发",
+        "start_date": "2021年", "end_date": None, "department": None, "industry": None,
+        "nature": None, "description": None,
+    }],
+    "projects": [],
+    "certifications": [],
+    "skills": [{"value": "Python", "quote": "技能：Python"}],
+    "industry_tags": [],
+}
+
+
+def rejection_cases():
+    cases = []
+    for name, field, value, quote, error in (
+        ("编造公司", "current_company", "不存在的公司", "甲样例公司 | 测试开发 | 2021年",
+         "EXTRACTION_VALUE_NOT_IN_QUOTE"),
+        ("编造工龄", "work_years_text", "0", "工作年限：0", "EXTRACTION_QUOTE_NOT_IN_SOURCE"),
+        ("占位词充当城市", "current_city", "未提供", "当前城市：未提供",
+         "EXTRACTION_VALUE_IS_MISSING"),
+    ):
+        cases.append((name, {**GOOD_OUTPUT, field: {"value": value, "quote": quote}}, error))
+    missing_key = dict(GOOD_OUTPUT)
+    del missing_key["expected_salary_text"]
+    invented_date = deepcopy(GOOD_OUTPUT)
+    invented_date["work_experiences"][0]["end_date"] = "至今"
+    empty_entry = deepcopy(GOOD_OUTPUT)
+    empty_entry["education"][0].update(school=None, major=None)
+    return cases + [
+        ("省略应返回 null 的键", missing_key, "EXTRACTION_KEYS_INVALID"),
+        ("额外输出身份字段", {**GOOD_OUTPUT, "phone": "123"}, "EXTRACTION_KEYS_INVALID"),
+        ("擅自补齐工作结束日期", invented_date, "EXTRACTION_VALUE_NOT_IN_QUOTE"),
+        ("返回全空经历", empty_entry, "EXTRACTION_EMPTY_ENTRY"),
+        ("缺失列表误用 null", {**GOOD_OUTPUT, "certifications": None}, "EXTRACTION_ARRAY_INVALID"),
+    ]
+
+
+def test_extract_mock_preserves_missing_fields():
+    model = FixedStructuredModel(GOOD_OUTPUT)
+    model.generate = Mock(wraps=model.generate)
+    assert extract_mock(SYNTHETIC_TEXT, model=model) == GOOD_OUTPUT
+    prompt, model_input, schema = model.generate.call_args.args
+    assert prompt == PROMPT
+    assert schema == extraction_schema()
+    assert set(model_input) == {"resume_text"}
+    assert "测试某甲" not in model_input["resume_text"]
+    assert "mock-candidate@example.test" not in model_input["resume_text"]
+
+
+@pytest.mark.parametrize("name,response,error", rejection_cases())
+def test_extract_mock_rejects_invalid_response(name, response, error):
+    with pytest.raises(ExtractionContractError, match=error):
+        extract_mock(SYNTHETIC_TEXT, model=FixedStructuredModel(response))
+
+
+def test_extract_mock_reuses_bailian_adapter_with_fake_transport():
+    class MockBailian(BailianStructuredModel):
+        uses_network = False
+
+    transport = Mock(return_value={"choices": [{
+        "finish_reason": "stop", "message": {"content": json.dumps(GOOD_OUTPUT)},
+    }]})
+    model = MockBailian(transport, "mock-bailian")
+
+    assert extract_mock(SYNTHETIC_TEXT, model=model) == GOOD_OUTPUT
+    transport.assert_called_once()
+    endpoint, body, timeout = transport.call_args.args
+    assert endpoint == "chat/completions"
+    assert timeout == 20
+    assert body["response_format"]["json_schema"]["strict"] is True
+    assert body["response_format"]["json_schema"]["schema"] == extraction_schema()
+
+
+def test_extract_mock_refuses_live_provider_before_calling_it():
+    transport = Mock()
+    with pytest.raises(ExtractionContractError, match="EXTRACTION_LIVE_NOT_AUTHORIZED"):
+        extract_mock(SYNTHETIC_TEXT, model=BailianStructuredModel(transport, "disabled"))
+    transport.assert_not_called()

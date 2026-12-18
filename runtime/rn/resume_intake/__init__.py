@@ -1,0 +1,1 @@
+"""Independent HR mailbox intake."""

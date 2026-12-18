@@ -2,5 +2,7 @@ requests>=2.32,<3
 PyMySQL>=1.1,<2
 pypdf>=5,<7
 python-docx>=1.1,<2
+olefile>=0.47,<1
 pytest>=8,<10
 openpyxl>=3.1,<4
+tzdata>=2024.1; sys_platform == "win32"
