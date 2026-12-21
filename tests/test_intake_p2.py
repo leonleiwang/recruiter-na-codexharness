@@ -14,7 +14,7 @@ from test_intake_mysql import server
 from test_resume_intake_acceptance import Mailbox, PDF
 
 pytestmark = pytest.mark.skipif(not os.getenv("RN_TEST_MYSQLD"), reason="requires isolated mysqld")
-DB = "rn_intake_p2"
+DB = "hr_recruiting_p2"
 
 
 @pytest.fixture(scope="module")

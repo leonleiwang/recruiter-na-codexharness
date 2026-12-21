@@ -16,15 +16,15 @@
 
 | 用途 | 权限范围 |
 | --- | --- |
-| 迁移 | 专用 rn_intake_<环境>，CREATE、ALTER、INDEX、REFERENCES、DROP、LOCK TABLES 及迁移所需读取；迁移完成回收权限 |
+| 迁移 | 专用 hr_recruiting（预发 hr_recruiting_staging），CREATE、ALTER、INDEX、REFERENCES、DROP、LOCK TABLES 及迁移所需读取；迁移完成回收权限 |
 | 采集 | mailbox_sync_state、mailbox_uid_scan、mail_receive_log、mail_attachments 的 SELECT、INSERT、UPDATE |
 | 解析 | 上述采集表必要 SELECT/UPDATE，positions、candidates、candidate_resume、applications 的 SELECT/INSERT/UPDATE |
 | 招聘筛选与交付 | 新八表 SELECT，必要的锁定读权限按目标 MySQL 版本独立验证；旧库独立只读账户。禁止生产应用账号 DROP、DELETE 和旧库写入 |
 
 实际代码会短事务及命名锁，DBA 需在和服务器相同的版本上演练上述授权。系统依赖、网关认证、真正解析服务与模型配置通过阶段联调验收后再开启，当前插件只允许本地模拟结构服务。
 
-- 专用数据库名称 rn_intake_<环境>。环境变量 RN_MIGRATION_HOST/PORT/USER/PASSWORD 只用于迁移。
-- Linux 示例（先填写安全配置）：`PYTHONPATH=runtime python -m rn.resume_intake.db.migration up rn_intake_staging`。Windows PowerShell 先设 `$env:PYTHONPATH='runtime'`，再执行相同 python 命令。
+- 专用数据库名称 hr_recruiting（预发/测试使用 hr_recruiting_<后缀>）。环境变量 RN_MIGRATION_HOST/PORT/USER/PASSWORD 只用于迁移。
+- Linux 示例（先填写安全配置）：`PYTHONPATH=runtime python -m rn.resume_intake.db.migration up hr_recruiting_staging`。Windows PowerShell 先设 `$env:PYTHONPATH='runtime'`，再执行相同 python 命令。
 - 验证八张表、迁移版本 001、约束和索引。回退脚本只允许完全空且表结构标识匹配的初始库。已有数据通过保留库和切换读版本回退。
 - 运行配置 RN_INTAKE_HOST/PORT/USER/PASSWORD/DATABASE/NAMESPACE、RESUME_INTAKE_STORAGE_DIR；每个进程分别配置，命名空间固定形如 intake/v1/staging。旧 MySQL 使用原 MYSQL_* 变量。新招聘源开关 RECRUITER_INTAKE_SCREENING_ENABLED 默认为 false，显式开启后不回退旧全库。
 - RECRUITER_RESUME_SOURCE_ROOTS 为授权目录列表，Linux 用冒号、Windows 用分号。包括对应新存储根及核准的旧归档根。RECRUITER_RESUME_MAX_BYTES 依交付政策设置。

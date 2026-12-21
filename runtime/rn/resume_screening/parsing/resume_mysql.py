@@ -48,7 +48,8 @@ class ResumeMySQLBackend(ResumeBackend):
         self._conn = None
 
     def _connect(self):
-        if self.database.lower().startswith("rn_intake_"):
+        lowered = self.database.lower()
+        if lowered == "hr_recruiting" or lowered.startswith("hr_recruiting_"):
             raise ValueError("LEGACY_BACKEND_FORBIDS_INTAKE_SCHEMA")
         if self._conn is not None and self._conn.open:
             try:

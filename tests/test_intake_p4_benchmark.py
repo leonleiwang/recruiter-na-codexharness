@@ -13,7 +13,7 @@ from rn.resume_intake.db.migration import migrate
 from rn.resume_intake.db.store import JOIN, pool_query
 
 pytestmark = pytest.mark.skipif(not os.getenv("RN_TEST_MYSQLD") or not os.getenv("RN_INTAKE_BENCHMARK"),reason="explicit local benchmark only")
-DB = "rn_intake_bench"
+DB = "hr_recruiting_bench"
 POOL = "WITH eligible AS ("+JOIN+" AND a.position_id=1 AND a.submitted_at BETWEEN '2026-06-01' AND '2026-12-31'), ranked AS (SELECT eligible.*,ROW_NUMBER() OVER(PARTITION BY position_id,candidate_id ORDER BY submitted_at DESC,application_id DESC) rn FROM eligible) SELECT * FROM ranked WHERE rn=1 ORDER BY submitted_at DESC,application_id DESC"
 QUERIES = {
     "single": "SELECT id FROM candidate_resume WHERE id=5000",

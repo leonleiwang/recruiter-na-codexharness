@@ -13,7 +13,7 @@ import time
 import pytest
 
 pytestmark = pytest.mark.skipif(not os.getenv("RN_TEST_MYSQLD"), reason="set RN_TEST_MYSQLD to a local mysqld binary")
-DB = "rn_intake_test_v1"
+DB = "hr_recruiting_test_v1"
 
 
 @pytest.fixture(scope="module")
@@ -72,11 +72,14 @@ def server(tmp_path_factory):
 
 def test_migration(server):
     import pymysql
-    from rn.resume_intake.db.migration import migrate
-    db = "rn_intake_rehearsal"
+    from rn.resume_intake.db.migration import check_database, migrate
+    db = "hr_recruiting_rehearsal"
+    check_database("hr_recruiting")
     with server() as conn, conn.cursor() as cur:
         with pytest.raises(ValueError):
             migrate(conn, "piclaw", "up")
+        with pytest.raises(ValueError):
+            migrate(conn, "rn_intake_old", "up")
         migrate(conn, db, "up")
         with pytest.raises(pymysql.MySQLError):
             migrate(conn, db, "up")
