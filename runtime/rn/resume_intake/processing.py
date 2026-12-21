@@ -5,8 +5,10 @@ from datetime import datetime, timezone
 from io import BytesIO
 from zipfile import ZipFile, BadZipFile
 
-from .db.facts import canonical, contacts, prepare, ReviewRequired
+from .db.facts import canonical, contacts, month_number, prepare, ReviewRequired
+from match.llm.providers import ProviderUnavailable, ProviderHTTPError, ProviderInvalidOutput
 from .db.store import one
+from .mineru_api import extract_date_ranges
 from .queue import Lease, StageFailure, STAGES, run_workers, reparse_once
 from .recognition.features import _mail_features, _hits
 from .recognition.screening import mail_exclusion_reason
@@ -52,16 +54,58 @@ def identity_from_text(text):
     return {"name": result["name"] if name else None, "phone": phone, "email": email}
 
 
+def _normalize_date_for_compare(value):
+    if not isinstance(value, str):
+        return value
+    m = re.fullmatch(r"\s*(19[5-9]\d|20\d{2})\s*[-./年]\s*(0?[1-9]|1[0-2])(?:\s*[-./月]\s*(0?[1-9]|[12]\d|3[01])(?:\s*日)?)?\s*月?\s*", value)
+    if not m:
+        return value.strip()
+    year, month, day = m.group(1), int(m.group(2)), m.group(3)
+    return f"{year}-{month:02d}-{int(day):02d}" if day else f"{year}-{month:02d}"
+
+
+def check_date_completeness(text, result):
+    """Validate structured experience date completeness and ordering."""
+    groups = ("work_experiences", "education", "projects")
+    covered_ranges = set()
+    for group in groups:
+        for item in result.get(group) or []:
+            quote = item.get("quote") or ""
+            quote_ranges = extract_date_ranges(quote)
+            covered_ranges.update(quote_ranges)
+            start_raw = item.get("start_date")
+            end_raw = item.get("end_date")
+            has_start = isinstance(start_raw, str) and bool(start_raw.strip())
+            has_end = isinstance(end_raw, str) and bool(end_raw.strip())
+            if quote_ranges and (not has_start or not has_end):
+                raise StageFailure("AMBIGUOUS", "DATE_EXTRACTION_INCOMPLETE")
+            if has_start and has_end:
+                start_m = month_number(_normalize_date_for_compare(start_raw))
+                end_m = month_number(_normalize_date_for_compare(end_raw))
+                if start_m is not None and end_m is not None and start_m > end_m:
+                    raise StageFailure("AMBIGUOUS", "DATE_RANGE_INVALID")
+    text_ranges = extract_date_ranges(text)
+    if text_ranges - covered_ranges:
+        for item in result.get("work_experiences") or []:
+            start_raw = item.get("start_date")
+            end_raw = item.get("end_date")
+            has_start = isinstance(start_raw, str) and bool(start_raw.strip())
+            has_end = isinstance(end_raw, str) and bool(end_raw.strip())
+            if not has_start and not has_end:
+                raise StageFailure("AMBIGUOUS", "WORK_DATE_MISSING")
+
+
 def encode(value):
     return canonical(value).encode("utf-8")
 
 
 class Pipeline:
-    def __init__(self, store, *, verify_source, model, version, extractor=local_text):
-        if getattr(model, "uses_network", None) is not False:
+    def __init__(self, store, *, verify_source, model, version, extractor=local_text, authorized_for_network=False):
+        if getattr(model,"uses_network",None) is not False and not (getattr(model,"uses_network",None) is True and authorized_for_network is True):
             raise ValueError("EXTERNAL_PROVIDER_NOT_AUTHORIZED")
         self.store, self.verify_source, self.model = store, verify_source, model
         self.version, self.extractor = version, extractor
+        self.authorized_for_network = authorized_for_network
         self.handlers = dict(zip(STAGES, (self.classify, self.text, self.structure,
                                          self.validate, self.persist)))
 
@@ -124,7 +168,16 @@ class Pipeline:
         return json.loads(verified_bytes(self.store.artifacts.root, "steps", item["key"], item["sha256"]))
 
     def text(self, row, raw):
-        data = self.extractor(row, raw)
+        if getattr(self.extractor,"uses_network",False):
+            lease = Lease("file",row["id"],row["lease_token"])
+            self.store._run(lambda cur: lease.update(cur,"failure_kind='REMOTE_UNKNOWN',last_error_code='DISPATCH_STARTED'"))
+        if getattr(self.extractor,"uses_network",False) and getattr(self.extractor,"records_batch",False):
+            def record_batch(batch):
+                self.store._run(lambda cur: lease.update(cur,
+                    "checkpoint_meta=JSON_SET(COALESCE(checkpoint_meta,JSON_OBJECT()),'$.mineru_batch_id',%s)", (batch,)))
+            data = self.extractor(row,raw,record_batch=record_batch)
+        else:
+            data = self.extractor(row, raw)
         if data.get("complete") is not True or not data.get("text", "").strip():
             raise StageFailure("AMBIGUOUS", "DOCUMENT_INCOMPLETE")
         identity_from_text(data["text"])
@@ -132,16 +185,27 @@ class Pipeline:
 
     def response(self, data):
         try:
-            return extract.extract_mock(data["text"], model=self.model)
-        except extract.ExtractionContractError:
+            return extract.extract_structured(data["text"],model=self.model,authorized_for_network=self.authorized_for_network,
+                                              private_values=identity_from_text(data["text"]).values())
+        except (extract.ExtractionContractError, ProviderInvalidOutput):
             raise StageFailure("AMBIGUOUS", "STRUCTURE_INVALID") from None
+        except ProviderHTTPError as exc:
+            if exc.status_code == 429:
+                raise StageFailure("TRANSIENT","MODEL_RATE_LIMITED") from None
+            if exc.status_code in (401,403,404):
+                raise StageFailure("DEPENDENCY","MODEL_CONFIGURATION_REJECTED") from None
+            if 400 <= exc.status_code < 500:
+                raise StageFailure("PERMANENT","MODEL_REQUEST_REJECTED") from None
+            raise StageFailure("REMOTE_UNKNOWN","MODEL_DISPATCH_UNCONFIRMED") from None
+        except (ProviderUnavailable, TimeoutError, OSError):
+            raise StageFailure("REMOTE_UNKNOWN","MODEL_DISPATCH_UNCONFIRMED") from None
 
     def structure(self, row, raw):
         return encode(self.response(self.read(row, "TEXT_EXTRACTION")))
 
     def facts(self, data, result):
         try:
-            extract.validate_extraction(result, extract.prepare_text(data["text"]))
+            extract.validate_extraction(result, extract.prepare_text(data["text"],private_values=identity_from_text(data["text"]).values()))
         except extract.ExtractionContractError:
             raise StageFailure("AMBIGUOUS", "STRUCTURE_INVALID") from None
         facts = dict(identity_from_text(data["text"]), raw_text=data["text"], complete=True, validated=True,
@@ -164,6 +228,7 @@ class Pipeline:
                          major=selected.get("major"),grad_time=selected.get("graduation_date"))
         facts["skills_objs"] = [{"skill_name":item["value"]} for item in result["skills"]]
         facts["cert_objs"] = [{"cert_name":item["value"]} for item in result["certifications"]]
+        check_date_completeness(data["text"], result)
 
         prepare(facts, datetime.now(timezone.utc).replace(tzinfo=None))
         return facts
@@ -176,7 +241,19 @@ class Pipeline:
 
     def reparse(self, ref, raw):
         row = self.store._run(lambda cur: one(cur, "SELECT * FROM mail_attachments WHERE id=%s", (ref.attachment_id,)))
-        data = self.extractor(row, raw)
+        if self.authorized_for_network or getattr(self.extractor,"uses_network",False):
+            mail = self.store._run(lambda cur: one(cur,"SELECT * FROM mail_receive_log WHERE id=%s",(row["mail_id"],)))
+            eml = verified_bytes(self.store.artifacts.root,"eml",mail["eml_storage_key"],mail["eml_sha256"])
+            if mail_exclusion_reason(_mail_features(mail,()),frozenset({"boss"})) or not self.verify_source(mail,eml):
+                raise StageFailure("AMBIGUOUS","SOURCE_AUTH_UNVERIFIED")
+        if getattr(self.extractor,"records_batch",False):
+            lease = Lease("reparse",row["id"],row["lease_token"])
+            def record_batch(batch):
+                self.store._run(lambda cur: lease.update(cur,
+                    "checkpoint_meta=JSON_SET(COALESCE(checkpoint_meta,JSON_OBJECT()),'$.reparse.mineru_batch_id',%s)", (batch,)))
+            data = self.extractor(row,raw,record_batch=record_batch)
+        else:
+            data = self.extractor(row, raw)
         if data.get("complete") is not True or not data.get("text", "").strip():
             raise StageFailure("AMBIGUOUS", "DOCUMENT_INCOMPLETE")
         return self.facts(data, self.response(data))

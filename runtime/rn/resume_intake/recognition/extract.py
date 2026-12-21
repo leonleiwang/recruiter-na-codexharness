@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+import re
 
 from match.llm.providers import StructuredModel
 from match.policy_evidence.redactor import private_resume_line_numbers, redact_text
@@ -67,7 +68,7 @@ class ExtractionContractError(ValueError):
     """Safe error that reports field names and rules only."""
 
 
-def prepare_text(text: str) -> str:
+def prepare_text(text: str, *, private_values=()) -> str:
     """Reuse the existing local contact/identity redactor for offline fixtures."""
     if not isinstance(text, str) or not text.strip():
         raise ExtractionContractError("EXTRACTION_TEXT_MISSING")
@@ -75,6 +76,9 @@ def prepare_text(text: str) -> str:
     if not redacted["passed_sensitive_check"]:
         raise ExtractionContractError("EXTRACTION_REDACTION_FAILED")
     sanitized = redacted["redacted_text"]
+    for value in private_values:
+        if value:
+            sanitized = re.sub(re.escape(value), "<CONTACT>", sanitized, flags=re.I)
     private_lines = private_resume_line_numbers(sanitized)
     # Leave a blank boundary so text from different sections is not glued together.
     model_text = "".join(
@@ -143,9 +147,14 @@ def validate_extraction(model_output: object, source: str) -> dict:
 
 
 def extract_mock(text: str, *, model: StructuredModel) -> dict:
-    """Use the existing structured model protocol with a local-only injected adapter."""
-    if getattr(model, "uses_network", None) is not False:
+    """Preserve the existing experiments' local-only boundary."""
+    return extract_structured(text, model=model, authorized_for_network=False)
+
+
+def extract_structured(text: str, *, model: StructuredModel, authorized_for_network=False, private_values=()) -> dict:
+    network = getattr(model, "uses_network", None)
+    if network is not False and not (network is True and authorized_for_network is True):
         raise ExtractionContractError("EXTRACTION_LIVE_NOT_AUTHORIZED")
-    model_text = prepare_text(text)
+    model_text = prepare_text(text,private_values=private_values)
     response = model.generate(PROMPT, {"resume_text": model_text}, extraction_schema(), timeout_seconds=20)
     return validate_extraction(response, model_text)

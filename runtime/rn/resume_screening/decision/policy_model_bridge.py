@@ -127,7 +127,7 @@ class FallbackStructuredModel:
         primary = (
             os.environ.get("RECRUITER_DECISION_MODEL")
             or os.environ.get("RECRUITER_LLM_MODEL")
-            or "qwen3.6-flash"
+            or "deepseek-v4.1-flash-1017"
         ).strip()
         fallbacks = _split_models(os.environ.get("RECRUITER_DECISION_FALLBACK_MODELS") or "")
         max_models = _env_int("RECRUITER_DECISION_MAX_MODELS", 2)

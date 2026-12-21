@@ -256,7 +256,7 @@ def work_once(store, worker, handlers, config_version, schema_version, *, limits
         fail(store, lease, "PERMANENT", "ARTIFACT_INVALID")
     except OSError:
         # An uncertain remote response must not be sent again on the next poll.
-        if stage == "STRUCTURED_EXTRACTION":
+        if stage == "STRUCTURED_EXTRACTION" or store._run(lease.guard)["failure_kind"] == "REMOTE_UNKNOWN":
             fail(store, lease, "REMOTE_UNKNOWN", "DISPATCH_UNCONFIRMED")
         else:
             fail(store, lease, "DEPENDENCY", "STORAGE_UNAVAILABLE")
