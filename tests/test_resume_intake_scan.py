@@ -436,6 +436,8 @@ def test_invalid_metadata_uid_does_not_commit_window(mailbox, scan_env):
 
 
 def test_cli_requires_enabled_and_explicit_initialization_before_access(mailbox, scan_env, monkeypatch, capsys):
+    from rn.resume_intake.scheduler import run_worker
+    monkeypatch.setattr("rn.resume_intake.__main__.run_worker", run_worker)
     for name, value in scan_env.items():
         monkeypatch.setenv(name, value)
     assert main(["--once"]) == 1

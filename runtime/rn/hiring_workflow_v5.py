@@ -13,6 +13,7 @@ from rn.resume_screening.analysis.jd_card_tags import jd_tag_groups
 from rn.resume_screening.decision.criteria_adapter_v5 import build_actual_criteria, supports_inspection_technician
 from rn.resume_screening.jd.generator import build_request_jd, render_jd_summary
 from rn.resume_delivery import ResumeDeliveryError
+from rn.resume_intake.recruitment import PositionRequired
 
 
 def _diagnose(event: str, **fields: Any) -> None:
@@ -573,7 +574,7 @@ class HiringManagerWorkflow:
         return self.requests.set_recommendations_for_owner(
             owner, request["request_id"], result.get("recommendations") or [],
             resume_count=int(result.get("resume_count") or 0), trace_dir=str(result.get("trace_dir") or ""),
-            pending_evaluations=pending, append=append)
+            pending_evaluations=pending, append=append, **({"intake_binding":result["intake_binding"]} if "intake_binding" in result else {}))
 
     def _retry_pending(self, owner: str, request: dict[str, Any]) -> dict[str, Any]:
         pending = request["request"].get("pending_evaluations") or []
@@ -596,6 +597,10 @@ class HiringManagerWorkflow:
         self.requests.update_for_owner(owner, request["request_id"], status="SCREENING", event_type="SCREENING_STARTED")
         try:
             result = self.screening.screen_request(request)
+        except PositionRequired:
+            restored = self.requests.update_for_owner(owner, request["request_id"], status="JD_READY", event_type="SCREENING_POSITION_REQUIRED")
+            return {"handled":True,"request_id":request["request_id"],"state":restored["status"],
+                    "message":"未找到明确的实际投递岗位。请核对岗位名称、别名及筛选时间范围，联系 HR 确认岗位后再开始筛选。"}
         except UnsupportedScreeningPolicy:
             restored = self.requests.update_for_owner(owner, request["request_id"], status="JD_READY", event_type="SCREENING_POLICY_UNSUPPORTED")
             return {
@@ -640,7 +645,7 @@ class HiringManagerWorkflow:
             label = STATUS_LABELS.get(item["status"], item["status"])
             pending = item["request"].get("pending_evaluations") or []
             extra = f"｜{len(pending)} 人评估未完成，可重试或请 HR 核实" if pending else ""
-            if item["status"] == "WAITING_HR_SOURCING":
+            if item["status"] == "WAITING_HR_SOURCING" and getattr(self.screening,"intake_source",None) is None:
                 try:
                     current_count = int(self.resumes.count())
                     if current_count > int(item.get("last_screen_resume_count") or 0):
@@ -704,6 +709,21 @@ class HiringManagerWorkflow:
             if top_decision is None:
                 return {"handled": True, "message": "当前暂时无法理解这条消息，请稍后换一种说法再试。"}
             return {"handled": True, "message": "我是面向用人部门的招聘娜。你可以直接说 **\"我要招一个……\"** 发起招聘需求，或说 **\"查看我的招聘进展\"**。"}
+
+        # An explicit scope command changes the next round only.
+        window_change = re.fullmatch(r"筛选(?:近([1-9][0-9]{0,2})个月|全部简历)", t)
+        if window_change and getattr(self.screening, "intake_source", None) is not None:
+            payload = dict(request["request"])
+            if request["status"] not in {"JD_READY","WAITING_HR_SOURCING"} or (
+                    request["status"] == "JD_READY" and payload.get("intake_snapshot")):
+                return {"handled":True,"request_id":request["request_id"],"state":request["status"],
+                        "message":"当前轮次已冻结，请在下一轮寻源前调整筛选时间范围。"}
+            fields = dict(payload.get("fields") or {})
+            fields["resume_window_months"] = int(window_change[1]) if window_change[1] else "all"
+            payload["fields"] = fields
+            updated = self.requests.update_for_owner(owner,request["request_id"],request=payload,event_type="INTAKE_WINDOW_CHANGED")
+            return {"handled":True,"request_id":request["request_id"],"state":updated["status"],
+                    "message":"已更新下一轮的岗位简历时间范围，请继续筛选。"}
 
         # ── 所有普通自然语言由模型统一解释为工作流行动 ──
         req_status = request.get("status", "")
@@ -814,7 +834,10 @@ class HiringManagerWorkflow:
         if req_status == "SCREENING":
             if intent == "next_batch":
                 old_seen = set(request.get("recommended_candidate_ids") or [])
-                result = self.screening.screen_request(request)
+                try:
+                    result = self.screening.screen_request(request)
+                except PositionRequired:
+                    return {"handled":True,"state":req_status,"message":"请联系 HR 核对实际投递岗位与时间范围后继续推荐。"}
                 recs = result.get("recommendations") or []
                 new_ranking = [x for x in recs if x.get("candidate_id") not in old_seen]
                 self._store_evaluations(owner, request, {**result, "recommendations": new_ranking})
@@ -825,7 +848,10 @@ class HiringManagerWorkflow:
         if req_status == "WAITING_HR_SOURCING":
             if intent == "next_batch":
                 old_seen = set(request.get("recommended_candidate_ids") or [])
-                result = self.screening.screen_request(request)
+                try:
+                    result = self.screening.screen_request(request)
+                except PositionRequired:
+                    return {"handled":True,"state":req_status,"message":"请联系 HR 核对实际投递岗位与时间范围后继续推荐。"}
                 new_ranking = [x for x in (result.get("recommendations") or []) if x.get("candidate_id") not in old_seen]
                 self._store_evaluations(owner, request, {**result, "recommendations": new_ranking})
                 batch = self.requests.next_batch(owner, request["request_id"], 3)

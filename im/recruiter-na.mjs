@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import process from 'node:process';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -154,6 +156,10 @@ await channel.start(async (envelope, responder) => {
         let directSubmitted = false;
         if (typeof responder.sendFile === 'function') {
           try {
+            const original = await readFile(result.resume_delivery.file_path);
+            if (createHash('sha256').update(original).digest('hex') !== result.resume_delivery.fingerprint_sha256) {
+              throw new Error('RESUME_DELIVERY_HASH_MISMATCH');
+            }
             const receipt = await responder.sendFile({ filePath: result.resume_delivery.file_path, filename: result.resume_delivery.filename });
             // The adapter returns the DingTalk business response. Require an
             // explicit acknowledgement; absence is not evidence of submission.

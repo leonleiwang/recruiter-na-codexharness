@@ -157,6 +157,10 @@ class Wire:
 
 @pytest.fixture
 def verified_mailbox(monkeypatch, tmp_path):
+    # Historical SQLite contract only. The production CLI is covered by test_intake_p2.
+    from rn.resume_intake import scheduler, sample
+    monkeypatch.setattr(cli, "run_worker", scheduler.run_worker)
+    monkeypatch.setattr(cli, "collect_sample", sample.collect_sample)
     for key in tuple(cli.os.environ):
         if key.startswith(("MAILBOX_", "RESUME_INTAKE_")):
             monkeypatch.delenv(key)

@@ -1,0 +1,25 @@
+[Unit]
+Description=Recruiter-Na resume intake mailbox
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=recruiter-na
+Group=recruiter-na
+UMask=0077
+WorkingDirectory=/opt/recruiter-na/app
+EnvironmentFile=/etc/recruiter-na/intake-mailbox.env
+Environment=PYTHONPATH=/opt/recruiter-na/app/runtime
+Environment=PYTHONUTF8=1
+ExecStart=/opt/recruiter-na/app/.venv/bin/python -m rn.resume_intake --watch
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=60
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/var/lib/recruiter-na/intake
+
+[Install]
+WantedBy=multi-user.target

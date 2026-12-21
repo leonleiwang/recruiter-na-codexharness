@@ -4,15 +4,18 @@ from __future__ import annotations
 
 import argparse
 import os
-import sqlite3
+import json
+import pymysql
 import sys
 from pathlib import Path
 from typing import Sequence
 
 from .config import ConfigError, load_config
 from .mail_client import ImapCheckError, check_connection
-from .sample import collect_sample
-from .scheduler import run_worker, stop_on_signals
+from .service import collect_sample, run_worker, SyncError
+from .scheduler import stop_on_signals
+from .mail_parser import MailParseError
+from .storage import BlobStorageError
 from .state import ScanStateError
 
 
@@ -25,16 +28,31 @@ def main(argv: Sequence[str] | None = None) -> int:
     operation.add_argument("--sample-uid", type=int, help="指定单封邮件的 UID，在隔离目录验证附件和已读状态")
     parser.add_argument("--sample-dir", type=Path, help="与 --sample-uid 一同使用，指定尚不存在的隔离目录")
     parser.add_argument("--initialize-history", action="store_true", help="与 --once 一起显式初始化历史扫描")
+    operation.add_argument("--ops", choices=["status", "errors", "verify", "retry", "reparse", "backfill",
+                                            "pause", "resume", "recover", "restore"])
+    parser.add_argument("--folder-id", type=int)
+    parser.add_argument("--queue", choices=["scan", "mail", "file"], default="file")
+    parser.add_argument("--ids", type=int, nargs="+")
+    parser.add_argument("--operator")
+    parser.add_argument("--reason")
+    parser.add_argument("--apply", action="store_true", help="默认仅预览，显式执行受控操作")
     args = parser.parse_args(argv)
     if args.initialize_history and not args.once:
         parser.error("--initialize-history requires --once")
     if (args.sample_uid is None) != (args.sample_dir is None):
         parser.error("--sample-uid and --sample-dir must be used together")
-    if not (args.check or args.once or args.watch or args.sample_uid is not None):
+    if not (args.ops or args.check or args.once or args.watch or args.sample_uid is not None):
         parser.print_help()
         return 0
 
     try:
+        if args.ops:
+            from .operations import operate
+            from .service import configured_store
+            result = operate(configured_store(os.environ), args.ops, folder_id=args.folder_id, queue=args.queue,
+                             ids=args.ids, operator=args.operator, reason=args.reason, apply=args.apply)
+            print(json.dumps(result, ensure_ascii=False))
+            return 0
         config = load_config(os.environ)
         if args.check:
             check_connection(config.mailbox)
@@ -52,11 +70,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ConfigError as exc:
         print(exc, file=sys.stderr)
         return 2
-    except (ImapCheckError, ScanStateError) as exc:
+    except (ImapCheckError, ScanStateError, SyncError, MailParseError, BlobStorageError) as exc:
         print(exc, file=sys.stderr)
         return 1
-    except sqlite3.Error:
-        print("INTAKE_STATE_DB_FAILED", file=sys.stderr)
+    except pymysql.MySQLError:
+        print("INTAKE_DATABASE_UNAVAILABLE", file=sys.stderr)
         return 1
     except OSError:
         print("INTAKE_LOCAL_IO_FAILED", file=sys.stderr)

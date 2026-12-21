@@ -48,6 +48,8 @@ class ResumeMySQLBackend(ResumeBackend):
         self._conn = None
 
     def _connect(self):
+        if self.database.lower().startswith("rn_intake_"):
+            raise ValueError("LEGACY_BACKEND_FORBIDS_INTAKE_SCHEMA")
         if self._conn is not None and self._conn.open:
             try:
                 self._conn.ping(reconnect=False)

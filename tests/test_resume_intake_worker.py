@@ -118,6 +118,7 @@ def _mock_session(raw, uid=1, *, max_size=None):
 
 
 def test_once_captures_synthetic_mime_over_peek_and_records_attachment(worker_env, monkeypatch, capsys):
+    monkeypatch.setattr("rn.resume_intake.__main__.run_worker", scheduler.run_worker)
     for name, value in worker_env.items():
         monkeypatch.setenv(name, value)
     message = EmailMessage()

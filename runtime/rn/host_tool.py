@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -69,15 +70,22 @@ def _workflow_handle(argv: list[str]) -> dict[str, Any]:
     profile_repo = ProfileRepository()
     jd_repo = JDRepository()
     resume_repo = ResumeRepository()
+    request_repo = HiringRequestRepository()
+    intake_source = None
+    if os.environ.get("RECRUITER_INTAKE_SCREENING_ENABLED", "false").lower() == "true":
+        from rn.resume_intake.service import configured_store
+        from rn.resume_intake.recruitment import IntakeScreeningSource
+        intake_source = IntakeScreeningSource(configured_store(os.environ), request_repo)
     workflow = HiringManagerWorkflow(
-        request_repo=HiringRequestRepository(),
+        request_repo=request_repo,
         profile_repo=profile_repo,
         jd_repo=jd_repo,
         resume_repo=resume_repo,
         analyzer=HiringIntentAnalyzer.from_env(),
-        delivery_service=SelectedResumeDeliveryService(resume_repo),
+        delivery_service=SelectedResumeDeliveryService(resume_repo, intake_source=intake_source, strict_legacy=True),
         screening_service=HiringDecisionScreeningService(
             resume_repo=resume_repo,
+            intake_source=intake_source,
             profile_repo=profile_repo,
             jd_repo=jd_repo,
         ),

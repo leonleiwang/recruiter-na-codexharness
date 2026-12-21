@@ -325,9 +325,46 @@ class HiringRequestRepository:
             self._event(conn, request_id, owner_staff_id, event_type, {"status": assignments["status"]})
         return self.get_for_owner(owner_staff_id, request_id) or {}
 
+    def bind_intake_snapshot(self, owner_staff_id, request_id, expected, binding):
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = self._row(conn.execute(
+                "SELECT * FROM recruitment_requests WHERE request_id=? AND owner_staff_id=? AND status!='DELETED'",
+                (request_id,owner_staff_id)).fetchone())
+            if not row:
+                raise PermissionError("REQUEST_NOT_FOUND_OR_NOT_OWNED")
+            payload = row["request"]
+            current = payload.get("intake_snapshot")
+            if current != expected:
+                if current:
+                    return current
+                raise ValueError("SNAPSHOT_BIND_CONFLICT")
+            if current:
+                payload.setdefault("intake_snapshot_history",[]).append(current)
+            payload["intake_snapshot"] = binding
+            payload.setdefault("fields", {})["position_id"] = binding["position_id"]
+            self._update_owned(conn, "UPDATE recruitment_requests SET request_json=?,status='SCREENING',updated_at=? WHERE request_id=? AND owner_staff_id=? AND status!='DELETED'",
+                               (_j(payload),_now(),request_id,owner_staff_id))
+            self._event(conn,request_id,owner_staff_id,"INTAKE_SNAPSHOT_BOUND",{"key":binding["key"]})
+            return binding
+
+    def bind_intake_pool(self, owner, request_id, binding, refs):
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = self._row(conn.execute("SELECT * FROM recruitment_requests WHERE request_id=? AND owner_staff_id=? AND status!='DELETED'",(request_id,owner)).fetchone())
+            if not row or row["request"].get("intake_snapshot",{}).get("key") != binding["key"]:
+                raise ValueError("SCREENING_SNAPSHOT_CHANGED")
+            payload = row["request"]
+            current = payload["intake_snapshot"]
+            if "pool_refs" not in current:
+                current["pool_refs"] = refs
+                self._update_owned(conn,"UPDATE recruitment_requests SET request_json=?,updated_at=? WHERE request_id=? AND owner_staff_id=? AND status!='DELETED'",
+                                   (_j(payload),_now(),request_id,owner))
+            return current
+
     def set_recommendations_for_owner(self, owner_staff_id: str, request_id: str, recommendations: list[dict[str, Any]], *, resume_count: int,
                                       trace_dir: str = "", pending_evaluations: list[dict[str, Any]] | None = None,
-                                      append: bool = False) -> dict[str, Any]:
+                                      append: bool = False, intake_binding=None) -> dict[str, Any]:
         """Atomically persist results; targeted retries never reset the shown snapshot."""
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
@@ -337,6 +374,11 @@ class HiringRequestRepository:
             ).fetchone())
             if current is None:
                 raise PermissionError("REQUEST_NOT_FOUND_OR_NOT_OWNED")
+            if intake_binding is not None:
+                if current["request"].get("intake_snapshot") != intake_binding:
+                    raise ValueError("SCREENING_SNAPSHOT_CHANGED")
+                if not append and current["status"] != "SCREENING":
+                    raise ValueError("SCREENING_ALREADY_FINISHED")
             ranking = list(current["ranking"]) if append else []
             known = {x["candidate_id"] for x in ranking}
             for item in recommendations:

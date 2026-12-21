@@ -7,6 +7,7 @@ final pass/fail and recommendation ordering are deterministic Python.
 from __future__ import annotations
 
 import json
+import copy
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -159,7 +160,7 @@ def evaluate_candidate_v5(
         # Internal source reference only: it lets the authorized selection flow
         # retrieve the original file without exposing a path or identifier in
         # the manager-facing response.
-        decision["source_resume_ref"] = str(resume.get("_mysql_uid") or resume.get("source_resume_ref") or "")
+        decision["source_resume_ref"] = str(resume.get("source_resume_ref") if resume.get("_intake_reference") else resume.get("_mysql_uid") or resume.get("source_resume_ref") or "")
         decision["recommendation_reasons"] = _recommendation_reasons(actual, evidence, decision)
         # Display-only JD rule matching. Keep the v5 decision/tag fields intact
         # for recommendation_order_key and never consume auxiliary vetoes.
@@ -298,7 +299,7 @@ def evaluate_candidate_policy_evidence(
             "total_work_years": facts.get("total_work_years"),
             "location": facts.get("location"),
         }
-        decision["source_resume_ref"] = str(resume.get("_mysql_uid") or resume.get("source_resume_ref") or "")
+        decision["source_resume_ref"] = str(resume.get("source_resume_ref") if resume.get("_intake_reference") else resume.get("_mysql_uid") or resume.get("source_resume_ref") or "")
         timing["decision_ms"] = round((time.perf_counter() - t0) * 1000, 3)
 
         if trace:
@@ -337,8 +338,10 @@ class HiringDecisionScreeningService:
         run_root: str | Path | None = None,
         pool_limit: int | None = None,
         keyword_slots: int | None = None,
+        intake_source=None,
     ):
         self.resumes = resume_repo
+        self.intake_source = intake_source
         self.profiles = profile_repo
         self.jds = jd_repo
         self.engine = _screening_engine(
@@ -412,6 +415,8 @@ class HiringDecisionScreeningService:
             retrieval_limit = max(retrieval_limit, probe_limit)
 
         vector_rows = None
+        if route is not None and self.vector_index is None and hasattr(self.resumes,"vectors") and recall is not None:
+            recall["vector_fallback_reason"] = "VECTOR_INDEX_NOT_CONFIGURED"
         if route is not None:
             generated = load_recall_queries(policy_snapshot) if policy_snapshot is not None else None
             keyword_queries = [term.lower() for term in generated["keyword_queries"]] if generated else route.retrieval_queries
@@ -420,7 +425,14 @@ class HiringDecisionScreeningService:
             if self.vector_index is not None:
                 if policy_snapshot is None:
                     raise ValueError("VECTOR_RECALL_POLICY_REQUIRED")
-                vector_rows = vector_recall(self.vector_index, policy_snapshot, self.resumes, limit=retrieval_limit)
+                if hasattr(self.resumes, "vectors"):
+                    try:
+                        vector_rows = self.resumes.vectors(self.vector_index, policy_snapshot, retrieval_limit)
+                    except (OSError, ValueError, TypeError, KeyError) as exc:
+                        if recall is not None:
+                            recall["vector_fallback_reason"] = str(exc) if isinstance(exc,ValueError) and str(exc).startswith("VECTOR_") else "VECTOR_INDEX_UNAVAILABLE"
+                else:
+                    vector_rows = vector_recall(self.vector_index, policy_snapshot, self.resumes, limit=retrieval_limit)
             queries.extend(keyword_queries)
 
         per_query: list[list[dict[str, Any]]] = []
@@ -431,7 +443,7 @@ class HiringDecisionScreeningService:
             try:
                 rows = self.resumes.search_candidates(query, limit=retrieval_limit)
             except Exception:
-                if hybrid:
+                if hybrid or hasattr(self.resumes, "vectors"):
                     raise
                 rows = []
             rows = list(rows)
@@ -448,7 +460,7 @@ class HiringDecisionScreeningService:
                 if depth >= len(rows):
                     continue
                 row = rows[depth]
-                cid = str((row.get("_mysql_uid") if hybrid else None)
+                cid = str((row.get("source_resume_ref") or row.get("_mysql_uid") if hybrid else None)
                           or row.get("candidate_id") or row.get("resume_id") or row.get("name") or "")
                 if not cid or cid in seen:
                     continue
@@ -463,20 +475,23 @@ class HiringDecisionScreeningService:
         if vector_rows is not None:
             if hard_city:
                 vector_rows.sort(key=lambda row: not _matches_city(row, hard_city))
-            baseline_ids = {row["_mysql_uid"] for row in vector_rows[:self.pool_limit]}
-            supplements = [row for row in collected if row["_mysql_uid"] not in baseline_ids][:self.keyword_slots]
+            def row_key(row):
+                return row.get("source_resume_ref") if hasattr(self.resumes, "vectors") else row["_mysql_uid"]
+            baseline_ids = {row_key(row) for row in vector_rows[:self.pool_limit]}
+            supplements = [row for row in collected if row_key(row) not in baseline_ids][:self.keyword_slots]
             selected = [*vector_rows[:self.pool_limit - len(supplements)], *supplements]
-            ids = [row["_mysql_uid"] for row in selected]
-            current = {row["_mysql_uid"]: row for row in self.resumes.get_candidates_by_mysql_ids(ids)}
+            ids = [row_key(row) for row in selected]
+            current = ({key:self.resumes.get(key) for key in ids} if hasattr(self.resumes,"vectors") else
+                       {row["_mysql_uid"]: row for row in self.resumes.get_candidates_by_mysql_ids(ids)})
             collected = [
                 current[resume_id] for resume_id, row in zip(ids, selected)
-                if resume_id in current and current[resume_id].get("raw_text") == row.get("raw_text")
+                if resume_id in current and current[resume_id] and current[resume_id].get("raw_text") == row.get("raw_text")
             ]
             if recall is not None:
                 recall.update(mode="maxp_with_keyword_supplement", vector_candidates=len(vector_rows),
                               keyword_slots=self.keyword_slots,
-                              keyword_supplements=len({row["_mysql_uid"] for row in collected}
-                                                      & {row["_mysql_uid"] for row in supplements}),
+                              keyword_supplements=len({row_key(row) for row in collected}
+                                                      & {row_key(row) for row in supplements}),
                               unique_candidates=len(collected))
             return collected
 
@@ -506,34 +521,69 @@ class HiringDecisionScreeningService:
         policy_snapshot: dict[str, Any] | None = None
         actual: dict[str, Any] | None = None
 
+        frozen_policy = self.intake_source.frozen_policy(request, retry_only is not None) if self.intake_source is not None else None
         if self.engine == "policy_evidence":
-            resolved = self.policy_registry.resolve(request, profile)
-            if resolved is None:
-                raise UnsupportedScreeningPolicy()
-            route, policy_snapshot = resolved
-            active_model = self._get_policy_model()
+            if frozen_policy is not None:
+                if "snapshot_sha256" not in frozen_policy:
+                    raise ValueError("FROZEN_ENGINE_CHANGED")
+                saved_route = request["request"]["intake_snapshot"].get("route")
+                if saved_route is None:
+                    raise ValueError("FROZEN_ROUTE_MISSING")
+                route, policy_snapshot = PolicyRoute.from_dict(saved_route), frozen_policy
+            else:
+                resolved = self.policy_registry.resolve(request, profile)
+                if resolved is None:
+                    raise UnsupportedScreeningPolicy()
+                route, policy_snapshot = resolved
+            active_model = None
         else:
-            if not supports_inspection_technician(request, profile):
+            if frozen_policy is None and not supports_inspection_technician(request, profile):
                 raise UnsupportedScreeningPolicy()
-            actual = build_actual_criteria(request, profile)
+            actual = None
+            if frozen_policy is not None:
+                if "snapshot_sha256" in frozen_policy:
+                    raise ValueError("FROZEN_ENGINE_CHANGED")
+                actual = frozen_policy
+            else:
+                actual = build_actual_criteria(request, profile)
             active_model = None
 
-        resume_count = int(self.resumes.count())
+        binding = None
+        service = self
+        if self.intake_source is not None:
+            scoped = self.intake_source.scope(request, policy_snapshot if policy_snapshot is not None else actual,
+                                             retry=retry_only is not None, route=route)
+            service = copy.copy(self)
+            service.resumes = scoped
+            binding = scoped.binding
+        resume_count = int(service.resumes.count())
         recall: dict[str, Any] = {"mode": "retry"}
         if retry_only is None:
-            pool = self._pool(request, profile, route=route, policy_snapshot=policy_snapshot, recall=recall)
+            if binding is not None and "pool_refs" in binding:
+                pool = [service.resumes.get(ref) for ref in binding["pool_refs"]]
+                if any(row is None for row in pool):
+                    raise ValueError("FROZEN_POOL_INVALID")
+                recall["mode"] = "frozen"
+            else:
+                pool = service._pool(request, profile, route=route, policy_snapshot=policy_snapshot, recall=recall)
+                if binding is not None and self.intake_source.requests is not None:
+                    binding = self.intake_source.requests.bind_intake_pool(request["owner_staff_id"],request_id,binding,
+                                                                         [r["source_resume_ref"] for r in pool])
+                    pool = [service.resumes.get(ref) for ref in binding["pool_refs"]]
         else:
             pool = []
             for pending in retry_only[:self.pool_limit]:
                 cid, ref = pending["candidate_id"], pending["source_resume_ref"]
                 try:
-                    record = self.resumes.get_candidate(ref) if ref.isdigit() else self.resumes.get(ref)
+                    record = service.resumes.get_candidate(ref) if ref.isdigit() else service.resumes.get(ref)
                     row = getattr(record, "raw", record) or {}
                     if str(row.get("candidate_id") or row.get("resume_id") or "") != cid:
                         row = {}
                 except Exception:
                     row = {}
                 pool.append(row or {"candidate_id": cid, "_retry_missing": True, "_retry_ref": ref})
+        if pool and self.engine == "policy_evidence":
+            active_model = self._get_policy_model()
         stamp = time.strftime("%Y%m%d-%H%M%S")
         run_dir = self.run_root / f"{stamp}-{request_id}-{time.time_ns()}-decision"
         run_dir.mkdir(parents=True, exist_ok=True)
@@ -599,6 +649,9 @@ class HiringDecisionScreeningService:
                         criteria=actual,
                         trace_dir=run_dir / "candidates" / cid,
                     )
+                if binding is None:
+                    from rn.resume_delivery import capture_legacy_proof
+                    result.update(capture_legacy_proof(resume))
                 result["_pool_index"] = idx
                 elapsed_ms = round((time.perf_counter() - candidate_started) * 1000, 3)
                 return idx, result, None, elapsed_ms
@@ -608,7 +661,7 @@ class HiringDecisionScreeningService:
                     "candidate_id": cid,
                     "name": resume.get("name"),
                     "evaluation_status": "FAILED",
-                    "source_resume_ref": str(resume.get("_mysql_uid") or resume.get("resume_id") or resume.get("_retry_ref") or cid),
+                    "source_resume_ref": str(resume.get("source_resume_ref") or resume.get("_retry_ref") or resume.get("_mysql_uid") or resume.get("resume_id") or cid),
                     "error": str(exc),
                     "elapsed_ms": elapsed_ms,
                 }
@@ -664,6 +717,7 @@ class HiringDecisionScreeningService:
                 "preference_signals": item.get("preference_signals") or [],
                 "recommendation_reasons": item.get("recommendation_reasons") or [],
                 "source_resume_ref": item.get("source_resume_ref") or "",
+                **({k:item[k] for k in ("source_namespace","source_file_sha256")} if item.get("source_file_sha256") else {}),
                 "matched_tag_count": matched_tag_count,
                 "matched_tag_names": matched_tag_names,
                 "applicable_tag_count": applicable_tag_count,
@@ -705,6 +759,9 @@ class HiringDecisionScreeningService:
             "failures": failures,
             "performance": performance,
         }
+        if binding is not None:
+            snapshot["intake_binding"] = binding
+            snapshot["recall"] = recall
         _write_json(run_dir / "decision_snapshot.json", snapshot)
         emit_progress(
             "DONE",

@@ -249,13 +249,13 @@ def test_existing_blob_is_checked_for_corruption(tmp_path):
 
 
 def test_failed_publish_cleans_temporary_file_and_can_retry(tmp_path, monkeypatch):
-    def fail_replace(source, target):
-        assert source.read_bytes() == PDF
-        assert not target.exists()
+    def fail_publish(source, target):
+        assert Path(source).read_bytes() == PDF
+        assert not Path(target).exists()
         raise OSError("simulated failed publish")
 
     with monkeypatch.context() as patch:
-        patch.setattr(storage.os, "replace", fail_replace)
+        patch.setattr(storage.os, "rename" if storage.os.name == "nt" else "link", fail_publish)
         with pytest.raises(OSError, match="simulated failed publish"):
             store_attachment(tmp_path, PDF)
     assert not any(entry.is_file() for entry in tmp_path.rglob("*"))
