@@ -42,7 +42,13 @@ def local_text(row, raw, engines=()):
     return {"text": doc.text, "complete": True, "engines": doc.engines}
 
 
-def identity_from_text(text):
+_PRESENT_WORDS = {"至今", "今", "目前", "现在", "present", "now", "current"}
+_PHONE_FALLBACK_RE = re.compile(r"(?<!\d)(?:\+?86[\s-]?)?(1[3-9]\d[\s-]?\d{4}[\s-]?\d{4})(?!\d)")
+_EMAIL_FALLBACK_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+_GENERIC_TITLES = {"个人简历", "简历", "求职简历", "应聘简历", "基本信息", "个人信息", "自我评价", "教育背景", "教育经历", "工作经历", "项目经历"}
+
+
+def identity_from_text(text, subject=None):
     result = {}
     for key, labels in {"name": "姓名", "phone": "手机号码|手机号|手机|联系电话|电话",
                         "email": "电子邮箱|邮箱|email"}.items():
@@ -50,6 +56,23 @@ def identity_from_text(text):
         if len(matches) > 1:
             raise ReviewRequired("IDENTITY_AMBIGUOUS")
         result[key] = next(iter(matches), None)
+    if not result.get("phone"):
+        phones = {re.sub(r"[\s-]", "", m) for m in _PHONE_FALLBACK_RE.findall(text)}
+        if len(phones) == 1:
+            result["phone"] = next(iter(phones))
+    if not result.get("email"):
+        emails = {m.lower() for m in _EMAIL_FALLBACK_RE.findall(text)}
+        if len(emails) == 1:
+            result["email"] = next(iter(emails))
+    if not result.get("name"):
+        if subject:
+            subj_name = re.split(r"[|｜]", subject, maxsplit=1)[0].strip()
+            if 2 <= len(subj_name) <= 10 and subj_name in text:
+                result["name"] = subj_name
+        if not result.get("name"):
+            m = re.search(r"(?m)^#\s+([\u4e00-\u9fff]{2,4})\s*$", text)
+            if m and m.group(1) not in _GENERIC_TITLES:
+                result["name"] = m.group(1)
     name, phone, email = contacts(result)
     return {"name": result["name"] if name else None, "phone": phone, "email": email}
 
@@ -77,7 +100,8 @@ def check_date_completeness(text, result):
             end_raw = item.get("end_date")
             has_start = isinstance(start_raw, str) and bool(start_raw.strip())
             has_end = isinstance(end_raw, str) and bool(end_raw.strip())
-            if quote_ranges and (not has_start or not has_end):
+            all_present = bool(quote_ranges) and all(end_tok == "PRESENT" for _, end_tok in quote_ranges)
+            if quote_ranges and (not has_start or (not has_end and not all_present)):
                 raise StageFailure("AMBIGUOUS", "DATE_EXTRACTION_INCOMPLETE")
             if has_start and has_end:
                 start_m = month_number(_normalize_date_for_compare(start_raw))
@@ -100,12 +124,15 @@ def encode(value):
 
 
 class Pipeline:
-    def __init__(self, store, *, verify_source, model, version, extractor=local_text, authorized_for_network=False):
+    def __init__(self, store, *, verify_source, model, version, extractor=local_text,
+                 authorized_for_network=False, redact_for_model=True, include_identity=False):
         if getattr(model,"uses_network",None) is not False and not (getattr(model,"uses_network",None) is True and authorized_for_network is True):
             raise ValueError("EXTERNAL_PROVIDER_NOT_AUTHORIZED")
         self.store, self.verify_source, self.model = store, verify_source, model
         self.version, self.extractor = version, extractor
         self.authorized_for_network = authorized_for_network
+        self.redact_for_model = redact_for_model
+        self.include_identity = include_identity
         self.handlers = dict(zip(STAGES, (self.classify, self.text, self.structure,
                                          self.validate, self.persist)))
 
@@ -126,11 +153,17 @@ class Pipeline:
             if not isinstance(proof, dict) or not proof:
                 reason = "SOURCE_AUTH_UNVERIFIED"
         def eligible(item):
-            hits = set(_hits(item["original_filename"] or ""))
+            name = item["original_filename"] or ""
+            hits = set(_hits(name))
+            boss_named = bool(
+                proof
+                and "boss_bracketed_application" in (features.get("template_hits") or ())
+                and re.match(r"^\s*【[^】]+】", name)
+            )
             return (item["detected_file_type"] in ("pdf", "doc", "docx")
                     and item["storage_status"] == "AVAILABLE"
-                    and (item["original_filename"] or "").lower().endswith("." + item["detected_file_type"])
-                    and "resume_term" in hits
+                    and name.lower().endswith("." + item["detected_file_type"])
+                    and ("resume_term" in hits or boss_named)
                     and not NEGATIVE.intersection(hits))
         candidates = [x for x in peers if eligible(x)]
         hits = set(_hits(row["original_filename"] or ""))
@@ -185,8 +218,18 @@ class Pipeline:
 
     def response(self, data):
         try:
-            return extract.extract_structured(data["text"],model=self.model,authorized_for_network=self.authorized_for_network,
-                                              private_values=identity_from_text(data["text"]).values())
+            redact = getattr(self, "redact_for_model", True)
+            include_id = getattr(self, "include_identity", False)
+            private_vals = identity_from_text(data["text"]).values() if redact else ()
+            return extract.extract_structured(
+                data["text"],
+                model=self.model,
+                authorized_for_network=self.authorized_for_network,
+                timeout_seconds=45,
+                private_values=private_vals,
+                redact=redact,
+                include_identity=include_id,
+            )
         except (extract.ExtractionContractError, ProviderInvalidOutput):
             raise StageFailure("AMBIGUOUS", "STRUCTURE_INVALID") from None
         except ProviderHTTPError as exc:
@@ -203,18 +246,46 @@ class Pipeline:
     def structure(self, row, raw):
         return encode(self.response(self.read(row, "TEXT_EXTRACTION")))
 
-    def facts(self, data, result):
+    def facts(self, data, result, *, subject=None):
+        redact = getattr(self, "redact_for_model", True)
+        include_id = getattr(self, "include_identity", False)
         try:
-            extract.validate_extraction(result, extract.prepare_text(data["text"],private_values=identity_from_text(data["text"]).values()))
+            source = (
+                extract.prepare_text(data["text"], private_values=identity_from_text(data["text"], subject=subject).values())
+                if redact
+                else data["text"].strip()
+            )
+            extract.validate_extraction(result, source, include_identity=include_id, check_redacted=redact)
         except extract.ExtractionContractError:
             raise StageFailure("AMBIGUOUS", "STRUCTURE_INVALID") from None
-        facts = dict(identity_from_text(data["text"]), raw_text=data["text"], complete=True, validated=True,
+        fallback_id = identity_from_text(data["text"], subject=subject)
+        merged_id = dict(fallback_id)
+        if include_id:
+            llm_raw = {k: (result[k]["value"] if result.get(k) else None) for k in extract.IDENTITY_SCALARS}
+            lname, lphone, lemail = contacts(llm_raw)
+            if lname:
+                merged_id["name"] = llm_raw["name"].strip()
+            if lphone:
+                merged_id["phone"] = lphone
+            if lemail:
+                merged_id["email"] = lemail
+        facts = dict(merged_id, raw_text=data["text"], complete=True, validated=True,
                      parser_engine="local+structured", parser_version=self.version, schema_version=SCHEMA,
                      evidence=result)
         for dst, src in {"education_objs":"education", "job_exp_objs":"work_experiences",
                          "proj_exp_objs":"projects"}.items():
-            facts[dst] = [{("start" if k=="start_date" else "end" if k=="end_date" else k): v
-                           for k,v in item.items() if k != "quote"} for item in result[src]]
+            entries = []
+            for item in result[src]:
+                mapped = {("start" if k=="start_date" else "end" if k=="end_date" else k): v
+                          for k,v in item.items() if k != "quote"}
+                if dst == "job_exp_objs":
+                    end_val = (mapped.get("end") or "").strip().casefold() if isinstance(mapped.get("end"), str) else ""
+                    qr = extract_date_ranges(item.get("quote") or "")
+                    if end_val in _PRESENT_WORDS or (not end_val and any(t == "PRESENT" for _, t in qr)):
+                        mapped["end"] = None
+                        mapped["ongoing"] = True
+                entries.append(mapped)
+            facts[dst] = entries
         for dst, src in {"current_city":"current_city", "expected_city":"expected_city",
                          "work_company":"current_company", "work_position":"current_position",
                          "work_year_reported":"work_years_text", "expected_salary":"expected_salary_text"}.items():
@@ -234,7 +305,9 @@ class Pipeline:
         return facts
 
     def validate(self, row, raw):
-        return encode(self.facts(self.read(row, "TEXT_EXTRACTION"), self.read(row, "STRUCTURED_EXTRACTION")))
+        mail = self.store._run(lambda cur: one(cur, "SELECT subject FROM mail_receive_log WHERE id=%s", (row["mail_id"],)))
+        subject = mail["subject"] if mail else None
+        return encode(self.facts(self.read(row, "TEXT_EXTRACTION"), self.read(row, "STRUCTURED_EXTRACTION"), subject=subject))
 
     def persist(self, row, raw):
         return self.read(row, "VALIDATION")
@@ -256,7 +329,9 @@ class Pipeline:
             data = self.extractor(row, raw)
         if data.get("complete") is not True or not data.get("text", "").strip():
             raise StageFailure("AMBIGUOUS", "DOCUMENT_INCOMPLETE")
-        return self.facts(data, self.response(data))
+        mail = self.store._run(lambda cur: one(cur, "SELECT subject FROM mail_receive_log WHERE id=%s", (row["mail_id"],)))
+        subject = mail["subject"] if mail else None
+        return self.facts(data, self.response(data), subject=subject)
 
     def run(self, stop):
         run_workers(self.store, self.handlers, self.version, SCHEMA, stop, reparse=self.reparse)

@@ -33,6 +33,7 @@ def factory(env=None):
         extractor = MinerUText(client,authorized_for_original=True,full_text_contract_verified=True)
     else:
         raise ValueError("TEXT_PROVIDER_UNKNOWN")
-    version=hashlib.sha256(canonical(["live-intake/4","dkim/full-body/1",mode,parser_model,model_id]).encode("utf8")).hexdigest()
+    version=hashlib.sha256(canonical(["live-intake/5","dkim/full-body/1","full-text-identity",mode,parser_model,model_id]).encode("utf8")).hexdigest()
     return {"verify_source":verify_boss_dkim,"model":model,"version":version,
-            "extractor":extractor,"authorized_for_network":True}
+            "extractor":extractor,"authorized_for_network":True,
+            "redact_for_model":False,"include_identity":True}

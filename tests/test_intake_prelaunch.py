@@ -345,6 +345,7 @@ def test_extract_boss_title_and_dkim_proof():
     assert extract_boss_title("测试某甲 | 3年经验，应聘检验技术员-生化方向（应届可投） | 杭州-8-10K【BOSS直聘】") == "检验技术员-生化方向(应届可投)"
     assert extract_boss_title("测试乙 | 5年工作经验，应聘高级质量工程师 | 杭州-15-20K【BOSS直聘】") == "高级质量工程师"
     assert extract_boss_title("测试丙 | 应届，应聘检验员/质检 | 杭州-6-8K【BOSS直聘】") == "检验员/质检"
+    assert extract_boss_title("测试丙 | 应届，应聘检验技术员 | 杭州-6-8K【BOSS直聘】(系统转发标识)") == "检验技术员"
     assert extract_boss_title("测试丁 | 3年经验，应聘【BOSS直聘】") is None
     assert extract_boss_title("普通邮件通知 | 无模板") is None
     assert extract_boss_title("测试戊 | 应聘A，应聘B | 杭州-8K【BOSS直聘】") is None
@@ -393,3 +394,49 @@ def test_mineru_docx_date_range_completeness():
     )
     parsed = adapter_ok(row, raw)
     assert parsed["date_ranges_checked"] == 1
+
+
+def test_full_text_identity_and_present_date_handling():
+    from copy import deepcopy
+    from rn.resume_intake.processing import identity_from_text
+    from rn.resume_intake.recognition import extract
+
+    # Unlabeled phone/email + BOSS subject cross-checked name
+    raw_text = "# 张三\n男 | 13812345678 | zhangsan@example.com\n工作经历\n甲公司 | 工程师 | 2025.08 - 至今\n"
+    ident = identity_from_text(raw_text, subject="张三 | 3年经验，应聘检验员 | 杭州-8-10K【BOSS直聘】")
+    assert ident == {"name": "张三", "phone": "13812345678", "email": "zhangsan@example.com"}
+
+    # Whitespace-collapsed quote match succeeds; fabricated word still rejected
+    extract._quote("甲公司 | 工程师 | 2025.08 - 至今", raw_text.replace(" | ", "\n  |  "), "work_experiences")
+    with pytest.raises(extract.ExtractionContractError, match="QUOTE_NOT_IN_SOURCE"):
+        extract._quote("不存在的公司 | 2025.08 - 至今", raw_text, "work_experiences")
+
+    # Full-text (no redaction) + identity extraction + PRESENT ongoing normalization
+    class FullMockModel:
+        uses_network = False
+        def generate(self, prompt, payload, schema, **kwargs):
+            assert "张三" in payload["resume_text"] and "13812345678" in payload["resume_text"]
+            out = deepcopy(GOOD_OUTPUT)
+            out["name"] = {"value": "张三", "quote": "# 张三"}
+            out["phone"] = {"value": "13812345678", "quote": "男 | 13812345678 | zhangsan@example.com"}
+            out["email"] = {"value": "zhangsan@example.com", "quote": "男 | 13812345678 | zhangsan@example.com"}
+            out["work_experiences"] = [{
+                "quote": "甲公司 | 工程师 | 2025.08 - 至今",
+                "company": "甲公司", "position": "工程师",
+                "start_date": "2025.08", "end_date": None,
+                "department": None, "industry": None, "nature": None, "description": None,
+            }]
+            out["education"] = []
+            out["expected_city"] = None
+            out["target_position"] = None
+            out["skills"] = []
+            return out
+
+    pipe = Pipeline(
+        None, verify_source=lambda *a: None, model=FullMockModel(), version="full-mock",
+        redact_for_model=False, include_identity=True,
+    )
+    resp = pipe.response({"text": raw_text})
+    facts = pipe.facts({"complete": True, "text": raw_text}, resp)
+    assert facts["name"] == "张三" and facts["phone"] == "13812345678" and facts["email"] == "zhangsan@example.com"
+    assert facts["job_exp_objs"][0]["end"] is None and facts["job_exp_objs"][0]["ongoing"] is True

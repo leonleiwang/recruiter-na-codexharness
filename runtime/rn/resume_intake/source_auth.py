@@ -8,7 +8,10 @@ import subprocess
 import unicodedata
 
 DOMAINS = ("bosszhipin.com", "zhipin.com")
-_BOSS_SUFFIX_RE = re.compile(r"\s*[【\[]\s*BOSS\s*直聘\s*[】\]]\s*$", re.IGNORECASE)
+_BOSS_SUFFIX_RE = re.compile(
+    r"\s*[【\[]\s*BOSS\s*直聘\s*[】\]](?:\s*[（(][^）)]{1,20}[)）])?\s*$",
+    re.IGNORECASE,
+)
 _BOSS_APPLIED_RE = re.compile(
     r"^\s*[^|｜]+[|｜][^|｜]*?[，,]\s*应聘\s*(?P<title>.+?)\s*(?:[|｜][^|｜]+)?$"
 )
