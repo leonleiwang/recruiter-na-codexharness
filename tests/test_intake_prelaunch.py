@@ -440,3 +440,21 @@ def test_full_text_identity_and_present_date_handling():
     facts = pipe.facts({"complete": True, "text": raw_text}, resp)
     assert facts["name"] == "张三" and facts["phone"] == "13812345678" and facts["email"] == "zhangsan@example.com"
     assert facts["job_exp_objs"][0]["end"] is None and facts["job_exp_objs"][0]["ongoing"] is True
+
+
+def test_mineru_markdown_and_table_normalization():
+    from rn.resume_intake.mineru_api import normalize_mineru_markdown
+    from rn.resume_intake.recognition import extract
+
+    raw_escaped = r"邮箱：demo\_1996@example.com"
+    cleaned = normalize_mineru_markdown(raw_escaped)
+    assert cleaned == "邮箱：demo_1996@example.com"
+    extract._value("demo_1996@example.com", raw_escaped, "email", check_redacted=False)
+
+    raw_table = "<table><tr><td>2020.09-2024.06</td><td>样例大学</td></tr></table>"
+    norm_table = normalize_mineru_markdown(raw_table)
+    assert "2020.09-2024.06 | 样例大学" == norm_table
+    extract._quote("2020.09-2024.06 样例大学", raw_table, "education")
+
+    with pytest.raises(extract.ExtractionContractError, match="QUOTE_NOT_IN_SOURCE"):
+        extract._quote("编造大学", raw_table, "education")

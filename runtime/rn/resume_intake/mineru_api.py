@@ -1,5 +1,6 @@
 """MinerU v4 authenticated local-file upload and asynchronous extraction."""
 import hashlib
+import html
 import io
 import json
 import re
@@ -106,6 +107,38 @@ def _url(value, *, upload):
     return value
 
 
+_MD_ESCAPE_RE = re.compile(r"\\([_\-*#.|\[\]()+&/~])")
+_HTML_TABLE_RE = re.compile(r"<table\b[^>]*>(.*?)</table>", re.IGNORECASE | re.DOTALL)
+_HTML_TR_RE = re.compile(r"<tr\b[^>]*>(.*?)</tr>", re.IGNORECASE | re.DOTALL)
+_HTML_CELL_RE = re.compile(r"<(?:td|th)\b[^>]*>(.*?)</(?:td|th)>", re.IGNORECASE | re.DOTALL)
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
+
+
+def normalize_mineru_markdown(text: str) -> str:
+    """Normalize MinerU Markdown escapes and HTML tables into clean plain text."""
+    if not isinstance(text, str) or not text:
+        return ""
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+
+    def _convert_table(match: re.Match) -> str:
+        rows = []
+        for tr in _HTML_TR_RE.findall(match.group(1)):
+            cells = []
+            for cell in _HTML_CELL_RE.findall(tr):
+                cleaned = html.unescape(_HTML_TAG_RE.sub(" ", cell))
+                cleaned = re.sub(r"\s+", " ", cleaned).strip()
+                if cleaned:
+                    cells.append(cleaned)
+            if cells:
+                rows.append(" | ".join(cells))
+        return "\n" + "\n".join(rows) + "\n" if rows else "\n"
+
+    text = _HTML_TABLE_RE.sub(_convert_table, text)
+    text = _MD_ESCAPE_RE.sub(r"\1", text)
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    return text.strip()
+
+
 def _read_zip(raw, expected_pages=None):
     """Read only expected bounded members in memory. Never extract ZIP paths."""
     try:
@@ -164,6 +197,7 @@ def _read_zip(raw, expected_pages=None):
             # furniture; retain each original nonempty line and its text.
             body=re.sub(r"\n{3,}","\n\n",body)
             text="\n\n".join([body,*furniture["header"],*furniture["footer"]]).strip()
+        text=normalize_mineru_markdown(text)
         return text,len(ids)
     except (ValueError,KeyError,TypeError,UnicodeError,BadZipFile,RuntimeError,OSError):
         raise StageFailure("AMBIGUOUS","MINERU_RESULT_INCOMPLETE") from None

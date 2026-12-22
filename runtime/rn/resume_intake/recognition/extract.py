@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import html
 import re
+import unicodedata
 from typing import Any
 import re
 
@@ -117,10 +119,23 @@ def _collapse_ws(value: str) -> str:
     return re.sub(r"\s+", " ", value.strip())
 
 
+def _norm_grounding(value: str) -> str:
+    s = unicodedata.normalize("NFKC", value)
+    s = html.unescape(s)
+    s = re.sub(r"\\([_\-*#.|\[\]()+&/~])", r"\1", s)
+    s = re.sub(r"<[^>]+>", " ", s)
+    s = re.sub(r"[#*_`|｜]+", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
 def _quote(quote: object, source: str, field: str) -> str:
     if not isinstance(quote, str) or not quote.strip():
         raise ExtractionContractError(f"EXTRACTION_QUOTE_NOT_IN_SOURCE {field}")
-    if quote in source or _collapse_ws(quote) in _collapse_ws(source):
+    if (
+        quote in source
+        or _collapse_ws(quote) in _collapse_ws(source)
+        or _norm_grounding(quote) in _norm_grounding(source)
+    ):
         return quote
     raise ExtractionContractError(f"EXTRACTION_QUOTE_NOT_IN_SOURCE {field}")
 
@@ -128,7 +143,11 @@ def _quote(quote: object, source: str, field: str) -> str:
 def _value(value: object, quote: str, field: str, *, check_redacted: bool = True) -> None:
     if not isinstance(value, str) or not value.strip():
         raise ExtractionContractError(f"EXTRACTION_VALUE_NOT_IN_QUOTE {field}")
-    if value not in quote and _collapse_ws(value) not in _collapse_ws(quote):
+    if (
+        value not in quote
+        and _collapse_ws(value) not in _collapse_ws(quote)
+        and _norm_grounding(value) not in _norm_grounding(quote)
+    ):
         raise ExtractionContractError(f"EXTRACTION_VALUE_NOT_IN_QUOTE {field}")
     if value.strip().casefold() in MISSING_MARKERS:
         raise ExtractionContractError(f"EXTRACTION_VALUE_IS_MISSING {field}")

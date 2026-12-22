@@ -8,7 +8,7 @@ from zipfile import ZipFile, BadZipFile
 from .db.facts import canonical, contacts, month_number, prepare, ReviewRequired
 from match.llm.providers import ProviderUnavailable, ProviderHTTPError, ProviderInvalidOutput
 from .db.store import one
-from .mineru_api import extract_date_ranges
+from .mineru_api import extract_date_ranges, normalize_mineru_markdown
 from .queue import Lease, StageFailure, STAGES, run_workers, reparse_once
 from .recognition.features import _mail_features, _hits
 from .recognition.screening import mail_exclusion_reason
@@ -220,9 +220,10 @@ class Pipeline:
         try:
             redact = getattr(self, "redact_for_model", True)
             include_id = getattr(self, "include_identity", False)
-            private_vals = identity_from_text(data["text"]).values() if redact else ()
+            source_text = data["text"] if redact else normalize_mineru_markdown(data["text"])
+            private_vals = identity_from_text(source_text).values() if redact else ()
             return extract.extract_structured(
-                data["text"],
+                source_text,
                 model=self.model,
                 authorized_for_network=self.authorized_for_network,
                 timeout_seconds=45,
@@ -249,16 +250,17 @@ class Pipeline:
     def facts(self, data, result, *, subject=None):
         redact = getattr(self, "redact_for_model", True)
         include_id = getattr(self, "include_identity", False)
+        clean_text = data["text"] if redact else normalize_mineru_markdown(data["text"])
         try:
             source = (
-                extract.prepare_text(data["text"], private_values=identity_from_text(data["text"], subject=subject).values())
+                extract.prepare_text(clean_text, private_values=identity_from_text(clean_text, subject=subject).values())
                 if redact
-                else data["text"].strip()
+                else clean_text
             )
             extract.validate_extraction(result, source, include_identity=include_id, check_redacted=redact)
         except extract.ExtractionContractError:
             raise StageFailure("AMBIGUOUS", "STRUCTURE_INVALID") from None
-        fallback_id = identity_from_text(data["text"], subject=subject)
+        fallback_id = identity_from_text(clean_text, subject=subject)
         merged_id = dict(fallback_id)
         if include_id:
             llm_raw = {k: (result[k]["value"] if result.get(k) else None) for k in extract.IDENTITY_SCALARS}
@@ -269,7 +271,7 @@ class Pipeline:
                 merged_id["phone"] = lphone
             if lemail:
                 merged_id["email"] = lemail
-        facts = dict(merged_id, raw_text=data["text"], complete=True, validated=True,
+        facts = dict(merged_id, raw_text=clean_text, complete=True, validated=True,
                      parser_engine="local+structured", parser_version=self.version, schema_version=SCHEMA,
                      evidence=result)
         for dst, src in {"education_objs":"education", "job_exp_objs":"work_experiences",
