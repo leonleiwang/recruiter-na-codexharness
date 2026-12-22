@@ -27,6 +27,7 @@ class MailboxConfig:
     username: str = field(repr=False)
     password: str = field(repr=False)
     folder: str
+    folders: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -88,6 +89,17 @@ def load_config(env: Mapping[str, str]) -> IntakeConfig:
     folder = _setting(env, "MAILBOX_FOLDER", "INBOX")
     if not folder.strip() or not folder.isprintable():
         raise ConfigError("INVALID_CONFIG MAILBOX_FOLDER")
+    folders_raw = _setting(env, "MAILBOX_FOLDERS").strip()
+    if not folders_raw:
+        folders = (folder,)
+    elif folders_raw.upper() == "ALL" or folders_raw == "*":
+        folders = ("*",)
+    else:
+        items = list(dict.fromkeys(part.strip() for part in folders_raw.split(",") if part.strip()))
+        if not items or any(not item.isprintable() for item in items):
+            raise ConfigError("INVALID_CONFIG MAILBOX_FOLDERS")
+        folders = tuple(items)
+        folder = items[0]
     mailbox_id = _setting(env, "MAILBOX_ID", "hr")
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", mailbox_id):
         raise ConfigError("INVALID_CONFIG MAILBOX_ID")
@@ -110,7 +122,7 @@ def load_config(env: Mapping[str, str]) -> IntakeConfig:
         raise ConfigError("INVALID_CONFIG RESUME_INTAKE_MAX_ATTACHMENT_BYTES")
 
     return IntakeConfig(
-        mailbox=MailboxConfig(mailbox_id, host, port, username, password, folder),
+        mailbox=MailboxConfig(mailbox_id, host, port, username, password, folder, folders),
         enabled=enabled == "true",
         timezone=timezone,
         initial_lookback_months=_positive_int(env, "RESUME_INTAKE_INITIAL_LOOKBACK_MONTHS", 1),

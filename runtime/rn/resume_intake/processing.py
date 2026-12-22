@@ -257,6 +257,7 @@ class Pipeline:
                 model=self.model,
                 authorized_for_network=self.authorized_for_network,
                 timeout_seconds=45,
+                max_retries=2,
             )
         except (extract.ExtractionContractError, ProviderInvalidOutput):
             raise StageFailure("AMBIGUOUS", "STRUCTURE_INVALID") from None

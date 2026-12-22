@@ -27,6 +27,13 @@ FETCH_SEQUENCE = re.compile(rb"^([0-9]{1,10}) \(")
 FETCH_SIZE = re.compile(rb"\bRFC822\.SIZE ([0-9]{1,10})\b", re.IGNORECASE)
 FETCH_BODY = re.compile(rb"\bBODY\[\]<0> \{[0-9]+\}$", re.IGNORECASE)
 FETCH_FLAGS = re.compile(rb"\bFLAGS \(([^()]*)\)", re.IGNORECASE)
+EXCLUDED_FOLDER_FLAGS = frozenset({r"\noselect", r"\sent", r"\drafts", r"\trash", r"\junk"})
+EXCLUDED_FOLDER_NAMES = frozenset({
+    "已发送", "草稿箱", "已删除", "垃圾邮件",
+    "sent", "drafts", "trash", "junk", "spam",
+    "sent messages", "deleted messages", "sent items", "deleted items",
+})
+_LIST_RESPONSE = re.compile(rb'^\(([^)]*)\)\s+(?:"(?:\\.|[^"\\])*"|NIL|\S+)\s+(?:"((?:\\.|[^"\\])*)"|(\S+))$')
 
 
 class ImapCheckError(RuntimeError):
@@ -60,6 +67,22 @@ class FolderSnapshot:
 
 def _quoted(value: str) -> str:
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def decode_mailbox_name(raw: str) -> str:
+    """Decode IMAP modified UTF-7 mailbox names back to Unicode."""
+    def _decode(match: re.Match[str]) -> str:
+        body = match.group(1)
+        if not body:
+            return "&"
+        b64 = body.replace(",", "/")
+        b64 += "=" * (-len(b64) % 4)
+        try:
+            return base64.b64decode(b64).decode("utf-16-be")
+        except (ValueError, UnicodeDecodeError):
+            raise ImapCheckError("IMAP_INVALID_FOLDER_NAME") from None
+
+    return re.sub(r"&([^-]*)-", _decode, raw)
 
 
 def _mailbox_argument(folder: str) -> str:
@@ -107,6 +130,39 @@ class ImapClient:
         self._session = session
         self._folder = folder
         self._uidvalidity = None
+
+    def list_folders(self) -> list[str]:
+        """List receiving/archive folders, excluding Sent/Drafts/Trash/Spam."""
+        try:
+            status, data = self._session.list()
+        except imaplib.IMAP4.abort:
+            raise
+        except imaplib.IMAP4.error:
+            raise ImapCheckError("IMAP_LIST_FAILED") from None
+        if status != "OK":
+            raise ImapCheckError("IMAP_LIST_FAILED")
+        found: list[str] = []
+        seen: set[str] = set()
+        for line in data or ():
+            if not isinstance(line, bytes):
+                continue
+            match = _LIST_RESPONSE.match(line.strip())
+            if match is None:
+                continue
+            flags = {flag.decode("ascii", errors="ignore").lower() for flag in match.group(1).split()}
+            if flags & EXCLUDED_FOLDER_FLAGS:
+                continue
+            raw_name = match.group(2) if match.group(2) is not None else match.group(3)
+            unescaped = raw_name.replace(b'\\"', b'"').replace(b"\\\\", b"\\").decode("ascii", errors="ignore")
+            decoded = decode_mailbox_name(unescaped).strip()
+            if not decoded:
+                continue
+            key = "inbox" if decoded.upper() == "INBOX" else decoded.casefold()
+            if key in EXCLUDED_FOLDER_NAMES or key in seen:
+                continue
+            seen.add(key)
+            found.append("INBOX" if key == "inbox" else decoded)
+        return sorted(found, key=lambda name: (0 if name == "INBOX" else 1, name))
 
     def select_folder(self) -> FolderSnapshot:
         try:
@@ -209,6 +265,35 @@ class ImapClient:
         if len(data) != 1 or not isinstance(data[0], bytes):
             raise ImapCheckError("IMAP_INVALID_FETCH_METADATA")
         return _received_at(data[0], uid)
+
+    def fetch_headers_batch(self, uidvalidity: int, uids: list[int]) -> dict[int, bytes]:
+        """Batch-fetch FROM/SUBJECT headers without touching \\Seen flags."""
+        headers: dict[int, bytes] = {}
+        for offset in range(0, len(uids), 50):
+            batch = uids[offset:offset + 50]
+            self._require_epoch(uidvalidity)
+            try:
+                status, data = self._session.uid(
+                    "FETCH", ",".join(map(str, batch)), "(UID BODY.PEEK[HEADER.FIELDS (FROM SUBJECT)])",
+                )
+            except (OSError, imaplib.IMAP4.abort):
+                raise ImapTransportError("IMAP_CONNECTION_LOST") from None
+            except imaplib.IMAP4.error:
+                raise ImapCheckError("IMAP_FETCH_HEADER_FAILED") from None
+            self._require_epoch(uidvalidity)
+            if status != "OK":
+                raise ImapCheckError("IMAP_FETCH_HEADER_FAILED")
+            for item in data or ():
+                if not isinstance(item, tuple) or len(item) < 2:
+                    continue
+                meta, payload = item[0], item[1]
+                match = FETCH_UID.search(meta) if isinstance(meta, bytes) else None
+                if match is None or not isinstance(payload, bytes):
+                    continue
+                uid = _uid_value(match[1], "IMAP_INVALID_FETCH_HEADER")
+                if uid in batch:
+                    headers[uid] = payload
+        return headers
 
     def fetch_received_dates(self, uidvalidity: int, uids: list[int]) -> dict[int, datetime]:
         """Audit existing UID mappings using only batched INTERNALDATE metadata."""
@@ -428,6 +513,16 @@ def connect(mailbox: MailboxConfig) -> Iterator[ImapClient]:
                 session.shutdown()
             except OSError:
                 pass
+
+
+def discover_folders(mailbox: MailboxConfig, *, client_factory=connect) -> tuple[str, ...]:
+    if mailbox.folders == ("*",):
+        with client_factory(mailbox) as client:
+            folders = tuple(client.list_folders())
+        if not folders:
+            raise ImapCheckError("IMAP_NO_RECEIVING_FOLDERS")
+        return folders
+    return mailbox.folders or (mailbox.folder,)
 
 
 def check_connection(mailbox: MailboxConfig) -> None:

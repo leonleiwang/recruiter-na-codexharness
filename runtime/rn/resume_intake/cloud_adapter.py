@@ -18,7 +18,7 @@ def factory(env=None):
         raise ValueError("STRUCTURED_MODEL_REQUIRED")
     parser_model = env.get("RN_MINERU_MODEL", "vlm")
     transport = BailianTransport(env.get("MATCH_BAILIAN_BASE_URL", ""), api_key=env.get("DASHSCOPE_API_KEY", ""))
-    model = BailianStructuredModel(transport.post, model_id, retries=0)
+    model = BailianStructuredModel(transport.post, model_id, retries=1)
     client = MinerUClient(env.get("RN_MINERU_API_TOKEN", ""), model=parser_model)
     extractor = MinerUText(client)
     version = hashlib.sha256(

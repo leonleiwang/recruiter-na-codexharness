@@ -55,28 +55,39 @@ def attached(part):
     return part.get_filename() is not None
 
 
+def channel_excluded_from_headers(hdr_raw: bytes, allowed_channels=DEFAULT_ALLOWED_CHANNELS) -> bool:
+    if not allowed_channels:
+        return False
+    hdr = parse_headers(hdr_raw)
+    sender_obj = hdr.get("From")
+    addresses = getattr(sender_obj, "addresses", ()) if sender_obj else ()
+    sender = addresses[0].addr_spec if addresses else str(sender_obj or "")
+    features = _mail_features({"sender": sender, "subject": str(hdr.get("Subject", ""))}, ())
+    return bool(mail_exclusion_reason(features, frozenset(allowed_channels)))
+
+
 def probe(client, epoch, uid, *, allowed_channels=DEFAULT_ALLOWED_CHANNELS):
+    root_part = None
     if allowed_channels:
         hdr_raw = client.fetch_section(epoch, uid, "HEADER", max_bytes=MAX_HEADER_BYTES)
         if hdr_raw is None:
             return None
-        hdr = parse_headers(hdr_raw)
-        sender_obj = hdr.get("From")
-        addresses = getattr(sender_obj, "addresses", ()) if sender_obj else ()
-        sender = addresses[0].addr_spec if addresses else str(sender_obj or "")
-        features = _mail_features({"sender": sender, "subject": str(hdr.get("Subject", ""))}, ())
-        if mail_exclusion_reason(features, frozenset(allowed_channels)):
+        if channel_excluded_from_headers(hdr_raw, allowed_channels):
             return "CHANNEL_EXCLUDED"
+        root_part = parse_headers(hdr_raw)
     structure = client.fetch_bodystructure(epoch, uid)
     if structure is None:
         return None
 
     def walk(node, prefix):
-        section = prefix+".MIME" if prefix else "HEADER"
-        raw = client.fetch_section(epoch, uid, section, max_bytes=MAX_HEADER_BYTES)
-        if raw is None:
-            raise ImapCheckError("IMAP_MISSING_SECTION")
-        part = parse_headers(raw)
+        if not prefix and root_part is not None:
+            part = root_part
+        else:
+            section = prefix+".MIME" if prefix else "HEADER"
+            raw = client.fetch_section(epoch, uid, section, max_bytes=MAX_HEADER_BYTES)
+            if raw is None:
+                raise ImapCheckError("IMAP_MISSING_SECTION")
+            part = parse_headers(raw)
         if attached(part):
             return True
         if part.get_content_maintype() == "multipart":

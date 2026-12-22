@@ -11,7 +11,7 @@ import pymysql
 
 from .config import ConfigError, _required
 from .db.store import IntakeStore
-from .mail_client import MAX_UID, ImapCheckError, connect
+from .mail_client import MAX_UID, ImapCheckError, connect, discover_folders
 from .message import archive, probe
 from .mysql_worker import MailboxRunner, SyncError, serve
 
@@ -62,7 +62,12 @@ def run_worker(config, *, once, initialize_history, stop):
     if not config.enabled:
         raise ConfigError("RESUME_INTAKE_DISABLED")
     store = configured_store(os.environ)
-    return serve(MailboxRunner(store, config), once, initialize_history, stop)
+    folders = discover_folders(config.mailbox)
+    runners = [
+        MailboxRunner(store, replace(config, mailbox=replace(config.mailbox, folder=folder, folders=(folder,))))
+        for folder in folders
+    ]
+    return serve(runners, once, initialize_history, stop)
 
 
 def collect_sample(config, uid, directory):

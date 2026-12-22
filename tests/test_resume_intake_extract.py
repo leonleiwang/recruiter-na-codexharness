@@ -119,3 +119,62 @@ def test_extract_structured_refuses_live_provider_without_flag():
     with pytest.raises(ExtractionContractError, match="EXTRACTION_LIVE_NOT_AUTHORIZED"):
         extract_structured(SYNTHETIC_TEXT, model=BailianStructuredModel(transport, "disabled"))
     transport.assert_not_called()
+
+
+def test_extract_structured_retries_with_validation_feedback():
+    bad = {**GOOD_OUTPUT, "current_company": {"value": "不存在的公司", "quote": "甲样例公司 | 测试开发 | 2021年"}}
+    calls = []
+
+    class _RetryingModel:
+        uses_network = False
+
+        def generate(self, prompt, payload, schema, timeout_seconds=45):
+            calls.append(prompt)
+            return bad if len(calls) == 1 else GOOD_OUTPUT
+
+    assert extract_structured(SYNTHETIC_TEXT, model=_RetryingModel(), max_retries=2) == GOOD_OUTPUT
+    assert len(calls) == 2
+    assert calls[0] == PROMPT
+    assert "EXTRACTION_VALUE_NOT_IN_QUOTE current_company" in calls[1]
+
+
+def test_mineru_text_runs_concurrently_without_serial_lock():
+    import hashlib
+    import threading
+    from rn.resume_intake.mineru_api import MinerUText
+
+    barrier = threading.Barrier(2, timeout=3)
+
+    class _ConcurrentClient:
+        def parse(self, raw, fmt, digest, *, expected_pages=None, record_batch=lambda _: None):
+            barrier.wait()
+            return {"text": "ok", "complete": True, "engines": ["fake"], "pages": 1, "batch_id": "b"}
+
+    extractor = MinerUText(_ConcurrentClient())
+    raw = b"fake-doc"
+    row = {"detected_file_type": "doc", "file_sha256": hashlib.sha256(raw).hexdigest()}
+    errors = []
+
+    def run():
+        try:
+            extractor(row, raw)
+        except Exception as exc:
+            errors.append(exc)
+
+    t1 = threading.Thread(target=run)
+    t2 = threading.Thread(target=run)
+    t1.start(); t2.start()
+    t1.join(timeout=5); t2.join(timeout=5)
+    assert not errors
+
+
+def test_channel_excluded_from_headers_batch_filter():
+    from email.message import EmailMessage
+    from rn.resume_intake.message import channel_excluded_from_headers
+
+    non_boss = b"From: hr@example.com\r\nSubject: invoice\r\n\r\n"
+    msg = EmailMessage()
+    msg["From"] = "cv@service.bosszhipin.com"
+    msg["Subject"] = "测试甲 | 应聘 测试岗位【BOSS直聘】"
+    assert channel_excluded_from_headers(non_boss, frozenset({"boss"})) is True
+    assert channel_excluded_from_headers(msg.as_bytes(), frozenset({"boss"})) is False

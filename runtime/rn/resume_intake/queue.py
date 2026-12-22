@@ -2,6 +2,7 @@
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 import json
+import os
 import random
 import re
 import secrets
@@ -264,11 +265,17 @@ def work_once(store, worker, handlers, config_version, schema_version, *, limits
     return True
 
 
-def run_workers(store, handlers, config_version, schema_version, stop, workers=2, reparse=None):
+def run_workers(store, handlers, config_version, schema_version, stop, workers=None, reparse=None):
     """Run in a process independent of IMAP. No default parser or external provider."""
     from concurrent.futures import ThreadPoolExecutor
 
-    limits = {"TEXT_EXTRACTION": threading.Semaphore(1), "STRUCTURED_EXTRACTION": threading.Semaphore(2)}
+    workers = max(1, int(os.environ.get("RN_INTAKE_WORKERS", "6"))) if workers is None else workers
+    text_limit = max(1, int(os.environ.get("RN_INTAKE_TEXT_CONCURRENCY", "6")))
+    structured_limit = max(1, int(os.environ.get("RN_INTAKE_STRUCTURED_CONCURRENCY", "6")))
+    limits = {
+        "TEXT_EXTRACTION": threading.Semaphore(text_limit),
+        "STRUCTURED_EXTRACTION": threading.Semaphore(structured_limit),
+    }
 
     def loop(worker):
         while not stop.is_set():

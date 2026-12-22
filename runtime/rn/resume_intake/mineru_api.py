@@ -6,7 +6,7 @@ import json
 import re
 import time
 import unicodedata
-from threading import Lock
+import threading
 from pathlib import PurePosixPath
 from urllib.parse import urlsplit
 from zipfile import ZipFile, BadZipFile
@@ -212,13 +212,23 @@ class MinerUClient:
             raise ValueError("MINERU_MODEL_UNSUPPORTED")
         self._token=token
         self.model=model
-        self.session=session if session is not None else requests.Session()
+        self._custom_session=session
+        self._local=threading.local()
         self.wait,self.clock,self.timeout_seconds=wait,clock,timeout_seconds
+
+    def _session(self):
+        if self._custom_session is not None:
+            return self._custom_session
+        session=getattr(self._local,"session",None)
+        if session is None:
+            session=requests.Session()
+            self._local.session=session
+        return session
 
     def _request(self, method,url,*,authenticated=False,phase,limit=MAX_TEXT,**kwargs):
         headers={"Authorization":"Bearer "+self._token} if authenticated else {}
         try:
-            with self.session.request(method,url,headers=headers,timeout=(8,45),verify=True,
+            with self._session().request(method,url,headers=headers,timeout=(8,45),verify=True,
                                       allow_redirects=False,stream=True,**kwargs) as res:
                 if res.status_code not in (200,201,204):
                     if phase=="reserve" and res.status_code==429:
@@ -290,7 +300,7 @@ class MinerUClient:
                 raise StageFailure("AMBIGUOUS","MINERU_PARSE_FAILED")
             if state not in (None,"waiting-file","pending","running","converting"):
                 raise StageFailure("AMBIGUOUS","MINERU_STATE_UNKNOWN")
-            self.wait(5)
+            self.wait(2)
         raise StageFailure("REMOTE_UNKNOWN","MINERU_POLL_TIMEOUT")
 
 
@@ -300,7 +310,6 @@ class MinerUText:
 
     def __init__(self,client):
         self.client=client
-        self._lock=Lock()
 
     def __call__(self,row,raw,*,record_batch=lambda _:None):
         fmt=row["detected_file_type"]
@@ -326,8 +335,7 @@ class MinerUText:
                 raise StageFailure("PERMANENT","MINERU_PAGE_LIMIT")
         elif fmt=="docx":
             source_text=_docx_text(raw)
-        with self._lock:
-            result=self.client.parse(raw,fmt,digest,expected_pages=pages,record_batch=record_batch)
+        result=self.client.parse(raw,fmt,digest,expected_pages=pages,record_batch=record_batch)
         if fmt in ("pdf","docx"):
             result["date_ranges_checked"]=verify_source_date_ranges(source_text,result["text"])
         return result

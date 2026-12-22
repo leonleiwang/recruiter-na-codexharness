@@ -15,7 +15,7 @@ from .db.facts import canonical, digest, utc
 from .db.store import insert, one
 from .mail_client import ImapCheckError, ImapTransportError, MessageTooLarge, connect
 from .mail_parser import MailParseError
-from .message import DEFAULT_ALLOWED_CHANNELS, archive, probe
+from .message import DEFAULT_ALLOWED_CHANNELS, archive, channel_excluded_from_headers, probe
 from .queue import CLEAR, LEASE, Lease, LostLease, claim, fail, heartbeat
 from .storage import BlobStorageError
 
@@ -187,11 +187,27 @@ class MailboxRunner:
             end = min(cursor+UID_WINDOW_SIZE, upper)
             uids = client.search_uids(cursor+1, end, since=since)
             dates = client.fetch_received_dates(self.epoch, uids)
+            in_window = [
+                uid for uid in uids
+                if (stamp := utc(dates[uid]) if uid in dates else None) is not None
+                and (not historical or stamp >= cutoff)
+            ]
+            headers = (
+                client.fetch_headers_batch(self.epoch, in_window)
+                if in_window and self.allowed_channels and hasattr(client, "fetch_headers_batch")
+                else {}
+            )
             rows = []
             for uid in uids:
                 stamp = utc(dates[uid]) if uid in dates else None
                 if stamp is None or not historical or stamp >= cutoff:
-                    rows.append((*self.scope, uid, stamp, "PENDING" if stamp else "SOURCE_MISSING"))
+                    if stamp is None:
+                        status = "SOURCE_MISSING"
+                    elif uid in headers and channel_excluded_from_headers(headers[uid], self.allowed_channels):
+                        status = "CHANNEL_EXCLUDED"
+                    else:
+                        status = "PENDING"
+                    rows.append((*self.scope, uid, stamp, status))
             check()
             self.store._run(lambda cur: self._window(cur, cursor, end, rows, historical))
             cursor = end
@@ -346,17 +362,22 @@ class MailboxRunner:
 
 
 def serve(runner, once, initialize, stop):
+    runners = list(runner) if isinstance(runner, (list, tuple)) else [runner]
     while not stop.is_set():
-        try:
-            result = runner.run(initialize=initialize, force=once, stop=stop)
-            if not result.get("idle"):
-                print(json.dumps(result), flush=True)
-            if once:
-                return int(bool(result.get("failed")))
-        except (SyncError, LostLease, pymysql.MySQLError, ImapCheckError, imaplib.IMAP4.abort, OSError) as exc:
-            reason = str(exc) if isinstance(exc, (SyncError, ImapCheckError)) else type(exc).__name__
-            print("INTAKE_PAUSED", reason, file=sys.stderr, flush=True)
-            if once:
-                return 1
+        failed = 0
+        for item in runners:
+            if stop.is_set():
+                break
+            try:
+                result = item.run(initialize=initialize, force=once, stop=stop)
+                if not result.get("idle"):
+                    print(json.dumps({"folder": item.key[1], **result}, ensure_ascii=False), flush=True)
+                failed += int(bool(result.get("failed")))
+            except (SyncError, LostLease, pymysql.MySQLError, ImapCheckError, imaplib.IMAP4.abort, OSError) as exc:
+                reason = str(exc) if isinstance(exc, (SyncError, ImapCheckError)) else type(exc).__name__
+                print("INTAKE_PAUSED", item.key[1], reason, file=sys.stderr, flush=True)
+                failed += 1
+        if once:
+            return int(bool(failed))
         stop.wait(30)
     return 0

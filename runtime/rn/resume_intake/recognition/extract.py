@@ -7,7 +7,7 @@ import re
 import unicodedata
 from typing import Any
 
-from match.llm.providers import StructuredModel
+from match.llm.providers import ProviderInvalidOutput, StructuredModel
 
 
 EXTRACTION_VERSION = "resume-intake-extraction/2"
@@ -153,6 +153,7 @@ def extract_structured(
     model: StructuredModel,
     authorized_for_network: bool = False,
     timeout_seconds: float = 45,
+    max_retries: int = 2,
 ) -> dict:
     network = getattr(model, "uses_network", None)
     if network is not False and not (network is True and authorized_for_network is True):
@@ -160,10 +161,26 @@ def extract_structured(
     if not isinstance(text, str) or not text.strip():
         raise ExtractionContractError("EXTRACTION_TEXT_MISSING")
     model_text = text.strip()
-    response = model.generate(
-        PROMPT,
-        {"resume_text": model_text},
-        extraction_schema(),
-        timeout_seconds=timeout_seconds,
-    )
-    return validate_extraction(response, model_text)
+    schema = extraction_schema()
+    prompt = PROMPT
+    last_error: Exception | None = None
+    for attempt in range(max(0, int(max_retries)) + 1):
+        try:
+            response = model.generate(
+                prompt,
+                {"resume_text": model_text},
+                schema,
+                timeout_seconds=timeout_seconds,
+            )
+            return validate_extraction(response, model_text)
+        except (ExtractionContractError, ProviderInvalidOutput) as exc:
+            last_error = exc
+            if attempt >= max(0, int(max_retries)):
+                raise
+            detail = str(exc) if isinstance(exc, ExtractionContractError) else "INVALID_JSON_OUTPUT"
+            prompt = (
+                PROMPT
+                + f"\n\n上一次输出未通过校验（错误：{detail}）。"
+                + "请严格修正该字段的键名、quote（必须是输入原文连续片段）与 value（必须是 quote 逐字子串）后重新返回完整 JSON。"
+            )
+    raise last_error  # pragma: no cover

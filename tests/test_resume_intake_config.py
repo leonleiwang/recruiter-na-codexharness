@@ -103,3 +103,59 @@ def test_config_rejects_identical_state_and_storage_paths(mail_env, tmp_path):
             "RESUME_INTAKE_STORAGE_DIR": str(tmp_path),
             "RESUME_INTAKE_STATE_DB": str(tmp_path),
         })
+
+
+def test_config_mailbox_folders_modes(mail_env):
+    assert load_config(mail_env).mailbox.folders == ("INBOX",)
+    all_cfg = load_config({**mail_env, "MAILBOX_FOLDERS": "ALL"})
+    assert all_cfg.mailbox.folders == ("*",)
+    assert all_cfg.mailbox.folder == "INBOX"
+    list_cfg = load_config({**mail_env, "MAILBOX_FOLDERS": " INBOX , 已归档 , INBOX "})
+    assert list_cfg.mailbox.folders == ("INBOX", "已归档")
+    assert list_cfg.mailbox.folder == "INBOX"
+    with pytest.raises(ConfigError, match="^INVALID_CONFIG MAILBOX_FOLDERS$"):
+        load_config({**mail_env, "MAILBOX_FOLDERS": " , , "})
+
+
+def test_imap_decode_and_list_folders_excludes_non_receiving():
+    from rn.resume_intake.mail_client import ImapClient, _mailbox_argument, decode_mailbox_name
+
+    assert decode_mailbox_name("&XfJfUmhj-") == "已归档"
+    assert _mailbox_argument("已归档") == '"&XfJfUmhj-"'
+
+    class _FakeSession:
+        def list(self):
+            return "OK", [
+                rb'(\HasNoChildren) "/" "INBOX"',
+                rb'(\HasNoChildren) "/" "&XfJT0ZAB-"',
+                rb'(\HasNoChildren \Drafts) "/" "CustomDrafts"',
+                rb'(\HasNoChildren) "/" "&V4NXPpCuTvY-"',
+                rb'(\HasNoChildren) "/" "&XfJSIJZk-"',
+                rb'(\HasNoChildren) "/" "&XfJfUmhj-"',
+                rb'(\Noselect) "/" "Parent"',
+            ]
+
+    client = ImapClient(_FakeSession(), "INBOX")
+    assert client.list_folders() == ["INBOX", "已归档"]
+
+
+def test_serve_runs_multiple_folder_runners_once():
+    from threading import Event
+    from rn.resume_intake.mysql_worker import serve
+
+    calls = []
+
+    class _Runner:
+        def __init__(self, folder, failed=0):
+            self.key = ("hr", folder)
+            self._failed = failed
+
+        def run(self, *, initialize, force, stop):
+            calls.append((self.key[1], initialize, force))
+            return {"through": 10, "downloaded": 0, "failed": self._failed}
+
+    rc = serve([_Runner("INBOX"), _Runner("已归档")], True, True, Event())
+    assert rc == 0
+    assert calls == [("INBOX", True, True), ("已归档", True, True)]
+    rc_fail = serve([_Runner("INBOX"), _Runner("已归档", failed=1)], True, False, Event())
+    assert rc_fail == 1
