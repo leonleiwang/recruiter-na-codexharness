@@ -5,30 +5,41 @@ import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { EventEmitter } from 'node:events';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 // Execute the real entry point with a synthetic host process and adapter.
 // No bridge package, tenant config, network or real candidate data is loaded.
-async function boot(root, result) {
+async function boot(root, result, { recognize, seen, dedupeMessages } = {}) {
   let handler;
   const logs = [];
   const source = fs.readFileSync(new URL('./recruiter-na.mjs', import.meta.url), 'utf8')
     .replace(/^import[\s\S]*?;\n/gm, '')
     .replaceAll('import.meta.url', JSON.stringify(new URL('./recruiter-na.mjs', import.meta.url).href));
   const context = {
-    fs, path, randomUUID, setInterval, clearInterval,
+    fs, path, randomUUID, createHash, readFile: fs.promises.readFile, setInterval, clearInterval,
     fileURLToPath: () => path.join(root, 'im', 'recruiter-na.mjs'),
     process: { pid: 1, on() {}, env: { CODEX_HOME: root, DINGTALK_CLIENT_ID: 'synthetic',
       DINGTALK_CLIENT_SECRET: 'synthetic', RECRUITER_RESUME_URL_BASE: 'https://unsafe.example/resumes',
       RECRUITER_RESUME_URL_DIR: path.join(root, 'public') }, stderr: { write() {} } },
     console: { log() {}, error: (...args) => logs.push(args.join(' ')) },
     CodexCliRuntime: class {}, UnifiedImBridge: class {},
-    FileDedupeStore: class { claim() { return true; } },
+    FileDedupeStore: class {
+      claim(id) {
+        if (!dedupeMessages) return true;
+        if (dedupeMessages.has(id)) return false;
+        dedupeMessages.add(id);
+        return true;
+      }
+    },
     DingTalkStreamBotAdapter: class { async start(fn) { handler = fn; } },
     handleControlCommand: async () => false, shouldUseHiringWorkflow: () => true,
-    spawn() {
+    isDingTalkVoice: envelope => envelope.messageType === 'audio',
+    resolveDingTalkVoice: recognize,
+    spawn(bin, args, options) {
       const child = new EventEmitter();
       child.stdout = new EventEmitter(); child.stderr = new EventEmitter();
+      child.stdin = new EventEmitter();
+      child.stdin.end = input => seen?.push({ args, options, input });
       queueMicrotask(() => { child.stdout.emit('data', JSON.stringify(result)); child.emit('close', 0); });
       return child;
     },
@@ -42,9 +53,12 @@ for (const mode of ['success', 'missing', 'throws', 'false', 'business-failure',
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-synthetic-'));
     try {
       const file = path.join(root, 'synthetic.pdf');
-      fs.writeFileSync(file, 'synthetic resume');
+      const content = 'synthetic resume';
+      fs.writeFileSync(file, content);
+      const { createHash } = await import('node:crypto');
+      const fingerprint_sha256 = createHash('sha256').update(content).digest('hex');
       const { handler, logs } = await boot(root, { handled: true, state: 'SELECTED', message: '已选中。',
-        resume_delivery: { file_path: file, filename: 'synthetic.pdf' } });
+        resume_delivery: { file_path: file, filename: 'synthetic.pdf', fingerprint_sha256 } });
       const messages = [];
       let calls = 0;
       const responder = { reply: async text => messages.push(text) };
@@ -69,3 +83,49 @@ for (const mode of ['success', 'missing', 'throws', 'false', 'business-failure',
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
   });
 }
+
+test('pilot voice reuses the original owner and normal workflow with transcript via stdin', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-synthetic-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const seen = [];
+  const dedupeMessages = new Set();
+  let recognitionCount = 0;
+  const { handler, logs } = await boot(root, { handled: true, message: '这是你的招聘进展。' }, {
+    seen, dedupeMessages,
+    recognize: async () => { recognitionCount++; return '查看我的招聘进展'; },
+  });
+  const envelope = {
+    senderId: 'dingtalk:pilot', targetId: 'pilot-conversation', messageId: 'voice-msg',
+    messageType: 'audio', text: '',
+  };
+  const messages = [];
+  const responder = { reply: async text => messages.push(text) };
+  await handler(envelope, responder);
+  await handler(envelope, responder);
+  assert.equal(recognitionCount, 1);
+  assert.equal(seen.length, 1);
+  assert.ok(seen[0].args.includes('dingtalk:pilot'));
+  assert.ok(seen[0].args.includes('pilot-conversation'));
+  assert.ok(seen[0].args.includes('--text-stdin'));
+  assert.ok(!seen[0].args.includes(seen[0].input));
+  assert.equal(seen[0].input, '查看我的招聘进展');
+  assert.deepEqual(messages, ['这是你的招聘进展。']);
+  assert.doesNotMatch(logs.join('\n'), /查看我的招聘进展/);
+});
+
+test('voice rejection replies safely and never reaches the ordinary workflow', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-synthetic-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const seen = [];
+  const { handler, logs } = await boot(root, { handled: true, message: 'Unexpected workflow response' }, {
+    seen,
+    recognize: async () => { throw new Error('secret-token'); },
+  });
+  const messages = [];
+  await handler({ senderId: 'dingtalk:pilot', messageId: 'voice-denied', messageType: 'audio', text: '' },
+    { reply: async text => messages.push(text) });
+  assert.equal(seen.length, 0);
+  assert.equal(messages.length, 1);
+  assert.match(messages[0], /文字/);
+  assert.doesNotMatch(logs.join('\n'), /secret-token/);
+});

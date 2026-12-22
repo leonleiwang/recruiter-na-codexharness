@@ -13,8 +13,11 @@ if ! command -v node >/dev/null 2>&1 || [[ "$(node -p 'Number(process.versions.n
   curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
   apt-get install -y nodejs
 fi
-npm install -g "@openai/codex@${CODEX_VERSION}"
-INSTALLED_CODEX_VERSION="$(codex --version | awk '{print $NF}')"
+CODEX_PREFIX="/opt/recruiter-na-codex-cli/${CODEX_VERSION}"
+CODEX_CMD="$CODEX_PREFIX/node_modules/.bin/codex"
+install -d -m 0755 "$CODEX_PREFIX"
+npm install --prefix "$CODEX_PREFIX" --no-audit --no-fund --ignore-scripts --save-exact "@openai/codex@${CODEX_VERSION}"
+INSTALLED_CODEX_VERSION="$("$CODEX_CMD" --version | awk '{print $NF}')"
 if [[ "$INSTALLED_CODEX_VERSION" != "$CODEX_VERSION" ]]; then
   echo "Codex install verification failed: expected=$CODEX_VERSION actual=$INSTALLED_CODEX_VERSION" >&2
   exit 4
@@ -38,12 +41,11 @@ if [[ ! -f "$HOME_DIR/config.toml" ]]; then
   esac
 fi
 if [[ ! -f /etc/recruiter-na/recruiter-na.env ]]; then
-  cp "$APP/deploy/recruiter-na.env.example" /etc/recruiter-na/recruiter-na.env
-  chmod 600 /etc/recruiter-na/recruiter-na.env
+  (umask 077; sed "s|^CODEX_BIN=.*|CODEX_BIN=$CODEX_CMD|" "$APP/deploy/recruiter-na.env.example" > /etc/recruiter-na/recruiter-na.env)
 fi
 cp "$APP/deploy/recruiter-na.service" /etc/systemd/system/recruiter-na.service
 mkdir -p "$APP/workspace/runs" "$APP/workspace/reports" "$APP/workspace/.host-progress"
-chown -R recruiter-na:recruiter-na /opt/recruiter-na
+chown -R recruiter-na:recruiter-na "$APP" "$HOME_DIR"
 systemctl daemon-reload
 
 echo "Installed Recruiter-Na v5 app and Codex CLI ${CODEX_VERSION}."
@@ -52,5 +54,6 @@ echo "Required for resume delivery: RECRUITER_RESUME_SOURCE_ROOTS (empty value d
 echo "Optional: DINGTALK_AI_CARD_TEMPLATE_ID; public static resume fallback is disabled"
 echo "Also edit model/provider placeholders in: $HOME_DIR/config.toml"
 echo "Then run offline verification: sudo -u recruiter-na $APP/scripts/verify.sh"
-echo "Check Codex sandbox: sudo -u recruiter-na $APP/scripts/diagnose-codex-sandbox.sh"
+echo "Set CODEX_BIN=$CODEX_CMD in the existing service environment when ready to switch."
+echo "Check Codex sandbox: sudo -u recruiter-na env CODEX_BIN=$CODEX_CMD $APP/scripts/diagnose-codex-sandbox.sh"
 echo "Finally: systemctl enable --now recruiter-na"

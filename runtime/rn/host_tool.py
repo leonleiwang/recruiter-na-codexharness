@@ -21,6 +21,7 @@ from rn.hiring_requests import HiringRequestRepository
 from rn.hiring_workflow_v5 import HiringManagerWorkflow
 from rn.repositories import ProfileRepository, ResumeRepository
 from rn.resume_delivery import SelectedResumeDeliveryService
+from rn.resume_screening.decision.decision_evidence_evaluator import DecisionEvidenceEvaluator
 from rn.resume_screening.decision.screening_v5 import HiringDecisionScreeningService
 from rn.resume_screening.jd.intake import HiringIntentAnalyzer
 from rn.resume_screening.jd.templates import JDRepository
@@ -64,9 +65,16 @@ def _jd_payload(record, match_type: str) -> dict[str, Any]:
 def _workflow_handle(argv: list[str]) -> dict[str, Any]:
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--owner", required=True)
-    parser.add_argument("--text", required=True)
+    content = parser.add_mutually_exclusive_group(required=True)
+    content.add_argument("--text")
+    content.add_argument("--text-stdin", action="store_true")
     parser.add_argument("--conversation-id", default="")
     args, _ = parser.parse_known_args(argv)
+    text = args.text
+    if args.text_stdin:
+        text = sys.stdin.read(8193)
+        if len(text) > 8192:
+            raise ValueError("WORKFLOW_TEXT_TOO_LONG")
     profile_repo = ProfileRepository()
     jd_repo = JDRepository()
     resume_repo = ResumeRepository()
@@ -83,21 +91,25 @@ def _workflow_handle(argv: list[str]) -> dict[str, Any]:
             )
 
         intake_source = IntakeScreeningSource(configured_store(os.environ), request_repo, position_matcher=_match_position)
+    delivery = SelectedResumeDeliveryService(resume_repo, intake_source=intake_source, strict_legacy=True)
+    from rn.resume_downloads import from_env as downloads_from_env
     workflow = HiringManagerWorkflow(
         request_repo=request_repo,
         profile_repo=profile_repo,
         jd_repo=jd_repo,
         resume_repo=resume_repo,
-        analyzer=HiringIntentAnalyzer.from_env(),
-        delivery_service=SelectedResumeDeliveryService(resume_repo, intake_source=intake_source, strict_legacy=True),
+        analyzer=HiringIntentAnalyzer.from_env(args.owner),
+        delivery_service=delivery,
+        download_service=downloads_from_env(request_repo, delivery),
         screening_service=HiringDecisionScreeningService(
             resume_repo=resume_repo,
             intake_source=intake_source,
             profile_repo=profile_repo,
             jd_repo=jd_repo,
+            evaluator=DecisionEvidenceEvaluator.from_env(args.owner),
         ),
     )
-    return workflow.handle(args.owner, args.text, args.conversation_id)
+    return workflow.handle(args.owner, text, args.conversation_id)
 
 
 def main() -> int:

@@ -8,6 +8,10 @@ It helps a hiring manager start or continue only their own hiring request, and v
 
 Documentation: [usage guide](USAGE.md), [Candidate Decision contract](docs/RECRUITMENT_DECISION_V5.md), and [resume parsing + capability/experience/trait matching](runtime/rn/resume_screening/README.md).
 
+## v0.2.3: real-source restoration and readable verification items
+
+The deployed instance restores its existing MySQL resume source; synthetic runtime files are quarantined and cached synthetic recommendations are invalidated while requests and JDs are preserved. Pending eligibility restrictions display approved business descriptions instead of internal IDs. Public CI checks offline contracts; private-data integration and user acceptance are separate. No credentials or real resumes are part of this release.
+
 ## v0.2.2: natural-language request context and owner-only deletion
 
 New hiring descriptions create a separate request and pause the previous one. An answer to the newest draft cannot be hijacked by an older same-title review. Filling an initially empty role triggers semantic profile matching. A requester may delete only their own request, by current context or request ID; ambiguous same-title references require an ID. Verified DingTalk staff/OA identity determines ownership; text claiming a different account never grants access. Requests keep unique IDs and deletion audit tombstones; resumes are unaffected.
@@ -16,9 +20,9 @@ New hiring descriptions create a separate request and pause the previous one. An
 
 The card counts only JD capability/experience labels that can be checked before an interview. Approved interview-only requirements are shown separately and excluded from both numerator and denominator, even when a resume contains related keywords. Three hits out of three resume-stage labels display as **3/3**; missing evidence remains in the denominator. The existing rule engine scans resume text; v5 retains eligibility, final decisions, ordering and interview focus. This is evidence coverage, not a talent score. Interview focus is shown as a question direction followed by its label, using approved criterion descriptions instead of repetitive missing-evidence text. Existing recommendation snapshots must be re-screened to adopt the new view.
 
-The public source version is recorded in `RELEASE_VERSION` (0.2.2); `VERSION` retains the workflow contract version 5.0.2.
+The public source version is recorded in `RELEASE_VERSION` (0.2.4); `VERSION` retains the workflow contract version 5.0.2.
 
-Release branch/tag: `release/v0.2.2` / `v0.2.2`. See [release notes](docs/releases/v0.2.2.md) for validation and limits.
+Release branch/tag: `release/v0.2.4` / `v0.2.4`. See [release notes](docs/releases/v0.2.4.md) for validation and limits.
 
 ## Developer preview
 
@@ -81,3 +85,9 @@ Resume parsing and screening code is grouped in `runtime/rn/resume_screening/` (
 [Apache-2.0](LICENSE)
 
 This license applies to the files distributed in this repository. It does not grant rights to any excluded private data, credentials, tenant configuration, or separately obtained runtime dependency.
+
+## v0.2.4: recommendation resume links
+
+Each recommended candidate includes an expiring original-resume link. The configured link mode needs no DingTalk OAuth or member permission; anyone holding the link can download, including recipients of forwarded links. Links expire within 24 hours, recheck live request and original-file validity, and are revoked when the request is deleted. Selection replies do not repeat links. Hiring-request management remains owner scoped.
+
+Future identity modes are implemented but have not passed live login acceptance and are not enabled: corporate mode needs the web-login callback and an exact enterprise claim; owner mode additionally needs member-identity mapping permission (qyapi_get_member). Enable either only after permissions and actual download acceptance are available. Current deployment remains in expiring-link mode.
