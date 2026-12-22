@@ -75,6 +75,7 @@ def test_migration(server):
     from rn.resume_intake.db.migration import check_database, migrate
     db = "hr_recruiting_rehearsal"
     check_database("hr_recruiting")
+    check_database("recruiterdev")
     with server() as conn, conn.cursor() as cur:
         with pytest.raises(ValueError):
             migrate(conn, "piclaw", "up")
@@ -388,8 +389,9 @@ def test_concurrent_replay(store):
 
 def test_legacy_source_isolation(store):
     from rn.resume_screening.parsing.resume_mysql import ResumeMySQLBackend
-    with pytest.raises(ValueError, match="LEGACY"):
-        ResumeMySQLBackend(database=DB, password="", user="")._connect()
+    for forbidden in (DB, "recruiterdev"):
+        with pytest.raises(ValueError, match="LEGACY"):
+            ResumeMySQLBackend(database=forbidden, password="", user="")._connect()
     with pytest.raises(ValueError, match="legacy"):
         store.resolve("42")
 

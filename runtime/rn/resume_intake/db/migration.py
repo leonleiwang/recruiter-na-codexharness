@@ -12,8 +12,8 @@ TABLES = {"positions", "candidates", "candidate_resume", "applications", "mail_r
 
 
 def check_database(name):
-    if not re.fullmatch(r"hr_recruiting(?:_[a-z0-9_]{1,48})?", name):
-        raise ValueError("dedicated hr_recruiting schema required")
+    if not re.fullmatch(r"(?:recruiterdev|hr_recruiting)(?:_[a-z0-9_]{1,48})?", name):
+        raise ValueError("dedicated recruiterdev or hr_recruiting schema required")
 
 
 def migrate(conn, database, direction):
