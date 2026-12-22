@@ -7,7 +7,7 @@ from rn.resume_intake.cloud_adapter import factory
 from rn.resume_intake.mineru_api import MinerUText, MinerUClient, _read_zip
 from rn.resume_intake.processing import Pipeline
 from rn.resume_intake.queue import StageFailure
-from rn.resume_intake.recognition.extract import extract_mock, extract_structured, ExtractionContractError
+from rn.resume_intake.recognition.extract import extract_structured, ExtractionContractError
 from test_resume_intake_extract import GOOD_OUTPUT, SYNTHETIC_TEXT
 
 
@@ -17,22 +17,25 @@ class NetworkModel:
         self.calls = 0
     def generate(self, task, payload, schema, **kwargs):
         self.calls += 1
-        assert "测试某甲" not in payload["resume_text"]
-        assert "mock-candidate@example.test" not in payload["resume_text"]
+        assert "测试某甲" in payload["resume_text"]
+        assert "mock-candidate@example.test" in payload["resume_text"]
         return GOOD_OUTPUT
 
 
 def test_explicit_network_boundary():
-    model=NetworkModel()
+    model = NetworkModel()
     with pytest.raises(ExtractionContractError):
-        extract_mock(SYNTHETIC_TEXT,model=model)
-    with pytest.raises(ValueError,match="EXTERNAL_PROVIDER_NOT_AUTHORIZED"):
-        Pipeline(None,verify_source=lambda *args: None,model=model,version="test")
-    assert model.calls==0
-    assert extract_structured(SYNTHETIC_TEXT,model=model,authorized_for_network=True)==GOOD_OUTPUT
-    pipe=Pipeline(None,verify_source=lambda *args: None,model=model,version="test",authorized_for_network=True)
-    assert pipe.response({"text":SYNTHETIC_TEXT+"\n负责人：测试某甲"})==GOOD_OUTPUT
-    assert model.calls==2
+        extract_structured(SYNTHETIC_TEXT, model=model)
+    with pytest.raises(ValueError, match="EXTERNAL_PROVIDER_NOT_AUTHORIZED"):
+        Pipeline(None, verify_source=lambda *args: None, model=model, version="test", extractor=lambda r, b: {})
+    assert model.calls == 0
+    assert extract_structured(SYNTHETIC_TEXT, model=model, authorized_for_network=True) == GOOD_OUTPUT
+    pipe = Pipeline(
+        None, verify_source=lambda *args: None, model=model, version="test",
+        extractor=lambda r, b: {}, authorized_for_network=True,
+    )
+    assert pipe.response({"text": SYNTHETIC_TEXT}) == GOOD_OUTPUT
+    assert model.calls == 2
 
 
 def pdf_bytes():
@@ -98,13 +101,7 @@ def test_mineru_boundary_and_async_response():
     row={"detected_file_type":"pdf","file_sha256":hashlib.sha256(raw).hexdigest()}
     session=MinerUSession(raw)
     client=MinerUClient("fake-token",session=session,wait=lambda _:None)
-    with pytest.raises(ValueError,match="NOT_AUTHORIZED"):
-        MinerUText(client)
-    unverified=MinerUText(client,authorized_for_original=True)
-    with pytest.raises(StageFailure,match="CONTRACT_UNVERIFIED"):
-        unverified(row,raw)
-    assert not session.calls
-    adapter=MinerUText(client,authorized_for_original=True,full_text_contract_verified=True)
+    adapter=MinerUText(client)
     batches=[]
     result=adapter(row,raw,record_batch=batches.append)
     assert result["complete"] and result["pages"]==1 and result["text"]==SYNTHETIC_TEXT.strip()
@@ -131,10 +128,10 @@ def test_mineru_archive_and_untrusted_upload():
 
 
 def test_factory_disabled_and_no_fallback():
-    with pytest.raises(ValueError,match="STRUCTURED_EXTERNAL_NOT_AUTHORIZED"):
+    with pytest.raises(ValueError,match="INTAKE_CLOUD_DISABLED"):
         factory({})
     with pytest.raises(ValueError,match="STRUCTURED_MODEL_REQUIRED"):
-        factory({"RN_INTAKE_LIVE_STRUCTURED_AUTHORIZED":"true"})
+        factory({"RN_INTAKE_CLOUD_ENABLED":"true"})
 
 
 def test_dkim_signed_body_and_domain():
@@ -187,7 +184,7 @@ def test_cloud_pipeline_dispatch_fencing(runner):
     class Extractor(MinerUText):
         def __call__(self,row,raw,*,record_batch=lambda _:None):
             return self.client.parse(raw,row["detected_file_type"],row["file_sha256"],record_batch=record_batch)
-    extractor=Extractor(Provider(),authorized_for_original=True,full_text_contract_verified=True)
+    extractor=Extractor(Provider())
     model=NetworkModel()
     pipe=Pipeline(runner.store,verify_source=lambda mail,eml:{"title":"synthetic role","external_id":"synthetic event"},
                   model=model,version="cloud-mock",extractor=extractor,authorized_for_network=True)
@@ -263,7 +260,6 @@ def test_mineru_pdf_date_range_completeness():
     session_missing = MinerUSession(raw, result=result_zip(text="Experience Engineer"))
     adapter_missing = MinerUText(
         MinerUClient("fake-token", session=session_missing, wait=lambda _: None),
-        authorized_for_original=True, full_text_contract_verified=True,
     )
     with pytest.raises(StageFailure, match="MINERU_DATE_INCOMPLETE"):
         adapter_missing(row, raw)
@@ -272,7 +268,6 @@ def test_mineru_pdf_date_range_completeness():
     session_ok = MinerUSession(raw, result=result_zip(text="Experience 2021-03 至 2023-06 Engineer"))
     adapter_ok = MinerUText(
         MinerUClient("fake-token", session=session_ok, wait=lambda _: None),
-        authorized_for_original=True, full_text_contract_verified=True,
     )
     parsed = adapter_ok(row, raw)
     assert parsed["date_ranges_checked"] == 1
@@ -283,7 +278,6 @@ def test_mineru_pdf_date_range_completeness():
     session_blank = MinerUSession(blank, result=result_zip(text=SYNTHETIC_TEXT))
     adapter_blank = MinerUText(
         MinerUClient("fake-token", session=session_blank, wait=lambda _: None),
-        authorized_for_original=True, full_text_contract_verified=True,
     )
     assert adapter_blank(blank_row, blank)["date_ranges_checked"] == 0
 
@@ -382,7 +376,6 @@ def test_mineru_docx_date_range_completeness():
     session_missing = MinerUSession(raw, result=result_zip(text="Synthetic DOCX Resume\nExperience Quality Engineer"))
     adapter_missing = MinerUText(
         MinerUClient("fake-token", session=session_missing, wait=lambda _: None),
-        authorized_for_original=True, full_text_contract_verified=True,
     )
     with pytest.raises(StageFailure, match="MINERU_DATE_INCOMPLETE"):
         adapter_missing(row, raw)
@@ -390,7 +383,6 @@ def test_mineru_docx_date_range_completeness():
     session_ok = MinerUSession(raw, result=result_zip(text="Synthetic DOCX Resume\nExperience 2021-03 至 2023-06 Quality Engineer"))
     adapter_ok = MinerUText(
         MinerUClient("fake-token", session=session_ok, wait=lambda _: None),
-        authorized_for_original=True, full_text_contract_verified=True,
     )
     parsed = adapter_ok(row, raw)
     assert parsed["date_ranges_checked"] == 1
@@ -434,7 +426,7 @@ def test_full_text_identity_and_present_date_handling():
 
     pipe = Pipeline(
         None, verify_source=lambda *a: None, model=FullMockModel(), version="full-mock",
-        redact_for_model=False, include_identity=True,
+        extractor=lambda r, b: {},
     )
     resp = pipe.response({"text": raw_text})
     facts = pipe.facts({"complete": True, "text": raw_text}, resp)
@@ -449,7 +441,7 @@ def test_mineru_markdown_and_table_normalization():
     raw_escaped = r"邮箱：demo\_1996@example.com"
     cleaned = normalize_mineru_markdown(raw_escaped)
     assert cleaned == "邮箱：demo_1996@example.com"
-    extract._value("demo_1996@example.com", raw_escaped, "email", check_redacted=False)
+    extract._value("demo_1996@example.com", raw_escaped, "email")
 
     raw_table = "<table><tr><td>2020.09-2024.06</td><td>样例大学</td></tr></table>"
     norm_table = normalize_mineru_markdown(raw_table)

@@ -1,20 +1,50 @@
 """Channel-independent MIME discovery and preservation. No parsing service calls."""
 from email import policy
-from email.parser import BytesParser
+from email.parser import BytesHeaderParser, BytesParser
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
+import re
 
 from .db.facts import canonical, utc
-from .recognition.features import _mail_features
 from .mail_client import ImapCheckError, MessageTooLarge
 from .mail_parser import FORMATS, TRANSFER_ENCODINGS, MailParseError, _is_supported_structure
 from .recognition.features import _mail_features
 from .recognition.screening import mail_exclusion_reason
-from .screened_fetch import MAX_HEADER_BYTES, bodystructure_tree, parse_headers
 from .storage import store_attachment
 
 
 DEFAULT_ALLOWED_CHANNELS = frozenset({"boss"})
+MAX_HEADER_BYTES = 64 * 1024
+_BODY_TOKEN = re.compile(rb'\s*(\(|\)|"(?:\\.|[^"\\])*"|[^()\s]+)')
+
+
+def bodystructure_tree(raw: bytes) -> list:
+    """Read the first IMAP BODYSTRUCTURE expression, keeping its multipart tree."""
+    stack: list[list] = []
+    for match in _BODY_TOKEN.finditer(raw):
+        token = match[1]
+        if token == b"(":
+            if len(stack) >= 40:
+                break
+            stack.append([])
+        elif token == b")":
+            if not stack:
+                break
+            node = stack.pop()
+            if not stack:
+                if node:
+                    return node
+                break
+            stack[-1].append(node)
+        elif stack:
+            stack[-1].append(token)
+        else:
+            break
+    raise ImapCheckError("IMAP_INVALID_BODYSTRUCTURE")
+
+
+def parse_headers(raw: bytes):
+    return BytesHeaderParser(policy=policy.default).parsebytes(raw)
 
 
 def attached(part):

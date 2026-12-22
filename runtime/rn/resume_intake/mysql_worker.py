@@ -1,4 +1,5 @@
-"""MySQL-only mailbox discovery, download and restart."""
+"""MySQL-only mailbox discovery, discovery filtering, download and restart."""
+import calendar
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import imaplib
@@ -15,9 +16,23 @@ from .db.store import insert, one
 from .mail_client import ImapCheckError, ImapTransportError, MessageTooLarge, connect
 from .mail_parser import MailParseError
 from .message import DEFAULT_ALLOWED_CHANNELS, archive, probe
-from .pipeline import UID_WINDOW_SIZE, history_cutoff
 from .queue import CLEAR, LEASE, Lease, LostLease, claim, fail, heartbeat
 from .storage import BlobStorageError
+
+UID_WINDOW_SIZE = 500
+
+
+def history_cutoff(started_at, local_timezone, months):
+    """Subtract calendar months at the local wall-clock time and return UTC."""
+    local = started_at.astimezone(local_timezone)
+    year, month_index = divmod(local.year * 12 + local.month - 1 - months, 12)
+    month = month_index + 1
+    try:
+        day = min(local.day, calendar.monthrange(year, month)[1])
+        cutoff = local.replace(year=year, month=month, day=day, microsecond=0, fold=0)
+        return cutoff.astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        raise ConfigError("INVALID_CONFIG RESUME_INTAKE_INITIAL_LOOKBACK_MONTHS") from None
 
 
 class SyncError(RuntimeError):

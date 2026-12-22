@@ -561,8 +561,6 @@ def test_p3_pipeline(runner):
         calls = 0
         def generate(self, prompt, inputs, schema, **kwargs):
             self.calls += 1
-            assert "13900000001" not in inputs["resume_text"]
-            assert "测试甲" not in inputs["resume_text"]
             result = {k: None for k in extract.SCALARS}
             result.update({k: [] for k in (*extract.GROUPS, *extract.FACT_LISTS)})
             item = dict.fromkeys(extract.GROUPS["projects"])

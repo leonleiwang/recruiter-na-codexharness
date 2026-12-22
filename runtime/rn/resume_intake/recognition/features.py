@@ -1,17 +1,10 @@
-"""Build local review rows and minimal inputs for a later recognition stage."""
+"""Channel and filename feature rules used by intake screening and classification."""
 
 from __future__ import annotations
 
-import hashlib
-import json
 import re
-import sqlite3
 import unicodedata
-from collections import Counter, defaultdict
-from contextlib import closing
-from dataclasses import dataclass
 from email.utils import parseaddr
-from pathlib import Path
 from typing import Any
 
 
@@ -52,21 +45,6 @@ RULES = {
 RULE_PATTERNS = {name: re.compile(pattern, re.I) for name, pattern in RULES.items()}
 
 
-class FeatureInputError(ValueError):
-    """A controlled failure without identifiers from the delivery data."""
-
-
-@dataclass(frozen=True)
-class ReviewRow:
-    uidvalidity: int
-    uid: int
-    part_number: str
-    original_filename: str
-    local_path: Path
-    features: dict[str, Any]
-    sha256: str | None = None
-
-
 def _normalize(value: str | None) -> str:
     return unicodedata.normalize("NFKC", value or "").strip()
 
@@ -79,7 +57,7 @@ def _matches_domain(domain: str, suffix: str) -> bool:
     return bool(domain) and (domain == suffix or domain.endswith("." + suffix))
 
 
-def _mail_features(row: sqlite3.Row, internal_domains: tuple[str, ...]) -> dict[str, Any]:
+def _mail_features(row: dict[str, Any], internal_domains: tuple[str, ...]) -> dict[str, Any]:
     subject = _normalize(row["subject"])
     sender_address = parseaddr(row["sender"] or "")[1]
     domain = sender_address.rpartition("@")[2].lower().rstrip(".")
@@ -120,96 +98,3 @@ def _mail_features(row: sqlite3.Row, internal_domains: tuple[str, ...]) -> dict[
         "body_status": "missing",
         "body_features": None,
     }
-
-
-def _file_hash(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(262144), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def _index_review_files(directory: Path) -> dict[tuple[str, str], list[Path]]:
-    if not directory.is_dir():
-        raise FeatureInputError("FEATURE_REVIEW_DIRECTORY_MISSING")
-    root = directory.resolve()
-    files: dict[tuple[str, str], list[Path]] = defaultdict(list)
-    for path in sorted(root.rglob("*")):
-        fmt = path.suffix.lower()[1:]
-        if fmt in FORMATS and path.is_file() and path.resolve() == path:
-            files[(_file_hash(path), fmt)].append(path)
-    return files
-
-
-def _source_rows(state_db: Path) -> list[sqlite3.Row]:
-    uri = state_db.resolve().as_uri() + "?mode=ro"
-    with closing(sqlite3.connect(uri, uri=True)) as db:
-        db.row_factory = sqlite3.Row
-        return db.execute("""
-            SELECT a.mailbox_id, a.folder, a.uidvalidity, a.uid, a.part_number,
-                   a.original_filename, a.format, a.size_bytes, a.status, a.sha256,
-                   m.subject, m.sender
-            FROM attachment a
-            JOIN mail_message m USING (mailbox_id, folder, uidvalidity, uid)
-            WHERE EXISTS (
-                SELECT 1 FROM attachment stored
-                WHERE (stored.mailbox_id, stored.folder, stored.uidvalidity, stored.uid)
-                    = (a.mailbox_id, a.folder, a.uidvalidity, a.uid)
-                AND stored.status = 'stored'
-            )
-            ORDER BY a.mailbox_id, a.folder, a.uidvalidity, a.uid, a.part_number
-        """).fetchall()
-
-
-def build_features(
-    state_db: Path, review_directory: Path, *, internal_domains: tuple[str, ...] = (),
-) -> list[ReviewRow]:
-    """Read captured metadata and verify that every review link points to the saved content."""
-    domains = tuple(domain.strip().lower().rstrip(".") for domain in internal_domains)
-    files = _index_review_files(review_directory)
-    groups: dict[tuple, list[sqlite3.Row]] = defaultdict(list)
-    for item in _source_rows(state_db):
-        key = tuple(item[column] for column in ("mailbox_id", "folder", "uidvalidity", "uid"))
-        groups[key].append(item)
-
-    results = []
-    for mail_key, items in groups.items():
-        mail = _mail_features(items[0], domains)
-        name_hits = [_hits(_normalize(item["original_filename"])) for item in items]
-        for index, item in enumerate(items):
-            if item["status"] != "stored":
-                continue
-            filename = item["original_filename"]
-            fmt = item["format"]
-            candidates = files.get((item["sha256"], fmt), [])
-            if not filename or not candidates:
-                raise FeatureInputError("FEATURE_ATTACHMENT_LINK_UNVERIFIED")
-            local_path = next((path for path in candidates if path.name == filename), candidates[0])
-            if local_path.stat().st_size != item["size_bytes"]:
-                raise FeatureInputError("FEATURE_ATTACHMENT_SIZE_MISMATCH")
-            peers = items[:index] + items[index + 1:]
-            peer_hits = sorted({hit for hits in name_hits[:index] + name_hits[index + 1:] for hit in hits})
-            identity = json.dumps([*mail_key, item["part_number"]], ensure_ascii=False)
-            features = {
-                "schema_version": SCHEMA_VERSION,
-                "attachment_id": hashlib.sha256(identity.encode("utf-8")).hexdigest()[:24],
-                "mail": mail,
-                "attachment": {
-                    "format": fmt,
-                    "size_bytes": item["size_bytes"],
-                    "filename_hits": name_hits[index],
-                },
-                "same_message": {
-                    "other_attachments": len(peers),
-                    "status_counts": dict(Counter(peer["status"] for peer in peers)),
-                    "other_filename_hits": peer_hits,
-                },
-            }
-            results.append(ReviewRow(
-                item["uidvalidity"], item["uid"], item["part_number"], filename,
-                local_path, features, item["sha256"],
-            ))
-    if not results:
-        raise FeatureInputError("FEATURE_NO_STORED_ATTACHMENTS")
-    return results

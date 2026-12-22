@@ -89,11 +89,3 @@ def test_preserve_ole_and_docx(tmp_path):
     assert [r["detected_file_type"] for r in rows] == ["doc", "docx"]
     for row, (_, data) in zip(rows, docs):
         assert verified_bytes(tmp_path, "blobs", row["storage_key"], row["file_sha256"]) == data
-
-def test_p3_local_text_and_doc_boundary():
-    from rn.resume_intake.processing import local_text
-    from rn.resume_intake.queue import StageFailure
-    from test_resume_intake_attachments import _docx, _ole_document
-    assert local_text({"detected_file_type":"docx"}, _docx())["complete"]
-    with pytest.raises(StageFailure, match="DOC_CONVERSION_REQUIRED"):
-        local_text({"detected_file_type":"doc"}, _ole_document())

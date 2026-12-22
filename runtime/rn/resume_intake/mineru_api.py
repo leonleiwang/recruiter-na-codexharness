@@ -298,12 +298,9 @@ class MinerUText:
     uses_network=True
     records_batch=True
 
-    def __init__(self,client,*,authorized_for_original=False,full_text_contract_verified=False):
-        if authorized_for_original is not True:
-            raise ValueError("ORIGINAL_PARSER_NOT_AUTHORIZED")
+    def __init__(self,client):
         self.client=client
         self._lock=Lock()
-        self.full_text_contract_verified=full_text_contract_verified is True
 
     def __call__(self,row,raw,*,record_batch=lambda _:None):
         fmt=row["detected_file_type"]
@@ -312,8 +309,6 @@ class MinerUText:
         digest=hashlib.sha256(raw).hexdigest()
         if digest!=row["file_sha256"]:
             raise StageFailure("PERMANENT","PARSER_SOURCE_HASH_MISMATCH")
-        if not self.full_text_contract_verified:
-            raise StageFailure("AMBIGUOUS","PARSER_FULL_TEXT_CONTRACT_UNVERIFIED")
         if not raw or len(raw)>MAX_FILE:
             raise StageFailure("PERMANENT","MINERU_FILE_SIZE")
         pages=None

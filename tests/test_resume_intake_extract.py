@@ -9,7 +9,7 @@ from match.llm.providers import FixedStructuredModel
 from rn.resume_intake.recognition.extract import (
     PROMPT,
     ExtractionContractError,
-    extract_mock,
+    extract_structured,
     extraction_schema,
 )
 
@@ -27,6 +27,9 @@ SYNTHETIC_TEXT = """姓名：测试某甲
 """
 
 GOOD_OUTPUT = {
+    "name": {"value": "测试某甲", "quote": "姓名：测试某甲"},
+    "phone": None,
+    "email": {"value": "mock-candidate@example.test", "quote": "邮箱：mock-candidate@example.test"},
     "current_city": None,
     "expected_city": {"value": "杭州", "quote": "期望城市：杭州"},
     "current_company": None,
@@ -68,32 +71,32 @@ def rejection_cases():
     empty_entry["education"][0].update(school=None, major=None)
     return cases + [
         ("省略应返回 null 的键", missing_key, "EXTRACTION_KEYS_INVALID"),
-        ("额外输出身份字段", {**GOOD_OUTPUT, "phone": "123"}, "EXTRACTION_KEYS_INVALID"),
+        ("额外输出未知字段", {**GOOD_OUTPUT, "id_card": "123"}, "EXTRACTION_KEYS_INVALID"),
         ("擅自补齐工作结束日期", invented_date, "EXTRACTION_VALUE_NOT_IN_QUOTE"),
         ("返回全空经历", empty_entry, "EXTRACTION_EMPTY_ENTRY"),
         ("缺失列表误用 null", {**GOOD_OUTPUT, "certifications": None}, "EXTRACTION_ARRAY_INVALID"),
     ]
 
 
-def test_extract_mock_preserves_missing_fields():
+def test_extract_structured_preserves_identity_and_missing_fields():
     model = FixedStructuredModel(GOOD_OUTPUT)
     model.generate = Mock(wraps=model.generate)
-    assert extract_mock(SYNTHETIC_TEXT, model=model) == GOOD_OUTPUT
+    assert extract_structured(SYNTHETIC_TEXT, model=model) == GOOD_OUTPUT
     prompt, model_input, schema = model.generate.call_args.args
     assert prompt == PROMPT
     assert schema == extraction_schema()
     assert set(model_input) == {"resume_text"}
-    assert "测试某甲" not in model_input["resume_text"]
-    assert "mock-candidate@example.test" not in model_input["resume_text"]
+    assert "测试某甲" in model_input["resume_text"]
+    assert "mock-candidate@example.test" in model_input["resume_text"]
 
 
 @pytest.mark.parametrize("name,response,error", rejection_cases())
-def test_extract_mock_rejects_invalid_response(name, response, error):
+def test_extract_structured_rejects_invalid_response(name, response, error):
     with pytest.raises(ExtractionContractError, match=error):
-        extract_mock(SYNTHETIC_TEXT, model=FixedStructuredModel(response))
+        extract_structured(SYNTHETIC_TEXT, model=FixedStructuredModel(response))
 
 
-def test_extract_mock_reuses_bailian_adapter_with_fake_transport():
+def test_extract_structured_reuses_bailian_adapter_with_fake_transport():
     class MockBailian(BailianStructuredModel):
         uses_network = False
 
@@ -102,17 +105,17 @@ def test_extract_mock_reuses_bailian_adapter_with_fake_transport():
     }]})
     model = MockBailian(transport, "mock-bailian")
 
-    assert extract_mock(SYNTHETIC_TEXT, model=model) == GOOD_OUTPUT
+    assert extract_structured(SYNTHETIC_TEXT, model=model) == GOOD_OUTPUT
     transport.assert_called_once()
     endpoint, body, timeout = transport.call_args.args
     assert endpoint == "chat/completions"
-    assert timeout == 20
+    assert timeout == 45
     assert body["response_format"]["json_schema"]["strict"] is True
     assert body["response_format"]["json_schema"]["schema"] == extraction_schema()
 
 
-def test_extract_mock_refuses_live_provider_before_calling_it():
+def test_extract_structured_refuses_live_provider_without_flag():
     transport = Mock()
     with pytest.raises(ExtractionContractError, match="EXTRACTION_LIVE_NOT_AUTHORIZED"):
-        extract_mock(SYNTHETIC_TEXT, model=BailianStructuredModel(transport, "disabled"))
+        extract_structured(SYNTHETIC_TEXT, model=BailianStructuredModel(transport, "disabled"))
     transport.assert_not_called()

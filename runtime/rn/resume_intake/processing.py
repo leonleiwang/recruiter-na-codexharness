@@ -2,8 +2,6 @@
 import json
 import re
 from datetime import datetime, timezone
-from io import BytesIO
-from zipfile import ZipFile, BadZipFile
 
 from .db.facts import canonical, contacts, month_number, prepare, ReviewRequired
 from match.llm.providers import ProviderUnavailable, ProviderHTTPError, ProviderInvalidOutput
@@ -19,27 +17,6 @@ RULE = "boss-intake/1"
 SCHEMA = "resume-intake-extraction/1"
 NEGATIVE = {"certificate_or_id", "portfolio", "report_or_contract", "form_or_template",
             "announcement_or_meeting"}
-
-
-def local_text(row, raw, engines=()):
-    from rn.resume_screening.ingest.document import load_bytes
-    fmt = row["detected_file_type"]
-    if fmt == "doc":
-        raise StageFailure("AMBIGUOUS", "DOC_CONVERSION_REQUIRED")
-    try:
-        if fmt == "docx":
-            with ZipFile(BytesIO(raw)) as container:
-                if any(name.startswith("word/media/") for name in container.namelist()):
-                    raise StageFailure("AMBIGUOUS", "DOCX_IMAGE_REVIEW")
-        doc = load_bytes(raw, "resume."+fmt, ocr_engine=list(engines))
-    except (ValueError, RuntimeError, BadZipFile):
-        raise StageFailure("AMBIGUOUS", "DOCUMENT_INCOMPLETE") from None
-    pages = doc.meta.get("pages", [])
-    if not doc.text.strip() or (fmt == "pdf" and (
-            len(pages) < doc.page_count or any(p.get("error") or not p.get("chars") for p in pages)
-    )) or any("OCR 未识别到文本" in w or "读取失败" in w for w in doc.warnings):
-        raise StageFailure("AMBIGUOUS", "DOCUMENT_INCOMPLETE")
-    return {"text": doc.text, "complete": True, "engines": doc.engines}
 
 
 _PRESENT_WORDS = {"至今", "今", "目前", "现在", "present", "now", "current"}
@@ -183,15 +160,12 @@ def encode(value):
 
 
 class Pipeline:
-    def __init__(self, store, *, verify_source, model, version, extractor=local_text,
-                 authorized_for_network=False, redact_for_model=True, include_identity=False):
-        if getattr(model,"uses_network",None) is not False and not (getattr(model,"uses_network",None) is True and authorized_for_network is True):
+    def __init__(self, store, *, verify_source, model, version, extractor, authorized_for_network=False):
+        if getattr(model, "uses_network", None) is not False and not (getattr(model, "uses_network", None) is True and authorized_for_network is True):
             raise ValueError("EXTERNAL_PROVIDER_NOT_AUTHORIZED")
         self.store, self.verify_source, self.model = store, verify_source, model
         self.version, self.extractor = version, extractor
         self.authorized_for_network = authorized_for_network
-        self.redact_for_model = redact_for_model
-        self.include_identity = include_identity
         self.handlers = dict(zip(STAGES, (self.classify, self.text, self.structure,
                                          self.validate, self.persist)))
 
@@ -277,18 +251,12 @@ class Pipeline:
 
     def response(self, data):
         try:
-            redact = getattr(self, "redact_for_model", True)
-            include_id = getattr(self, "include_identity", False)
-            source_text = data["text"] if redact else normalize_mineru_markdown(data["text"])
-            private_vals = identity_from_text(source_text).values() if redact else ()
+            source_text = normalize_mineru_markdown(data["text"])
             return extract.extract_structured(
                 source_text,
                 model=self.model,
                 authorized_for_network=self.authorized_for_network,
                 timeout_seconds=45,
-                private_values=private_vals,
-                redact=redact,
-                include_identity=include_id,
             )
         except (extract.ExtractionContractError, ProviderInvalidOutput):
             raise StageFailure("AMBIGUOUS", "STRUCTURE_INVALID") from None
@@ -307,31 +275,22 @@ class Pipeline:
         return encode(self.response(self.read(row, "TEXT_EXTRACTION")))
 
     def facts(self, data, result, *, subject=None):
-        redact = getattr(self, "redact_for_model", True)
-        include_id = getattr(self, "include_identity", False)
-        clean_text = data["text"] if redact else normalize_mineru_markdown(data["text"])
+        clean_text = normalize_mineru_markdown(data["text"])
         try:
-            source = (
-                extract.prepare_text(clean_text, private_values=identity_from_text(clean_text, subject=subject).values())
-                if redact
-                else clean_text
-            )
-            extract.validate_extraction(result, source, include_identity=include_id, check_redacted=redact)
+            extract.validate_extraction(result, clean_text)
         except extract.ExtractionContractError:
             raise StageFailure("AMBIGUOUS", "STRUCTURE_INVALID") from None
-        fallback_id = identity_from_text(clean_text, subject=subject)
-        merged_id = dict(fallback_id)
-        if include_id:
-            llm_raw = {k: (result[k]["value"] if result.get(k) else None) for k in extract.IDENTITY_SCALARS}
-            lname, lphone, lemail = contacts(llm_raw)
-            if lname:
-                merged_id["name"] = llm_raw["name"].strip()
-            if lphone:
-                merged_id["phone"] = lphone
-            if lemail:
-                merged_id["email"] = lemail
+        merged_id = dict(identity_from_text(clean_text, subject=subject))
+        llm_raw = {k: (result[k]["value"] if result.get(k) else None) for k in extract.IDENTITY_SCALARS}
+        lname, lphone, lemail = contacts(llm_raw)
+        if lname:
+            merged_id["name"] = llm_raw["name"].strip()
+        if lphone:
+            merged_id["phone"] = lphone
+        if lemail:
+            merged_id["email"] = lemail
         facts = dict(merged_id, raw_text=clean_text, complete=True, validated=True,
-                     parser_engine="local+structured", parser_version=self.version, schema_version=SCHEMA,
+                     parser_engine="mineru+structured", parser_version=self.version, schema_version=SCHEMA,
                      evidence=result)
         for dst, src in {"education_objs":"education", "job_exp_objs":"work_experiences",
                          "proj_exp_objs":"projects"}.items():
@@ -399,8 +358,7 @@ def main(argv=None):
     import importlib
     import os
     from pathlib import Path
-    from .service import configured_store
-    from .scheduler import stop_on_signals
+    from .service import configured_store, stop_on_signals
     from .reconcile import export
     parser = argparse.ArgumentParser(description="Resume intake processing")
     group = parser.add_mutually_exclusive_group(required=True)

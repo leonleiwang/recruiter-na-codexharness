@@ -12,11 +12,9 @@ from typing import Sequence
 
 from .config import ConfigError, load_config
 from .mail_client import ImapCheckError, check_connection
-from .service import collect_sample, run_worker, SyncError
-from .scheduler import stop_on_signals
+from .service import collect_sample, run_worker, stop_on_signals, SyncError
 from .mail_parser import MailParseError
 from .storage import BlobStorageError
-from .state import ScanStateError
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -70,7 +68,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ConfigError as exc:
         print(exc, file=sys.stderr)
         return 2
-    except (ImapCheckError, ScanStateError, SyncError, MailParseError, BlobStorageError) as exc:
+    except (ImapCheckError, SyncError, MailParseError, BlobStorageError) as exc:
         print(exc, file=sys.stderr)
         return 1
     except pymysql.MySQLError:

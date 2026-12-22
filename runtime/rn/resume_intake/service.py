@@ -1,7 +1,11 @@
 """Explicit configuration for the intake schema. Never fall back to the legacy database."""
-from dataclasses import replace
+from contextlib import contextmanager
+from dataclasses import dataclass, replace
 import os
 from pathlib import Path
+import signal
+from threading import Event
+from typing import Iterator
 
 import pymysql
 
@@ -10,6 +14,30 @@ from .db.store import IntakeStore
 from .mail_client import MAX_UID, ImapCheckError, connect
 from .message import archive, probe
 from .mysql_worker import MailboxRunner, SyncError, serve
+
+
+@dataclass(frozen=True)
+class CollectionSummary:
+    complete: int
+    skipped: int
+    retry: int
+    source_missing: int
+
+
+@contextmanager
+def stop_on_signals() -> Iterator[Event]:
+    stop = Event()
+
+    def request_stop(signum, frame):
+        stop.set()
+
+    signals = (signal.SIGINT, signal.SIGTERM)
+    previous = {signum: signal.signal(signum, request_stop) for signum in signals}
+    try:
+        yield stop
+    finally:
+        for signum, handler in previous.items():
+            signal.signal(signum, handler)
 
 
 def configured_store(env):
@@ -38,7 +66,6 @@ def run_worker(config, *, once, initialize_history, stop):
 
 
 def collect_sample(config, uid, directory):
-    from .collector import CollectionSummary
     if not 1 <= uid <= MAX_UID or directory.is_symlink() or directory.exists():
         raise ConfigError("INVALID_SAMPLE_TARGET")
     root = directory.absolute()
