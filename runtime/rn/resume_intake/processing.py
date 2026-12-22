@@ -119,6 +119,65 @@ def check_date_completeness(text, result):
                 raise StageFailure("AMBIGUOUS", "WORK_DATE_MISSING")
 
 
+def _degree_rank(value):
+    if not isinstance(value, str) or not value.strip():
+        return 0
+    s = value.strip().casefold()
+    if "博士后" in s or "postdoc" in s:
+        return 6
+    if "博士" in s or "phd" in s or "ph.d" in s or "doctor" in s:
+        return 5
+    if "硕士" in s or "master" in s:
+        return 4
+    if "本科" in s or "学士" in s or "bachelor" in s:
+        return 3
+    if "大专" in s or "专科" in s or "associate" in s:
+        return 2
+    if "高中" in s or "中专" in s:
+        return 1
+    return 0
+
+
+def summarize_education(education):
+    """Select the highest substantive education row and backfill missing fields from peer rows."""
+    if not education:
+        return {"degree": None, "college": None, "major": None, "grad_time": None}
+    ordered = sorted(
+        education,
+        key=lambda row: (
+            _degree_rank(row.get("degree")),
+            bool(row.get("school")),
+            bool(row.get("major")),
+            row.get("graduation_date") or row.get("end") or "",
+        ),
+        reverse=True,
+    )
+    primary = ordered[0]
+    summary = {
+        "degree": primary.get("degree") if _degree_rank(primary.get("degree")) > 0 else None,
+        "college": primary.get("school"),
+        "major": primary.get("major"),
+        "grad_time": primary.get("graduation_date"),
+    }
+    mapping = (("degree", "degree"), ("college", "school"), ("major", "major"), ("grad_time", "graduation_date"))
+    fragments = [row for row in ordered[1:] if _degree_rank(row.get("degree")) == 0]
+    for dst, src in mapping:
+        if not summary[dst]:
+            for pool in (fragments, ordered[1:]):
+                found = next(
+                    (
+                        row.get(src)
+                        for row in pool
+                        if row.get(src) and (dst != "degree" or _degree_rank(row.get(src)) > 0)
+                    ),
+                    None,
+                )
+                if found:
+                    summary[dst] = found
+                    break
+    return summary
+
+
 def encode(value):
     return canonical(value).encode("utf-8")
 
@@ -293,12 +352,8 @@ class Pipeline:
                          "work_year_reported":"work_years_text", "expected_salary":"expected_salary_text"}.items():
             facts[dst] = result[src]["value"] if result[src] else None
         education = facts["education_objs"]
-        ranks = {"博士":5,"硕士":4,"本科":3,"学士":3,"大专":2,"专科":2,"高中":1}
         if education:
-            selected = max(education, key=lambda row: (ranks.get(row.get("degree"),0),
-                                                        row.get("graduation_date") or row.get("end") or ""))
-            facts.update(degree=selected.get("degree"),college=selected.get("school"),
-                         major=selected.get("major"),grad_time=selected.get("graduation_date"))
+            facts.update(summarize_education(education))
         facts["skills_objs"] = [{"skill_name":item["value"]} for item in result["skills"]]
         facts["cert_objs"] = [{"cert_name":item["value"]} for item in result["certifications"]]
         check_date_completeness(data["text"], result)

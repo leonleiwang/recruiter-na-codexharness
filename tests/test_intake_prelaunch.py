@@ -458,3 +458,21 @@ def test_mineru_markdown_and_table_normalization():
 
     with pytest.raises(extract.ExtractionContractError, match="QUOTE_NOT_IN_SOURCE"):
         extract._quote("编造大学", raw_table, "education")
+
+
+def test_fragmented_education_summary():
+    from rn.resume_intake.processing import summarize_education
+
+    fragmented = [
+        {"degree": None, "school": None, "major": None, "graduation_date": "2026年12月"},
+        {"degree": "理学博士", "school": None, "major": None, "graduation_date": None},
+        {"degree": None, "school": "样例大学", "major": "分子生物学", "graduation_date": None},
+        {"degree": "本科", "school": "旧学院", "major": "生物技术", "graduation_date": "2018年06月"},
+    ]
+    assert summarize_education(fragmented) == {
+        "degree": "理学博士",
+        "college": "样例大学",
+        "major": "分子生物学",
+        "grad_time": "2026年12月",
+    }
+    assert summarize_education([]) == {"degree": None, "college": None, "major": None, "grad_time": None}
