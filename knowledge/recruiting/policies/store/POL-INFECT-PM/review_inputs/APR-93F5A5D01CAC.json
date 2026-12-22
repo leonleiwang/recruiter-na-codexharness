@@ -1,0 +1,1812 @@
+{
+  "draft": {
+    "schema_version": "match-policy-draft/2.0",
+    "target_schema_version": "match-policy/2.0",
+    "draft_id": "DRF-00C88CEBD335",
+    "policy_id": "POL-INFECT-PM",
+    "base_version": null,
+    "role_id": "INFECT_PM",
+    "role_name": "感染学科方向产品经理",
+    "profile_id": null,
+    "department": null,
+    "sources": [
+      {
+        "source_id": "SRC-JD-84D95F864291",
+        "kind": "jd",
+        "content": "岗位职责：\n1、统筹感染学科领域诊断产品的全生命周期规划与迭代管理；\n2、调研感染学科临床需求，设计符合临床场景的产品落地方案；\n3、对接临床专家、检验科室及业务团队，推动产品需求落地实施；\n4、分析感染诊断赛道市场竞品动态，优化产品核心竞争优势；\n5、监控感染学科产品落地运营数据，持续迭代产品功能与服务；\n6、协调研发、营销及供应链团队，保障感染类产品的合规推广；\n7、支持感染学科相关学术项目开展，同步收集临床反馈优化产品。\n\n任职要求：\n1、本科及以上学历，临床医学、医学检验、预防医学等医学相关专业；\n2、具备3年及以上医疗健康领域产品相关工作经验，有感染学科方向经验优先；\n3、熟悉感染性疾病诊疗路径、临床检验流程及体外诊断产品相关行业规范；\n4、掌握产品需求调研、原型设计、项目推进的全流程产品工作方法；\n5、具备良好的跨部门沟通协调能力，能够高效对接临床专家及内部协作团队；\n6、具备较强的信息整合与逻辑分析能力，能精准挖掘临床端真实需求；\n7、能够适应一定频率的出差，支撑区域业务端的产品相关需求对接。",
+        "content_sha256": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+        "source_path": "jd.text"
+      }
+    ],
+    "state": "pending_review",
+    "evidence_guidelines_ref": {
+      "version": "match-evidence-guidelines/1.0",
+      "sha256": "ab0bf0adac91abdc72a96ce5348ed8dc68e867994e341566cec498b402ec3d50"
+    },
+    "build_provenance": {
+      "provider": "bailian",
+      "model_id": "deepseek-v4.1-flash-1017",
+      "model_version": null,
+      "prompt_version": "policy-v2-draft-build/1.6",
+      "source_bundle_sha256": "3156738185be5f3e07f3be6b73e58311884efd8001740603db6351a8f9a09381",
+      "jd_ir_ref": {
+        "ir_id": "IR-A835972827F3",
+        "ir_sha256": "580d5452ef3b4227a86b6687b5f8075dd0175587209d401dbb42863a29e01e58"
+      },
+      "extraction": {
+        "provider": "bailian",
+        "model_id": "deepseek-v4.1-flash-1017",
+        "model_version": null,
+        "prompt_version": "jd-ir-extract/1.3",
+        "prompt_sha256": "25c991af0fc2bbcd5455cc3362ef6e6d13e07f6ed46010dc9870d5d5ac2ad037",
+        "config_sha256": "c7cbe80d7203e6c8e6864d2bba383d9652c0900e6efb24f30ee5e5e30c37c55c",
+        "response_sha256": "021342e416005c005d7d65390db80bb700fdb0f150e7160240a4e81c0044d407",
+        "temperature": null,
+        "thinking_mode": "off",
+        "repair": null
+      },
+      "construction": {
+        "provider": "bailian",
+        "model_id": "deepseek-v4.1-flash-1017",
+        "model_version": null,
+        "prompt_version": "policy-v2-draft-build/1.6",
+        "prompt_sha256": "f3f3cb6eba9f43e75212d4d1fc68c5ccc56b7f953d620f9e14d2da12cfac60e9",
+        "config_sha256": "66c7dfa50101510701885c4f1f4d573c44e91cb80b0bf04f072099f4997b691c",
+        "response_sha256": "9955e4c2134220989a78d8e16d13bddc0c56a2e15efa3b3391fb0178fec558fc",
+        "temperature": null,
+        "thinking_mode": "off"
+      },
+      "default_rules_version": "policy-defaults/2.0",
+      "criterion_basis": [
+        {
+          "criterion_id": "CRT-6FA3F2B70C80",
+          "requirement_ids": [
+            "REQ-0D5ECC81B5F6"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "preferred",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_preference"
+        },
+        {
+          "criterion_id": "CRT-14F8FA332CD1",
+          "requirement_ids": [
+            "REQ-A2B05027E257"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "preferred",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_preference"
+        },
+        {
+          "criterion_id": "CRT-B283297E0520",
+          "requirement_ids": [
+            "REQ-0EE3FDD8331C"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "preferred",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_preference"
+        },
+        {
+          "criterion_id": "CRT-FCB82466D99F",
+          "requirement_ids": [
+            "REQ-93C7411ED26F"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "preferred",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_preference"
+        },
+        {
+          "criterion_id": "CRT-F02EC878368F",
+          "requirement_ids": [
+            "REQ-122D87FBA4C5"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "preferred",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_preference"
+        },
+        {
+          "criterion_id": "CRT-687B6405F6F9",
+          "requirement_ids": [
+            "REQ-B2D64BF63CD6"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "preferred",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_preference"
+        },
+        {
+          "criterion_id": "CRT-0EB6FB833C33",
+          "requirement_ids": [
+            "REQ-91BB7CA59BF2"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "preferred",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_preference"
+        },
+        {
+          "criterion_id": "CRT-55E2F95FA517",
+          "requirement_ids": [
+            "REQ-6BEA13E1DFE1"
+          ],
+          "requirement_kind": "education",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-62788A5AA70B",
+          "requirement_ids": [
+            "REQ-797E4140E155"
+          ],
+          "requirement_kind": "work_experience",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-F61ABFF97C1C",
+          "requirement_ids": [
+            "REQ-4053C79E0518"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "preferred",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_preference"
+        },
+        {
+          "criterion_id": "CRT-3FB012F1DE69",
+          "requirement_ids": [
+            "REQ-D8C84C77ED26"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-47BAA0BDF35E",
+          "requirement_ids": [
+            "REQ-8A3BD26EA455"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-E7E7146E74C3",
+          "requirement_ids": [
+            "REQ-DBA856D1B380"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-E3507376EFE7",
+          "requirement_ids": [
+            "REQ-CF71C6D75F88"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-D0E4AE3E93E5",
+          "requirement_ids": [
+            "REQ-ECF64C818505"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        }
+      ],
+      "group_basis": [],
+      "background_refs": {
+        "description": [],
+        "business_challenge": []
+      },
+      "ir_issue_resolutions": []
+    },
+    "proposed_criteria": [
+      {
+        "criterion_id": "CRT-6FA3F2B70C80",
+        "name": "感染学科诊断产品全生命周期规划与迭代管理",
+        "definition": "统筹感染学科领域诊断产品的全生命周期规划与迭代管理。",
+        "dimension": "capability",
+        "level": "preferred",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "在感染学科领域诊断产品上承担全生命周期规划与迭代管理职责"
+          ],
+          "partial_rule": "简历体现参与产品规划、迭代或生命周期部分环节，但未明确统筹全生命周期，判为部分满足；仅提及相关产品使用或一般项目管理不满足。",
+          "contradiction_rule": "原文明确仅从事非产品规划迭代工作，或明确未涉及感染学科诊断产品，判为反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 6,
+            "end": 34,
+            "quote": "1、统筹感染学科领域诊断产品的全生命周期规划与迭代管理；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-14F8FA332CD1",
+        "name": "调研感染学科临床需求并设计临床场景落地方案",
+        "definition": "调研感染学科临床需求，并设计符合临床场景的产品落地方案。",
+        "dimension": "capability",
+        "level": "preferred",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "针对感染学科临床需求开展调研并形成符合临床场景的产品落地方案"
+          ],
+          "partial_rule": "简历体现临床需求调研或方案设计其一，但未体现另一环节或未体现感染学科场景，判为部分满足。",
+          "contradiction_rule": "原文明确未开展临床需求调研或方案设计与临床场景无关，判为反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 35,
+            "end": 64,
+            "quote": "2、调研感染学科临床需求，设计符合临床场景的产品落地方案；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-B283297E0520",
+        "name": "对接临床专家、检验科室及业务团队推动产品需求落地实施",
+        "definition": "对接临床专家、检验科室及业务团队，推动产品需求落地实施。",
+        "dimension": "capability",
+        "level": "preferred",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "对接临床专家、检验科室或业务团队并推动产品需求实际落地实施"
+          ],
+          "partial_rule": "简历仅体现单方沟通对接而未体现推动需求落地实施，或仅覆盖部分对接对象且未体现实施结果，判为部分满足。",
+          "contradiction_rule": "原文明确未参与产品需求对接或落地推进，判为反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 65,
+            "end": 95,
+            "quote": "3、对接临床专家、检验科室及业务团队，推动产品需求落地实施；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-FCB82466D99F",
+        "name": "分析感染诊断赛道竞品并优化产品竞争优势",
+        "definition": "分析感染诊断赛道市场竞品动态，并据此优化产品核心竞争优势。",
+        "dimension": "capability",
+        "level": "preferred",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "分析感染诊断赛道市场竞品动态并用于优化产品核心竞争优势"
+          ],
+          "partial_rule": "简历仅做竞品资料整理或分析但未体现对产品竞争优势的优化应用，判为部分满足。",
+          "contradiction_rule": "原文明确未开展竞品分析或未涉及感染诊断赛道，判为反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 96,
+            "end": 124,
+            "quote": "4、分析感染诊断赛道市场竞品动态，优化产品核心竞争优势；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-F02EC878368F",
+        "name": "监控感染学科产品运营数据并迭代产品功能与服务",
+        "definition": "监控感染学科产品落地运营数据，并持续迭代产品功能与服务。",
+        "dimension": "capability",
+        "level": "preferred",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "监控感染学科产品落地运营数据并据此迭代产品功能与服务"
+          ],
+          "partial_rule": "简历仅体现数据监控或产品迭代其一，或缺少对运营数据驱动迭代的说明，判为部分满足。",
+          "contradiction_rule": "原文明确未开展产品运营数据监控或未参与产品迭代，判为反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 125,
+            "end": 154,
+            "quote": "5、监控感染学科产品落地运营数据，持续迭代产品功能与服务；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-687B6405F6F9",
+        "name": "协调研发、营销及供应链团队保障感染类产品合规推广",
+        "definition": "协调研发、营销及供应链团队，保障感染类产品的合规推广。",
+        "dimension": "capability",
+        "level": "preferred",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "协调研发、营销及供应链等跨团队资源并保障感染类产品合规推广"
+          ],
+          "partial_rule": "简历仅体现跨部门协调或合规推广其一，或未覆盖感染类产品，判为部分满足。",
+          "contradiction_rule": "原文明确未参与跨团队协调或存在不合规推广行为，判为反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 155,
+            "end": 184,
+            "quote": "6、协调研发、营销及供应链团队，保障感染类产品的合规推广；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-0EB6FB833C33",
+        "name": "支持感染学科学术项目并收集临床反馈优化产品",
+        "definition": "支持感染学科相关学术项目开展，同步收集临床反馈并用于优化产品。",
+        "dimension": "capability",
+        "level": "preferred",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "支持感染学科相关学术项目开展并收集临床反馈用于产品优化"
+          ],
+          "partial_rule": "简历仅体现学术项目支持或临床反馈收集其一，或未体现反馈用于产品优化，判为部分满足。",
+          "contradiction_rule": "原文明确未参与学术项目或未收集临床反馈，判为反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 185,
+            "end": 215,
+            "quote": "7、支持感染学科相关学术项目开展，同步收集临床反馈优化产品。"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-55E2F95FA517",
+        "name": "本科及以上医学相关专业学历",
+        "definition": "具备本科及以上学历，专业为临床医学、医学检验、预防医学等医学相关专业。",
+        "dimension": "qualification",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "document"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "最高学历为本科及以上且专业属于临床医学、医学检验、预防医学等医学相关专业"
+          ],
+          "partial_rule": "简历体现本科及以上学历但专业名称需进一步核验是否属于医学相关专业，判为部分满足。",
+          "contradiction_rule": "原文明确学历低于本科或专业明确不属于医学相关专业，判为反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 223,
+            "end": 255,
+            "quote": "1、本科及以上学历，临床医学、医学检验、预防医学等医学相关专业；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-62788A5AA70B",
+        "name": "3年及以上医疗健康领域产品相关工作经验",
+        "definition": "具备3年及以上医疗健康领域产品相关工作经验。",
+        "dimension": "experience",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "在医疗健康领域从事产品相关工作的累计年限达到3年及以上"
+          ],
+          "partial_rule": "简历体现医疗健康领域产品相关经历但累计年限不足3年或时段无法完整核算，判为部分满足。",
+          "contradiction_rule": "原文明确医疗健康领域产品相关工作经验累计不足3年，判为反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 256,
+            "end": 292,
+            "quote": "2、具备3年及以上医疗健康领域产品相关工作经验，有感染学科方向经验优先；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-F61ABFF97C1C",
+        "name": "感染学科方向经验优先",
+        "definition": "具备感染学科方向经验者优先（优先条件，非硬性门槛）。",
+        "dimension": "experience",
+        "level": "preferred",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "具备感染学科方向的相关工作经验"
+          ],
+          "partial_rule": "简历仅体现感染相关培训、课程或间接接触而无实际感染学科方向工作经历，判为部分满足。",
+          "contradiction_rule": "原文明确无感染学科方向任何工作经历，判为反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 280,
+            "end": 291,
+            "quote": "有感染学科方向经验优先"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-3FB012F1DE69",
+        "name": "熟悉感染性疾病诊疗路径、临床检验流程及体外诊断产品行业规范",
+        "definition": "熟悉感染性疾病诊疗路径、临床检验流程及体外诊断产品相关行业规范。",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "对感染性疾病诊疗路径、临床检验流程及体外诊断产品相关行业规范均有实际熟悉表现"
+          ],
+          "partial_rule": "简历仅覆盖诊疗路径、检验流程或行业规范中的部分领域，判为部分满足。",
+          "contradiction_rule": "原文明确不熟悉上述任一领域且无相关实践，判为反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 293,
+            "end": 327,
+            "quote": "3、熟悉感染性疾病诊疗路径、临床检验流程及体外诊断产品相关行业规范；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-47BAA0BDF35E",
+        "name": "掌握需求调研、原型设计、项目推进的全流程产品工作方法",
+        "definition": "掌握产品需求调研、原型设计、项目推进的全流程产品工作方法。",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "在实际产品工作中运用需求调研、原型设计、项目推进的全流程方法"
+          ],
+          "partial_rule": "简历仅体现需求调研、原型设计或项目推进中的部分环节，未形成全流程方法应用，判为部分满足。",
+          "contradiction_rule": "原文明确未参与产品需求调研、原型设计或项目推进，判为反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 328,
+            "end": 359,
+            "quote": "4、掌握产品需求调研、原型设计、项目推进的全流程产品工作方法；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-E7E7146E74C3",
+        "name": "跨部门沟通协调并高效对接临床专家及内部团队",
+        "definition": "具备良好的跨部门沟通协调能力，能够高效对接临床专家及内部协作团队。",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "在实际工作中跨部门沟通协调并对接临床专家及内部协作团队"
+          ],
+          "partial_rule": "简历仅体现内部协作或仅体现临床专家对接之一，或缺少高效对接的实际表现，判为部分满足。",
+          "contradiction_rule": "原文明确无法开展跨部门协调或未对接临床专家及内部团队，判为反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 360,
+            "end": 395,
+            "quote": "5、具备良好的跨部门沟通协调能力，能够高效对接临床专家及内部协作团队；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-E3507376EFE7",
+        "name": "信息整合与逻辑分析并精准挖掘临床真实需求",
+        "definition": "具备较强的信息整合与逻辑分析能力，能精准挖掘临床端真实需求。",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "通过信息整合与逻辑分析挖掘出临床端真实需求"
+          ],
+          "partial_rule": "简历仅体现信息整合或逻辑分析之一，或体现分析工作但未体现对临床真实需求的挖掘，判为部分满足。",
+          "contradiction_rule": "原文明确未开展信息整合分析或未涉及临床需求挖掘，判为反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 396,
+            "end": 428,
+            "quote": "6、具备较强的信息整合与逻辑分析能力，能精准挖掘临床端真实需求；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-D0E4AE3E93E5",
+        "name": "适应一定频率出差支撑区域业务产品需求对接",
+        "definition": "能够适应一定频率的出差，支撑区域业务端的产品相关需求对接。",
+        "dimension": "trait",
+        "level": "must",
+        "verification_methods": [
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "本人确认能够适应一定频率的出差以支撑区域业务端产品需求对接"
+          ],
+          "partial_rule": "本人对出差意愿表述含糊或仅接受较低频率，判为部分满足。",
+          "contradiction_rule": "本人明确不愿出差或无法适应出差，判为反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 429,
+            "end": 460,
+            "quote": "7、能够适应一定频率的出差，支撑区域业务端的产品相关需求对接。"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      }
+    ],
+    "proposed_description": null,
+    "proposed_business_challenge": [],
+    "proposed_groups": [],
+    "proposed_hard_filter_ids": [
+      "CRT-55E2F95FA517",
+      "CRT-62788A5AA70B"
+    ],
+    "proposed_red_line_ids": [],
+    "proposed_exclusions": [],
+    "issues": [
+      {
+        "kind": "evaluation_hint",
+        "message": "出差频率仅表述为“一定频率”，未量化，保留原文，复核时可关注实际出差频次要求。",
+        "issue_id": "ISS-21D5254FF9CD",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 429,
+            "end": 460,
+            "quote": "7、能够适应一定频率的出差，支撑区域业务端的产品相关需求对接。"
+          }
+        ],
+        "severity": "warning",
+        "related_ids": [
+          "REQ-ECF64C818505"
+        ]
+      },
+      {
+        "kind": "evaluation_hint",
+        "message": "“良好的”“高效”为程度描述，未量化，保留原文语义强度，不自行设定评价标准。",
+        "issue_id": "ISS-4B6118232C9D",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 360,
+            "end": 395,
+            "quote": "5、具备良好的跨部门沟通协调能力，能够高效对接临床专家及内部协作团队；"
+          }
+        ],
+        "severity": "warning",
+        "related_ids": [
+          "REQ-DBA856D1B380"
+        ]
+      },
+      {
+        "kind": "evaluation_hint",
+        "message": "“较强的”“精准”为程度描述，未量化，保留原文语义强度，不自行设定评价标准。",
+        "issue_id": "ISS-EC5AE6B57E09",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 396,
+            "end": 428,
+            "quote": "6、具备较强的信息整合与逻辑分析能力，能精准挖掘临床端真实需求；"
+          }
+        ],
+        "severity": "warning",
+        "related_ids": [
+          "REQ-CF71C6D75F88"
+        ]
+      },
+      {
+        "issue_id": "ISS-7BA30D2DDC21",
+        "kind": "evaluation_hint",
+        "message": "出差频率仅表述为“一定频率”，未量化，保留原文，复核时可关注实际出差频次要求。",
+        "severity": "warning",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 429,
+            "end": 460,
+            "quote": "7、能够适应一定频率的出差，支撑区域业务端的产品相关需求对接。"
+          }
+        ],
+        "related_ids": [
+          "REQ-ECF64C818505"
+        ]
+      },
+      {
+        "issue_id": "ISS-970DC96160F7",
+        "kind": "evaluation_hint",
+        "message": "“良好的”“高效”为程度描述，未量化，保留原文语义强度，不自行设定评价标准。",
+        "severity": "warning",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 360,
+            "end": 395,
+            "quote": "5、具备良好的跨部门沟通协调能力，能够高效对接临床专家及内部协作团队；"
+          }
+        ],
+        "related_ids": [
+          "REQ-DBA856D1B380"
+        ]
+      },
+      {
+        "issue_id": "ISS-9E4F40E0C4DC",
+        "kind": "evaluation_hint",
+        "message": "“较强的”“精准”为程度描述，未量化，保留原文语义强度，不自行设定评价标准。",
+        "severity": "warning",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 396,
+            "end": 428,
+            "quote": "6、具备较强的信息整合与逻辑分析能力，能精准挖掘临床端真实需求；"
+          }
+        ],
+        "related_ids": [
+          "REQ-CF71C6D75F88"
+        ]
+      }
+    ],
+    "draft_sha256": "5034e5fb67e0152a386f315fdaba90a59d380583a9ce23fcb266c0d3dd101cb1"
+  },
+  "jd_ir": {
+    "schema_version": "match-jd-ir/1.0",
+    "source_manifest": [
+      {
+        "source_id": "SRC-JD-84D95F864291",
+        "kind": "jd",
+        "content_sha256": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625"
+      }
+    ],
+    "requirements": [
+      {
+        "clause_type": "responsibility",
+        "subject": "感染学科领域诊断产品",
+        "predicate": "统筹",
+        "object": "全生命周期规划与迭代管理",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "感染学科",
+            "诊断产品"
+          ],
+          "tools": [],
+          "methods": [
+            "全生命周期管理",
+            "迭代管理"
+          ],
+          "degree": null,
+          "scope": "感染学科领域诊断产品",
+          "other": []
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-0D5ECC81B5F6",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 6,
+            "end": 34,
+            "quote": "1、统筹感染学科领域诊断产品的全生命周期规划与迭代管理；"
+          }
+        ],
+        "source_text": "1、统筹感染学科领域诊断产品的全生命周期规划与迭代管理；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "responsibility",
+        "subject": "产品",
+        "predicate": "调研并设计",
+        "object": "符合临床场景的产品落地方案",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "感染学科",
+            "临床需求"
+          ],
+          "tools": [],
+          "methods": [
+            "调研",
+            "方案设计"
+          ],
+          "degree": null,
+          "scope": "感染学科临床需求",
+          "other": []
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-A2B05027E257",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 35,
+            "end": 64,
+            "quote": "2、调研感染学科临床需求，设计符合临床场景的产品落地方案；"
+          }
+        ],
+        "source_text": "2、调研感染学科临床需求，设计符合临床场景的产品落地方案；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "responsibility",
+        "subject": "产品需求",
+        "predicate": "对接并推动",
+        "object": "落地实施",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "临床专家",
+            "检验科室",
+            "业务团队"
+          ],
+          "tools": [],
+          "methods": [
+            "对接",
+            "推动"
+          ],
+          "degree": null,
+          "scope": "临床专家、检验科室及业务团队",
+          "other": []
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-0EE3FDD8331C",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 65,
+            "end": 95,
+            "quote": "3、对接临床专家、检验科室及业务团队，推动产品需求落地实施；"
+          }
+        ],
+        "source_text": "3、对接临床专家、检验科室及业务团队，推动产品需求落地实施；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "responsibility",
+        "subject": "产品核心竞争优势",
+        "predicate": "分析并优化",
+        "object": "感染诊断赛道市场竞品动态",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "感染诊断赛道",
+            "市场竞品"
+          ],
+          "tools": [],
+          "methods": [
+            "分析",
+            "优化"
+          ],
+          "degree": null,
+          "scope": "感染诊断赛道",
+          "other": []
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-93C7411ED26F",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 96,
+            "end": 124,
+            "quote": "4、分析感染诊断赛道市场竞品动态，优化产品核心竞争优势；"
+          }
+        ],
+        "source_text": "4、分析感染诊断赛道市场竞品动态，优化产品核心竞争优势；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "responsibility",
+        "subject": "感染学科产品",
+        "predicate": "监控并迭代",
+        "object": "产品功能与服务",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "感染学科",
+            "产品运营数据"
+          ],
+          "tools": [],
+          "methods": [
+            "监控",
+            "迭代"
+          ],
+          "degree": null,
+          "scope": "感染学科产品落地运营数据",
+          "other": []
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-122D87FBA4C5",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 125,
+            "end": 154,
+            "quote": "5、监控感染学科产品落地运营数据，持续迭代产品功能与服务；"
+          }
+        ],
+        "source_text": "5、监控感染学科产品落地运营数据，持续迭代产品功能与服务；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "responsibility",
+        "subject": "感染类产品",
+        "predicate": "协调并保障",
+        "object": "合规推广",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "研发",
+            "营销",
+            "供应链",
+            "合规推广"
+          ],
+          "tools": [],
+          "methods": [
+            "协调"
+          ],
+          "degree": null,
+          "scope": "研发、营销及供应链团队",
+          "other": []
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-B2D64BF63CD6",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 155,
+            "end": 184,
+            "quote": "6、协调研发、营销及供应链团队，保障感染类产品的合规推广；"
+          }
+        ],
+        "source_text": "6、协调研发、营销及供应链团队，保障感染类产品的合规推广；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "responsibility",
+        "subject": "产品",
+        "predicate": "支持并优化",
+        "object": "学术项目开展及临床反馈优化产品",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "感染学科",
+            "学术项目"
+          ],
+          "tools": [],
+          "methods": [
+            "支持",
+            "收集反馈",
+            "优化"
+          ],
+          "degree": null,
+          "scope": "感染学科相关学术项目",
+          "other": []
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-91BB7CA59BF2",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 185,
+            "end": 215,
+            "quote": "7、支持感染学科相关学术项目开展，同步收集临床反馈优化产品。"
+          }
+        ],
+        "source_text": "7、支持感染学科相关学术项目开展，同步收集临床反馈优化产品。",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": "学历及专业",
+        "predicate": "具备",
+        "object": "本科及以上学历，临床医学、医学检验、预防医学等医学相关专业",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "临床医学",
+            "医学检验",
+            "预防医学",
+            "医学相关专业"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": "本科及以上",
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-6BEA13E1DFE1",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 223,
+            "end": 255,
+            "quote": "1、本科及以上学历，临床医学、医学检验、预防医学等医学相关专业；"
+          }
+        ],
+        "source_text": "1、本科及以上学历，临床医学、医学检验、预防医学等医学相关专业；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": "工作经验",
+        "predicate": "具备",
+        "object": "医疗健康领域产品相关工作经验",
+        "qualifiers": {
+          "numbers": [
+            {
+              "operator": "gte",
+              "value": 3,
+              "upper_value": null,
+              "unit": "年",
+              "scope": "医疗健康领域产品相关工作经验",
+              "source_ref": {
+                "source_id": "SRC-JD-84D95F864291",
+                "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+                "start": 258,
+                "end": 279,
+                "quote": "具备3年及以上医疗健康领域产品相关工作经验"
+              }
+            }
+          ],
+          "domains": [
+            "医疗健康",
+            "产品"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": "医疗健康领域",
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-797E4140E155",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 256,
+            "end": 292,
+            "quote": "2、具备3年及以上医疗健康领域产品相关工作经验，有感染学科方向经验优先；"
+          }
+        ],
+        "source_text": "2、具备3年及以上医疗健康领域产品相关工作经验，有感染学科方向经验优先；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "preference",
+        "subject": "经验",
+        "predicate": "有",
+        "object": "感染学科方向经验",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "感染学科"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": "感染学科方向",
+          "other": []
+        },
+        "explicit_level": "preferred",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-4053C79E0518",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 280,
+            "end": 291,
+            "quote": "有感染学科方向经验优先"
+          }
+        ],
+        "source_text": "有感染学科方向经验优先",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": "候选人",
+        "predicate": "熟悉",
+        "object": "感染性疾病诊疗路径、临床检验流程及体外诊断产品相关行业规范",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "感染性疾病诊疗",
+            "临床检验",
+            "体外诊断产品",
+            "行业规范"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-D8C84C77ED26",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 293,
+            "end": 327,
+            "quote": "3、熟悉感染性疾病诊疗路径、临床检验流程及体外诊断产品相关行业规范；"
+          }
+        ],
+        "source_text": "3、熟悉感染性疾病诊疗路径、临床检验流程及体外诊断产品相关行业规范；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": "候选人",
+        "predicate": "掌握",
+        "object": "产品需求调研、原型设计、项目推进的全流程产品工作方法",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "产品工作方法"
+          ],
+          "tools": [],
+          "methods": [
+            "需求调研",
+            "原型设计",
+            "项目推进",
+            "全流程产品工作"
+          ],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-8A3BD26EA455",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 328,
+            "end": 359,
+            "quote": "4、掌握产品需求调研、原型设计、项目推进的全流程产品工作方法；"
+          }
+        ],
+        "source_text": "4、掌握产品需求调研、原型设计、项目推进的全流程产品工作方法；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": "候选人",
+        "predicate": "具备",
+        "object": "良好的跨部门沟通协调能力，能够高效对接临床专家及内部协作团队",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "跨部门沟通协调",
+            "临床专家对接"
+          ],
+          "tools": [],
+          "methods": [
+            "沟通协调"
+          ],
+          "degree": null,
+          "scope": null,
+          "other": [
+            "能够高效对接"
+          ]
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-DBA856D1B380",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 360,
+            "end": 395,
+            "quote": "5、具备良好的跨部门沟通协调能力，能够高效对接临床专家及内部协作团队；"
+          }
+        ],
+        "source_text": "5、具备良好的跨部门沟通协调能力，能够高效对接临床专家及内部协作团队；",
+        "logic_refs": [],
+        "issue_ids": [
+          "ISS-4B6118232C9D"
+        ]
+      },
+      {
+        "clause_type": "requirement",
+        "subject": "候选人",
+        "predicate": "具备",
+        "object": "较强的信息整合与逻辑分析能力，能精准挖掘临床端真实需求",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "信息整合",
+            "逻辑分析",
+            "临床需求挖掘"
+          ],
+          "tools": [],
+          "methods": [
+            "信息整合",
+            "逻辑分析"
+          ],
+          "degree": null,
+          "scope": null,
+          "other": [
+            "精准挖掘"
+          ]
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-CF71C6D75F88",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 396,
+            "end": 428,
+            "quote": "6、具备较强的信息整合与逻辑分析能力，能精准挖掘临床端真实需求；"
+          }
+        ],
+        "source_text": "6、具备较强的信息整合与逻辑分析能力，能精准挖掘临床端真实需求；",
+        "logic_refs": [],
+        "issue_ids": [
+          "ISS-EC5AE6B57E09"
+        ]
+      },
+      {
+        "clause_type": "requirement",
+        "subject": "候选人",
+        "predicate": "能够适应",
+        "object": "一定频率的出差，支撑区域业务端的产品相关需求对接",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "出差"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": "区域业务端的产品相关需求对接",
+          "other": [
+            "一定频率"
+          ]
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [
+          "出差频率未具体量化"
+        ],
+        "requirement_id": "REQ-ECF64C818505",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 429,
+            "end": 460,
+            "quote": "7、能够适应一定频率的出差，支撑区域业务端的产品相关需求对接。"
+          }
+        ],
+        "source_text": "7、能够适应一定频率的出差，支撑区域业务端的产品相关需求对接。",
+        "logic_refs": [],
+        "issue_ids": [
+          "ISS-21D5254FF9CD"
+        ]
+      }
+    ],
+    "logic_groups": [],
+    "coverage": [
+      {
+        "clause_id": "CL-9B16AB3ACCF6",
+        "source_ref": {
+          "source_id": "SRC-JD-84D95F864291",
+          "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+          "start": 6,
+          "end": 34,
+          "quote": "1、统筹感染学科领域诊断产品的全生命周期规划与迭代管理；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-0D5ECC81B5F6"
+        ],
+        "reason": "岗位职责原文，提炼为责任单元"
+      },
+      {
+        "clause_id": "CL-8254CAD3E05D",
+        "source_ref": {
+          "source_id": "SRC-JD-84D95F864291",
+          "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+          "start": 35,
+          "end": 64,
+          "quote": "2、调研感染学科临床需求，设计符合临床场景的产品落地方案；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-A2B05027E257"
+        ],
+        "reason": "岗位职责原文，提炼为责任单元"
+      },
+      {
+        "clause_id": "CL-ADB0E58D21CF",
+        "source_ref": {
+          "source_id": "SRC-JD-84D95F864291",
+          "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+          "start": 65,
+          "end": 95,
+          "quote": "3、对接临床专家、检验科室及业务团队，推动产品需求落地实施；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-0EE3FDD8331C"
+        ],
+        "reason": "岗位职责原文，提炼为责任单元"
+      },
+      {
+        "clause_id": "CL-45D63C39BA1D",
+        "source_ref": {
+          "source_id": "SRC-JD-84D95F864291",
+          "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+          "start": 96,
+          "end": 124,
+          "quote": "4、分析感染诊断赛道市场竞品动态，优化产品核心竞争优势；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-93C7411ED26F"
+        ],
+        "reason": "岗位职责原文，提炼为责任单元"
+      },
+      {
+        "clause_id": "CL-1C81E3AC9021",
+        "source_ref": {
+          "source_id": "SRC-JD-84D95F864291",
+          "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+          "start": 125,
+          "end": 154,
+          "quote": "5、监控感染学科产品落地运营数据，持续迭代产品功能与服务；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-122D87FBA4C5"
+        ],
+        "reason": "岗位职责原文，提炼为责任单元"
+      },
+      {
+        "clause_id": "CL-ABEF110E1BAD",
+        "source_ref": {
+          "source_id": "SRC-JD-84D95F864291",
+          "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+          "start": 155,
+          "end": 184,
+          "quote": "6、协调研发、营销及供应链团队，保障感染类产品的合规推广；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-B2D64BF63CD6"
+        ],
+        "reason": "岗位职责原文，提炼为责任单元"
+      },
+      {
+        "clause_id": "CL-E170E3EB4122",
+        "source_ref": {
+          "source_id": "SRC-JD-84D95F864291",
+          "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+          "start": 185,
+          "end": 215,
+          "quote": "7、支持感染学科相关学术项目开展，同步收集临床反馈优化产品。"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-91BB7CA59BF2"
+        ],
+        "reason": "岗位职责原文，提炼为责任单元"
+      },
+      {
+        "clause_id": "CL-EF6F83131C5F",
+        "source_ref": {
+          "source_id": "SRC-JD-84D95F864291",
+          "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+          "start": 223,
+          "end": 255,
+          "quote": "1、本科及以上学历，临床医学、医学检验、预防医学等医学相关专业；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-6BEA13E1DFE1"
+        ],
+        "reason": "任职要求原文，学历与专业共同构成一条要求"
+      },
+      {
+        "clause_id": "CL-652AEC68D9B2",
+        "source_ref": {
+          "source_id": "SRC-JD-84D95F864291",
+          "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+          "start": 256,
+          "end": 292,
+          "quote": "2、具备3年及以上医疗健康领域产品相关工作经验，有感染学科方向经验优先；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-797E4140E155",
+          "REQ-4053C79E0518"
+        ],
+        "reason": "任职要求原文，拆分为经验年限要求与感染学科方向优先条件"
+      },
+      {
+        "clause_id": "CL-F44D48626AA9",
+        "source_ref": {
+          "source_id": "SRC-JD-84D95F864291",
+          "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+          "start": 293,
+          "end": 327,
+          "quote": "3、熟悉感染性疾病诊疗路径、临床检验流程及体外诊断产品相关行业规范；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-D8C84C77ED26"
+        ],
+        "reason": "任职要求原文，提炼为熟悉领域要求"
+      },
+      {
+        "clause_id": "CL-9D79E92AA6F3",
+        "source_ref": {
+          "source_id": "SRC-JD-84D95F864291",
+          "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+          "start": 328,
+          "end": 359,
+          "quote": "4、掌握产品需求调研、原型设计、项目推进的全流程产品工作方法；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-8A3BD26EA455"
+        ],
+        "reason": "任职要求原文，提炼为掌握产品工作方法要求"
+      },
+      {
+        "clause_id": "CL-D361ACD66548",
+        "source_ref": {
+          "source_id": "SRC-JD-84D95F864291",
+          "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+          "start": 360,
+          "end": 395,
+          "quote": "5、具备良好的跨部门沟通协调能力，能够高效对接临床专家及内部协作团队；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-DBA856D1B380"
+        ],
+        "reason": "任职要求原文，提炼为沟通协调能力要求"
+      },
+      {
+        "clause_id": "CL-76DBDA09C835",
+        "source_ref": {
+          "source_id": "SRC-JD-84D95F864291",
+          "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+          "start": 396,
+          "end": 428,
+          "quote": "6、具备较强的信息整合与逻辑分析能力，能精准挖掘临床端真实需求；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-CF71C6D75F88"
+        ],
+        "reason": "任职要求原文，提炼为信息整合与逻辑分析能力要求"
+      },
+      {
+        "clause_id": "CL-40D2D5EED3D2",
+        "source_ref": {
+          "source_id": "SRC-JD-84D95F864291",
+          "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+          "start": 429,
+          "end": 460,
+          "quote": "7、能够适应一定频率的出差，支撑区域业务端的产品相关需求对接。"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-ECF64C818505"
+        ],
+        "reason": "任职要求原文，提炼为出差适应要求"
+      }
+    ],
+    "issues": [
+      {
+        "kind": "evaluation_hint",
+        "message": "出差频率仅表述为“一定频率”，未量化，保留原文，复核时可关注实际出差频次要求。",
+        "issue_id": "ISS-21D5254FF9CD",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 429,
+            "end": 460,
+            "quote": "7、能够适应一定频率的出差，支撑区域业务端的产品相关需求对接。"
+          }
+        ],
+        "severity": "warning",
+        "related_ids": [
+          "REQ-ECF64C818505"
+        ]
+      },
+      {
+        "kind": "evaluation_hint",
+        "message": "“良好的”“高效”为程度描述，未量化，保留原文语义强度，不自行设定评价标准。",
+        "issue_id": "ISS-4B6118232C9D",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 360,
+            "end": 395,
+            "quote": "5、具备良好的跨部门沟通协调能力，能够高效对接临床专家及内部协作团队；"
+          }
+        ],
+        "severity": "warning",
+        "related_ids": [
+          "REQ-DBA856D1B380"
+        ]
+      },
+      {
+        "kind": "evaluation_hint",
+        "message": "“较强的”“精准”为程度描述，未量化，保留原文语义强度，不自行设定评价标准。",
+        "issue_id": "ISS-EC5AE6B57E09",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-84D95F864291",
+            "source_hash": "be8c0a6307751d2de7da1a84b67a14fbaa5f1b6669c5dc58e2c3ca69cae99625",
+            "start": 396,
+            "end": 428,
+            "quote": "6、具备较强的信息整合与逻辑分析能力，能精准挖掘临床端真实需求；"
+          }
+        ],
+        "severity": "warning",
+        "related_ids": [
+          "REQ-CF71C6D75F88"
+        ]
+      }
+    ],
+    "isolated_coverage": [],
+    "validation_status": "valid",
+    "build_provenance": {
+      "provider": "bailian",
+      "model_id": "deepseek-v4.1-flash-1017",
+      "model_version": null,
+      "prompt_version": "jd-ir-extract/1.3",
+      "prompt_sha256": "25c991af0fc2bbcd5455cc3362ef6e6d13e07f6ed46010dc9870d5d5ac2ad037",
+      "config_sha256": "c7cbe80d7203e6c8e6864d2bba383d9652c0900e6efb24f30ee5e5e30c37c55c",
+      "source_bundle_sha256": "3156738185be5f3e07f3be6b73e58311884efd8001740603db6351a8f9a09381",
+      "payload_sha256": "0140cc45e32c309499460e455178fc7469512d69ca08023b98837c3faff1c8d9",
+      "response_sha256": "021342e416005c005d7d65390db80bb700fdb0f150e7160240a4e81c0044d407",
+      "schema_sha256": "57e4bced7614ac8e508322807b070e948d53e2ce80033de227b253efcbcff0e6",
+      "group_corrections": [],
+      "logical_requests": 1,
+      "attempts": 1,
+      "transport_retries": 0,
+      "stages": [
+        {
+          "stage": "extract",
+          "prompt_version": "jd-ir-extract/1.3",
+          "prompt_sha256": "25c991af0fc2bbcd5455cc3362ef6e6d13e07f6ed46010dc9870d5d5ac2ad037",
+          "config_sha256": "c7cbe80d7203e6c8e6864d2bba383d9652c0900e6efb24f30ee5e5e30c37c55c",
+          "attempts": 1,
+          "provider_requests": 1,
+          "response_sha256": "021342e416005c005d7d65390db80bb700fdb0f150e7160240a4e81c0044d407"
+        }
+      ],
+      "repair_diff": null
+    },
+    "ir_id": "IR-A835972827F3",
+    "ir_sha256": "580d5452ef3b4227a86b6687b5f8075dd0175587209d401dbb42863a29e01e58"
+  },
+  "validation": {
+    "state": "pending_review",
+    "jd_ir": {
+      "status": "valid",
+      "provider": "bailian",
+      "model_id": "deepseek-v4.1-flash-1017",
+      "model_version": null,
+      "prompt_version": "jd-ir-extract/1.3",
+      "prompt_sha256": "25c991af0fc2bbcd5455cc3362ef6e6d13e07f6ed46010dc9870d5d5ac2ad037",
+      "config_sha256": "c7cbe80d7203e6c8e6864d2bba383d9652c0900e6efb24f30ee5e5e30c37c55c",
+      "source_bundle_sha256": "3156738185be5f3e07f3be6b73e58311884efd8001740603db6351a8f9a09381",
+      "payload_sha256": "0140cc45e32c309499460e455178fc7469512d69ca08023b98837c3faff1c8d9",
+      "response_sha256": "021342e416005c005d7d65390db80bb700fdb0f150e7160240a4e81c0044d407",
+      "schema_sha256": "57e4bced7614ac8e508322807b070e948d53e2ce80033de227b253efcbcff0e6",
+      "group_corrections": [],
+      "logical_requests": 1,
+      "attempts": 1,
+      "transport_retries": 0,
+      "stages": [
+        {
+          "stage": "extract",
+          "prompt_version": "jd-ir-extract/1.3",
+          "prompt_sha256": "25c991af0fc2bbcd5455cc3362ef6e6d13e07f6ed46010dc9870d5d5ac2ad037",
+          "config_sha256": "c7cbe80d7203e6c8e6864d2bba383d9652c0900e6efb24f30ee5e5e30c37c55c",
+          "attempts": 1,
+          "provider_requests": 1,
+          "response_sha256": "021342e416005c005d7d65390db80bb700fdb0f150e7160240a4e81c0044d407"
+        }
+      ],
+      "repair_diff": null
+    },
+    "policy_draft": {
+      "attempts": 1,
+      "provider_requests": 1,
+      "prompt_version": "policy-v2-draft-build/1.6",
+      "prompt_sha256": "f3f3cb6eba9f43e75212d4d1fc68c5ccc56b7f953d620f9e14d2da12cfac60e9",
+      "config_sha256": "66c7dfa50101510701885c4f1f4d573c44e91cb80b0bf04f072099f4997b691c",
+      "schema_sha256": "72bb9eb3a5a5d44021dee5c8fb0f105212a2febf9f3ce14aef7cb7dca4f55170",
+      "payload_sha256": "6f89e93dfee306c96ad0b3e0a537a8791a293b4c913548f7738a9534e357098d",
+      "response_sha256": "9955e4c2134220989a78d8e16d13bddc0c56a2e15efa3b3391fb0178fec558fc"
+    },
+    "logical_requests": 2,
+    "jd_ir_ref": {
+      "ir_id": "IR-A835972827F3",
+      "ir_sha256": "580d5452ef3b4227a86b6687b5f8075dd0175587209d401dbb42863a29e01e58"
+    },
+    "draft_sha256": "5034e5fb67e0152a386f315fdaba90a59d380583a9ce23fcb266c0d3dd101cb1",
+    "issues_count": 6,
+    "criteria_count": 15,
+    "issue_counts": {
+      "business": 0,
+      "system": 0,
+      "guidance": 6
+    },
+    "merged_issues": [],
+    "filled_interview_evidence": []
+  }
+}

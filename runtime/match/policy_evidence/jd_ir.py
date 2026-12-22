@@ -22,7 +22,7 @@ from .policy_v2_issues import correct_comparator, correct_independent_requiremen
 from .source import contains_sensitive_text, prepare_source_bundle
 
 JD_IR_SCHEMA_VERSION = "match-jd-ir/1.0"
-JD_IR_PROMPT_VERSION = "jd-ir-extract/1.2"
+JD_IR_PROMPT_VERSION = "jd-ir-extract/1.3"
 
 JD_IR_TASK = (
     "你只拆解 JD 和岗位画像的原文，不生成 Policy。clauses 是程序建立的覆盖锚点，不是语义单元边界。"
@@ -33,7 +33,10 @@ JD_IR_TASK = (
     "不把团队工作当作个人工作，不把熟悉当精通、参与当主导。保留主体、对象、范围、工具、方式、程度、"
     "领域、条件及例外。明确属于优先章节或原文明示优先才写 preferred；明确必须才写 must；否则填 null。"
     "保留原文肯定/否定方向，禁止条件的谓词和论元应保留被禁止的事实，不改写为正向资质。\n"
-    "拆开可独立核验的动作，同时用 logic_groups 保留有原文依据的 AND/OR 以及嵌套，"
+    "先对每条 JD 原文做语义分析，找出核心诉求与侧重点：若一条描述表达的是递进、手段-目的或同一业务闭环"
+    "（例如‘通过/梳理 AAA，做到 BBB，完成/达到/提高 CCC’），应保留为一个聚焦核心目标 CCC 的语义单元，"
+    "不要机械按标点或动词拆成 2～3 个零碎单元；仅当同一条里并列了彼此独立、可单独核验的要求时"
+    "（如学历与专业、经验年限与资格证、互不相关的两个业务领域）才拆开，同时用 logic_groups 保留有原文依据的 AND/OR 以及嵌套，"
     "member_refs 可引用语义单元或其他组。不要按标点制造 AND，不扁平化嵌套。"
     "共享限定写在对应组的 qualifiers/conditions，不能将共同年限变成两个累计门槛。"
     "每个 numbers 元素用 operator、value、upper_value、unit、scope 保留比较符、数值、单位、范围和作用域，"

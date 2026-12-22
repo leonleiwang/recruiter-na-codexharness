@@ -1,0 +1,15 @@
+{
+  "policy_id": "POL-HR-AI-INTERN",
+  "latest_version": 1,
+  "versions": [
+    {
+      "version": 1,
+      "snapshot_sha256": "9a13ae7e37f7c1ca13690677b5e6e938dd927980911f65178984be7179328323",
+      "role_id": "HR_AI_INTERN",
+      "role_name": "人力AI应用开发实习生",
+      "profile_id": null,
+      "approved_by": "pilot-batch1-approved",
+      "approved_at": "2026-12-22T08:49:46Z"
+    }
+  ]
+}

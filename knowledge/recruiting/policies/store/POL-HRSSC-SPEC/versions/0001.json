@@ -1,0 +1,543 @@
+{
+  "schema_version": "match-policy/2.0",
+  "policy_id": "POL-HRSSC-SPEC",
+  "role_id": "HRSSC_SPEC",
+  "role_name": "HRSSC专员",
+  "profile_id": null,
+  "department": null,
+  "sources": [
+    {
+      "source_id": "SRC-JD-CE8E0FAB7263",
+      "kind": "jd",
+      "content": "岗位职责：\n1、负责日常 SSC 服务项目的交付，确保交付质量，保证交付的及时性和准确性，包括但不限于员工入转调离流程、考勤、合同管理、档案管理、各类人事证明办理、员工职称证书管理等；\n2、负责社保公积金、商业保险及相关福利，包括但不限于人事系统数据维护、基础数据收集、变动维护、社保公积金全流程；\n3、了解各类人才政策，负责统筹公司人才政策的运用；\n4、负责日常人力数据分析；\n5、负责解答日常各类人事咨询；\n6、负责梳理和优化流程，规范 SOP，确保交付合规并提升交付效率及满意度；\n7、协助完成团队其他项目性、临时性工作\n\n任职资格：\n1、3年以上日常 SSC 服务项目的交付，确保交付质量，保证交付的及时性和准确性，包括但不限于员工入转调离流程、考勤、合同管理、档案管理、各类人事证明办理、员工职称证书管理等；\n2、多省份社保公积金操作经验；\n3、严谨、细致，具备良好的团队合作精神、和表达能力、具备较强的沟通协调能力、逻辑思维及问题解决和分析能力，最好有千人体量经验",
+      "content_sha256": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+      "source_path": "jd.text"
+    }
+  ],
+  "evidence_guidelines_ref": {
+    "version": "match-evidence-guidelines/1.0",
+    "sha256": "ab0bf0adac91abdc72a96ce5348ed8dc68e867994e341566cec498b402ec3d50"
+  },
+  "version": 1,
+  "state": "frozen",
+  "description": null,
+  "business_challenge": [],
+  "criteria": [
+    {
+      "criterion_id": "CRT-02FBCFDB521D",
+      "name": "日常SSC服务项目交付能力",
+      "definition": "负责日常SSC服务项目的交付，确保交付质量，保证交付的及时性和准确性，覆盖员工入转调离流程、考勤、合同管理、档案管理、各类人事证明办理、员工职称证书管理等；并具备3年以上该等SSC服务项目交付经验。",
+      "dimension": "experience",
+      "level": "must",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "候选人具有日常SSC服务项目交付的过往经历，且可核实的相关经验累计满3年以上",
+          "交付范围至少体现员工入转调离流程、考勤、合同管理、档案管理、人事证明办理或员工职称证书管理等SSC服务事项中的实际操作"
+        ],
+        "partial_rule": "简历仅体现部分SSC服务事项、或相关年限自述不足3年、或仅参与而非交付负责的，视为部分满足；需在面试中追问个人职责、独立完成程度与年限口径。",
+        "contradiction_rule": "原文明确表明候选人无SSC服务项目交付经历，或自述的相关经验与3年以上要求明显不符且无其他可核实经历的，视为不满足。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-CE8E0FAB7263",
+          "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+          "start": 6,
+          "end": 92,
+          "quote": "1、负责日常 SSC 服务项目的交付，确保交付质量，保证交付的及时性和准确性，包括但不限于员工入转调离流程、考勤、合同管理、档案管理、各类人事证明办理、员工职称证书管理等；"
+        },
+        {
+          "source_id": "SRC-JD-CE8E0FAB7263",
+          "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+          "start": 271,
+          "end": 359,
+          "quote": "1、3年以上日常 SSC 服务项目的交付，确保交付质量，保证交付的及时性和准确性，包括但不限于员工入转调离流程、考勤、合同管理、档案管理、各类人事证明办理、员工职称证书管理等；"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-4F2AE2DF2B49",
+      "name": "社保公积金、商业保险及福利管理",
+      "definition": "负责社保公积金、商业保险及相关福利，包括但不限于人事系统数据维护、基础数据收集、变动维护、社保公积金全流程。",
+      "dimension": "capability",
+      "level": "preferred",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "候选人过往经历中涉及社保公积金及商业保险/福利的实际操作",
+          "体现人事系统数据维护、基础数据收集或变动维护等具体动作"
+        ],
+        "partial_rule": "简历仅提及福利或仅提及社保其一、或未体现全流程操作与数据维护的，视为部分满足；需面试追问实际负责范围与独立完成程度。",
+        "contradiction_rule": "原文明确表明候选人未接触社保公积金或相关福利操作工作的，视为不满足。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-CE8E0FAB7263",
+          "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+          "start": 93,
+          "end": 149,
+          "quote": "2、负责社保公积金、商业保险及相关福利，包括但不限于人事系统数据维护、基础数据收集、变动维护、社保公积金全流程；"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-A65DFCE7B06D",
+      "name": "人才政策了解与统筹运用",
+      "definition": "了解各类人才政策，并负责统筹公司人才政策的运用。",
+      "dimension": "capability",
+      "level": "preferred",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "候选人了解人才政策并有在公司层面统筹运用人才政策的实际经历"
+        ],
+        "partial_rule": "简历仅体现对人才政策的了解或仅参与执行而未体现统筹运用的，视为部分满足；需面试追问统筹范围与具体运用成果。",
+        "contradiction_rule": "原文明确表明候选人无人才政策相关经历或不了解人才政策的，视为不满足。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-CE8E0FAB7263",
+          "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+          "start": 150,
+          "end": 175,
+          "quote": "3、了解各类人才政策，负责统筹公司人才政策的运用；"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-7B43170C30CC",
+      "name": "日常人力数据分析",
+      "definition": "负责日常人力数据分析工作。",
+      "dimension": "capability",
+      "level": "preferred",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "候选人过往经历中实际承担过人力数据分析工作"
+        ],
+        "partial_rule": "简历仅体现数据维护或报表整理而未体现分析的，视为部分满足；需面试追问分析内容、工具与产出。",
+        "contradiction_rule": "原文明确表明候选人未从事过人力数据分析工作的，视为不满足。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-CE8E0FAB7263",
+          "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+          "start": 176,
+          "end": 189,
+          "quote": "4、负责日常人力数据分析；"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-9766A1FCE911",
+      "name": "人事咨询解答",
+      "definition": "负责解答日常各类人事咨询。",
+      "dimension": "capability",
+      "level": "preferred",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "候选人过往经历中承担过日常人事咨询的解答工作"
+        ],
+        "partial_rule": "简历仅提及配合或协助解答人事问题而未体现独立解答的，视为部分满足；需面试追问咨询类型与处理量。",
+        "contradiction_rule": "原文明确表明候选人无人事咨询解答经历的，视为不满足。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-CE8E0FAB7263",
+          "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+          "start": 190,
+          "end": 205,
+          "quote": "5、负责解答日常各类人事咨询；"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-D3786DD0E62B",
+      "name": "流程梳理优化与SOP规范",
+      "definition": "负责梳理和优化流程、规范SOP，确保交付合规并提升交付效率及满意度。",
+      "dimension": "capability",
+      "level": "preferred",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "候选人过往经历中主导过流程梳理优化或SOP规范的制定",
+          "体现以合规、交付效率或满意度提升为目标的结果"
+        ],
+        "partial_rule": "简历仅体现参与流程改进或仅有SOP执行而非制定优化的，视为部分满足；需面试追问主导程度与成效口径。",
+        "contradiction_rule": "原文明确表明候选人未参与流程梳理优化或SOP规范工作的，视为不满足。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-CE8E0FAB7263",
+          "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+          "start": 206,
+          "end": 243,
+          "quote": "6、负责梳理和优化流程，规范 SOP，确保交付合规并提升交付效率及满意度；"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-75C3B833010A",
+      "name": "协助团队项目性临时性工作",
+      "definition": "协助完成团队其他项目性、临时性工作。",
+      "dimension": "other",
+      "level": "preferred",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "候选人过往经历中体现配合团队完成项目性或临时性工作的协作经历"
+        ],
+        "partial_rule": "简历仅笼统表述团队协作而未体现具体项目性或临时性工作参与的，视为部分满足；需面试追问具体事项与角色。",
+        "contradiction_rule": "原文明确表明候选人拒绝或无法配合团队临时性工作安排的，视为不满足。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-CE8E0FAB7263",
+          "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+          "start": 244,
+          "end": 263,
+          "quote": "7、协助完成团队其他项目性、临时性工作"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-40205D2D2618",
+      "name": "多省份社保公积金操作经验",
+      "definition": "具备多省份社保公积金操作经验。",
+      "dimension": "experience",
+      "level": "must",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "候选人过往经历中实际在多个省份办理过社保公积金操作"
+        ],
+        "partial_rule": "简历仅体现单一省份社保公积金操作或仅体现多省份政策了解而未实际操作的，视为部分满足；需面试追问办理省份与操作内容。",
+        "contradiction_rule": "原文明确表明候选人仅有单省份社保公积金操作经历且无其他多省份经历的，视为不满足。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-CE8E0FAB7263",
+          "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+          "start": 360,
+          "end": 375,
+          "quote": "2、多省份社保公积金操作经验；"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-5CBF3C5DDAAE",
+      "name": "严谨细致及团队合作、表达沟通、逻辑分析与问题解决能力",
+      "definition": "具备严谨、细致的特质，具备良好的团队合作精神、表达能力、较强的沟通协调能力、逻辑思维及问题解决和分析能力。",
+      "dimension": "trait",
+      "level": "must",
+      "verification_methods": [
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "候选人本人在面试中展现严谨细致、团队合作、表达沟通、逻辑思维及问题解决和分析能力"
+        ],
+        "partial_rule": "面试中仅部分维度有明确行为例证、其余维度缺乏例证的，视为部分满足。",
+        "contradiction_rule": "面试中明确出现与严谨细致或团队合作、沟通协调要求相反的行为例证的，视为不满足。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-CE8E0FAB7263",
+          "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+          "start": 376,
+          "end": 438,
+          "quote": "3、严谨、细致，具备良好的团队合作精神、和表达能力、具备较强的沟通协调能力、逻辑思维及问题解决和分析能力，最好有千人体量经验"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-AFCDF59DCD14",
+      "name": "千人体量经验（偏好）",
+      "definition": "最好有千人体量经验（偏好项，非硬性）。",
+      "dimension": "experience",
+      "level": "preferred",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "候选人过往经历中服务于约千人或以上体量的组织或项目"
+        ],
+        "partial_rule": "简历仅体现数百人体量或体量口径不清的，视为部分满足；需面试追问体量口径与服务范围。",
+        "contradiction_rule": "原文明确表明候选人过往服务体量远低于千人且无相关经历的，视为不满足该偏好项。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-CE8E0FAB7263",
+          "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+          "start": 429,
+          "end": 438,
+          "quote": "最好有千人体量经验"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    }
+  ],
+  "groups": [],
+  "hard_filter_ids": [
+    "CRT-02FBCFDB521D",
+    "CRT-40205D2D2618"
+  ],
+  "red_line_ids": [],
+  "exclusions": [],
+  "build_provenance": {
+    "provider": "bailian",
+    "model_id": "deepseek-v4.1-flash-1017",
+    "model_version": null,
+    "prompt_version": "policy-v2-draft-build/1.6",
+    "source_bundle_sha256": "9b0d6f5272899b5fe5aa5c3217513139d6daae0d2a35c46b21512f4b974a436e",
+    "jd_ir_ref": {
+      "ir_id": "IR-5138BA199378",
+      "ir_sha256": "41ed888cf66d27374440520b515c06789c082af25b8e774c206e6aeabf003682"
+    },
+    "extraction": {
+      "provider": "bailian",
+      "model_id": "deepseek-v4.1-flash-1017",
+      "model_version": null,
+      "prompt_version": "jd-ir-extract/1.3",
+      "prompt_sha256": "25c991af0fc2bbcd5455cc3362ef6e6d13e07f6ed46010dc9870d5d5ac2ad037",
+      "config_sha256": "c7cbe80d7203e6c8e6864d2bba383d9652c0900e6efb24f30ee5e5e30c37c55c",
+      "response_sha256": "cc63a1002a35621f47b739758c9a3f53b16672d67779ba7c70c6d92ebcc210ca",
+      "temperature": null,
+      "thinking_mode": "off",
+      "repair": null
+    },
+    "construction": {
+      "provider": "bailian",
+      "model_id": "deepseek-v4.1-flash-1017",
+      "model_version": null,
+      "prompt_version": "policy-v2-draft-build/1.6",
+      "prompt_sha256": "f3f3cb6eba9f43e75212d4d1fc68c5ccc56b7f953d620f9e14d2da12cfac60e9",
+      "config_sha256": "66c7dfa50101510701885c4f1f4d573c44e91cb80b0bf04f072099f4997b691c",
+      "response_sha256": "df456a6041169a72430dab6753ca54111ef159cb2df6a4ca2e8888dc4f7fa873",
+      "temperature": null,
+      "thinking_mode": "off"
+    },
+    "default_rules_version": "policy-defaults/2.0",
+    "criterion_basis": [
+      {
+        "criterion_id": "CRT-02FBCFDB521D",
+        "requirement_ids": [
+          "REQ-4F38430381CB",
+          "REQ-4C9844D31E95"
+        ],
+        "requirement_kind": "work_experience",
+        "explicit_level": "must",
+        "explicit_hard": true,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_hard"
+      },
+      {
+        "criterion_id": "CRT-4F2AE2DF2B49",
+        "requirement_ids": [
+          "REQ-B796673B42AC"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "preferred",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_preference"
+      },
+      {
+        "criterion_id": "CRT-A65DFCE7B06D",
+        "requirement_ids": [
+          "REQ-A52A3F209137"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "preferred",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_preference"
+      },
+      {
+        "criterion_id": "CRT-7B43170C30CC",
+        "requirement_ids": [
+          "REQ-91CF204663D1"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "preferred",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_preference"
+      },
+      {
+        "criterion_id": "CRT-9766A1FCE911",
+        "requirement_ids": [
+          "REQ-20E2A91BB9B8"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "preferred",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_preference"
+      },
+      {
+        "criterion_id": "CRT-D3786DD0E62B",
+        "requirement_ids": [
+          "REQ-C6D0F2BF859C"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "preferred",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_preference"
+      },
+      {
+        "criterion_id": "CRT-75C3B833010A",
+        "requirement_ids": [
+          "REQ-3FE1DBE68EB3"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "preferred",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_preference"
+      },
+      {
+        "criterion_id": "CRT-40205D2D2618",
+        "requirement_ids": [
+          "REQ-95AD9518D8BD"
+        ],
+        "requirement_kind": "work_experience",
+        "explicit_level": "must",
+        "explicit_hard": true,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_hard"
+      },
+      {
+        "criterion_id": "CRT-5CBF3C5DDAAE",
+        "requirement_ids": [
+          "REQ-5B6760847176"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "must",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_level"
+      },
+      {
+        "criterion_id": "CRT-AFCDF59DCD14",
+        "requirement_ids": [
+          "REQ-78771ED2D8B1"
+        ],
+        "requirement_kind": "work_experience",
+        "explicit_level": "preferred",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_preference"
+      }
+    ],
+    "background_refs": {
+      "description": [],
+      "business_challenge": []
+    },
+    "ir_issue_resolutions": [
+      {
+        "issue_id": "ISS-2F9166CD5AD1",
+        "reason": "第一批钉钉实测试点确认"
+      },
+      {
+        "issue_id": "ISS-FC2F484A5668",
+        "reason": "第一批钉钉实测试点确认"
+      }
+    ]
+  },
+  "approval": {
+    "approval_id": "APR-C603D34743E8",
+    "reviewed_by": "pilot-batch1-approved",
+    "reviewed_at": "2026-12-22T08:49:33Z",
+    "review_kind": "business_approval",
+    "draft_sha256": "f779eaa1d910fb7f95f637507f973e2f64177b5044d27956668ad68bc52afeeb"
+  },
+  "snapshot_sha256": "02f69b1d8b2cded43a57260908ec5848e5b623320a9f47f9589e95b21b7a2a4e"
+}

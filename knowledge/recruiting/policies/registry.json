@@ -35,6 +35,86 @@
         "检验"
       ],
       "default_location": "杭州"
+    },
+    {
+      "policy_id": "POL-HRSSC-SPEC",
+      "version": 1,
+      "profile_ids": [],
+      "titles": [
+        "HRSSC专员",
+        "HRSSC",
+        "人力SSC专员"
+      ],
+      "retrieval_queries": [
+        "HRSSC",
+        "SSC",
+        "社保",
+        "公积金"
+      ],
+      "default_location": ""
+    },
+    {
+      "policy_id": "POL-NGS-TECH-SUPERVISOR",
+      "version": 1,
+      "profile_ids": [],
+      "titles": [
+        "资深二代测序检验技术主管",
+        "资深二代",
+        "二代测序检验技术主管"
+      ],
+      "retrieval_queries": [
+        "二代测序",
+        "NGS",
+        "医学检验",
+        "检验师"
+      ],
+      "default_location": ""
+    },
+    {
+      "policy_id": "POL-DISCIPLINE-OPS",
+      "version": 1,
+      "profile_ids": [],
+      "titles": [
+        "学科运营岗",
+        "学科运营"
+      ],
+      "retrieval_queries": [
+        "学科运营",
+        "医学诊断",
+        "学术"
+      ],
+      "default_location": ""
+    },
+    {
+      "policy_id": "POL-INFECT-PM",
+      "version": 1,
+      "profile_ids": [],
+      "titles": [
+        "感染学科方向产品经理",
+        "感染产品经理"
+      ],
+      "retrieval_queries": [
+        "感染",
+        "产品经理",
+        "IVD"
+      ],
+      "default_location": ""
+    },
+    {
+      "policy_id": "POL-HR-AI-INTERN",
+      "version": 1,
+      "profile_ids": [],
+      "titles": [
+        "人力AI应用开发实习生",
+        "人力AI应用实习生",
+        "AI应用开发实习生"
+      ],
+      "retrieval_queries": [
+        "AI",
+        "数据库",
+        "实习生"
+      ],
+      "default_location": "杭州"
     }
   ]
 }

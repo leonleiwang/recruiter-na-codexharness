@@ -1,0 +1,15 @@
+{
+  "policy_id": "POL-DISCIPLINE-OPS",
+  "latest_version": 1,
+  "versions": [
+    {
+      "version": 1,
+      "snapshot_sha256": "92f5fa4dd4aac12fa12a941ff6050fc15645814d56ea9d4bb4dfd399126d2f17",
+      "role_id": "DISCIPLINE_OPS",
+      "role_name": "学科运营岗",
+      "profile_id": null,
+      "approved_by": "pilot-batch1-approved",
+      "approved_at": "2026-12-22T08:48:26Z"
+    }
+  ]
+}

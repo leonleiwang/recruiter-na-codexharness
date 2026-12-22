@@ -1,0 +1,881 @@
+{
+  "schema_version": "match-policy/2.0",
+  "policy_id": "POL-HR-AI-INTERN",
+  "role_id": "HR_AI_INTERN",
+  "role_name": "人力AI应用开发实习生",
+  "profile_id": null,
+  "department": null,
+  "sources": [
+    {
+      "source_id": "SRC-JD-16317BA2199D",
+      "kind": "jd",
+      "content": "岗位职责：\n1、在专人带教下，协助完成AI项目专属数据库的搭建、字段定义与结构规范；\n2、负责AI项目相关数据的收集、分类、录入、校验，保障数据准确性与结构化；\n3、协助优化数据库存储逻辑，建立规范数据台账，支撑AI项目基础数据管理工作；\n4、依托AI原生思维，协助完成AI项目数据标注、数据清洗、数据预处理等基础工作；\n5、学习使用基础AI工具辅助数据处理，整理AI项目数据相关文档与资料归档；\n6、完成上级安排的与AI数据、数据库管理相关的辅助性工作。\n\n任职要求：\n1、本科及以上在读，25/26届优先，信息管理、数据科学、计算机、人工智能、大数据等信息类相关专业优先，有相关学习意愿者可放宽；\n2、无需相关工作经验，学习能力强、做事细心严谨，有责任心；\n3、具备基础数据库认知，了解数据结构、数据整理核心逻辑；\n4、具备AI原生思维，对AI项目、数据治理有浓厚兴趣，愿意主动学习相关知识；\n5、熟练使用Office办公软件，掌握Excel基础数据处理，会简单数据库操作优先；\n6、工作积极主动，执行力强，愿意在一对一带教下系统学习AI数据与数据库搭建技能；\n7、可稳定实习3个月及以上优先；\n8、实习地点：杭州。",
+      "content_sha256": "3f71c792bbea6887d3dd2399a0d6a8bf0a49e7f7b38572beca1a9b548c920154",
+      "source_path": "jd.text"
+    }
+  ],
+  "evidence_guidelines_ref": {
+    "version": "match-evidence-guidelines/1.0",
+    "sha256": "ab0bf0adac91abdc72a96ce5348ed8dc68e867994e341566cec498b402ec3d50"
+  },
+  "version": 1,
+  "state": "frozen",
+  "description": null,
+  "business_challenge": [],
+  "criteria": [
+    {
+      "criterion_id": "CRT-BCDC289AAECA",
+      "name": "在带教下协助AI项目专属数据库搭建与结构规范",
+      "definition": "在专人带教下，以协助角色参与AI项目专属数据库的搭建、字段定义与结构规范，不要求独立负责。",
+      "dimension": "capability",
+      "level": "preferred",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "体现参与过数据库搭建、字段定义或结构规范设计等数据库建设工作的经历，可为协助角色"
+        ],
+        "partial_rule": "简历仅提及学习数据库课程、了解表结构或参与数据录入而未涉及搭建、字段定义或结构规范者，视为部分证据。",
+        "contradiction_rule": "明确表示从未接触数据库搭建、字段定义或结构规范工作且无相关学习经历，视为反证。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-16317BA2199D",
+          "source_hash": "3f71c792bbea6887d3dd2399a0d6a8bf0a49e7f7b38572beca1a9b548c920154",
+          "start": 6,
+          "end": 42,
+          "quote": "1、在专人带教下，协助完成AI项目专属数据库的搭建、字段定义与结构规范；"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-CC564EB120A0",
+      "name": "AI项目数据的收集、分类、录入与校验",
+      "definition": "负责AI项目相关数据的收集、分类、录入、校验，并保障数据的准确性与结构化。",
+      "dimension": "capability",
+      "level": "preferred",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "体现从事过数据收集、分类、录入或校验中至少一项数据处理工作，并关注数据准确性或结构化"
+        ],
+        "partial_rule": "简历仅列举数据录入等单一环节而未体现准确性校验或结构化要求者，视为部分证据。",
+        "contradiction_rule": "明确表示未处理过任何数据收集、录入或校验工作且无相关经历，视为反证。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-16317BA2199D",
+          "source_hash": "3f71c792bbea6887d3dd2399a0d6a8bf0a49e7f7b38572beca1a9b548c920154",
+          "start": 43,
+          "end": 80,
+          "quote": "2、负责AI项目相关数据的收集、分类、录入、校验，保障数据准确性与结构化；"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-F57A550A1A89",
+      "name": "协助数据库存储逻辑优化与规范数据台账",
+      "definition": "协助优化数据库存储逻辑并建立规范数据台账，以支撑AI项目基础数据管理工作。",
+      "dimension": "capability",
+      "level": "preferred",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "体现参与过数据库存储逻辑优化、数据台账建立，或承担过支撑基础数据管理的数据整理与维护工作"
+        ],
+        "partial_rule": "简历仅提及整理过表格或文档记录，但未体现存储逻辑优化或规范台账者，视为部分证据。",
+        "contradiction_rule": "明确表示从未参与数据库优化或数据台账相关工作且无相关经历，视为反证。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-16317BA2199D",
+          "source_hash": "3f71c792bbea6887d3dd2399a0d6a8bf0a49e7f7b38572beca1a9b548c920154",
+          "start": 81,
+          "end": 119,
+          "quote": "3、协助优化数据库存储逻辑，建立规范数据台账，支撑AI项目基础数据管理工作；"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-392F2EF2455D",
+      "name": "在AI原生思维下协助数据标注、清洗与预处理",
+      "definition": "依托AI原生思维，协助完成AI项目的数据标注、数据清洗、数据预处理等基础工作。",
+      "dimension": "capability",
+      "level": "preferred",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "体现参与过数据标注、数据清洗或数据预处理等基础数据加工工作"
+        ],
+        "partial_rule": "简历仅提及了解AI概念或使用过AI工具，但未体现数据标注、清洗或预处理实际动作者，视为部分证据。",
+        "contradiction_rule": "明确表示从未从事数据标注、清洗或预处理工作且无相关学习实践，视为反证。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-16317BA2199D",
+          "source_hash": "3f71c792bbea6887d3dd2399a0d6a8bf0a49e7f7b38572beca1a9b548c920154",
+          "start": 120,
+          "end": 160,
+          "quote": "4、依托AI原生思维，协助完成AI项目数据标注、数据清洗、数据预处理等基础工作；"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-34132EBF4F85",
+      "name": "学习使用基础AI工具并整理归档数据文档",
+      "definition": "学习使用基础AI工具辅助数据处理，并整理AI项目数据相关文档与资料归档。",
+      "dimension": "capability",
+      "level": "preferred",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "体现整理、归档过项目文档或资料，或体现使用工具辅助处理数据的经历"
+        ],
+        "partial_rule": "简历仅提及有文档整理习惯或了解AI工具，但未体现实际整理归档或工具辅助数据处理者，视为部分证据。",
+        "contradiction_rule": "明确表示从未整理归档资料且无工具辅助数据处理经历，视为反证。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-16317BA2199D",
+          "source_hash": "3f71c792bbea6887d3dd2399a0d6a8bf0a49e7f7b38572beca1a9b548c920154",
+          "start": 161,
+          "end": 198,
+          "quote": "5、学习使用基础AI工具辅助数据处理，整理AI项目数据相关文档与资料归档；"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-F6C5FBCA050C",
+      "name": "完成上级安排的AI数据与数据库辅助性工作",
+      "definition": "完成上级安排的、与AI数据及数据库管理相关的辅助性工作。",
+      "dimension": "other",
+      "level": "preferred",
+      "verification_methods": [
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "在面试中确认愿意接受并完成上级安排的AI数据与数据库管理相关辅助性任务"
+        ],
+        "partial_rule": "面试中表达配合意愿但未明确接受辅助性任务安排者，视为部分证据。",
+        "contradiction_rule": "明确表示不接受上级安排的辅助性工作，视为反证。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-16317BA2199D",
+          "source_hash": "3f71c792bbea6887d3dd2399a0d6a8bf0a49e7f7b38572beca1a9b548c920154",
+          "start": 199,
+          "end": 228,
+          "quote": "6、完成上级安排的与AI数据、数据库管理相关的辅助性工作。"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-2556F511553F",
+      "name": "本科及以上在读",
+      "definition": "本科及以上在读，25/26届优先；有相关学习意愿者可放宽专业要求（放宽范围见待澄清事项）。",
+      "dimension": "qualification",
+      "level": "must",
+      "verification_methods": [
+        "resume",
+        "document",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "体现为本科及以上在读学历状态，可附毕业届别信息"
+        ],
+        "partial_rule": "简历仅提及本科院校但未明确在读状态或可确认毕业届别者，视为部分证据。",
+        "contradiction_rule": "明确为本科以下学历或已明确不再在读且无本科及以上在读状态，视为反证。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-16317BA2199D",
+          "source_hash": "3f71c792bbea6887d3dd2399a0d6a8bf0a49e7f7b38572beca1a9b548c920154",
+          "start": 236,
+          "end": 300,
+          "quote": "1、本科及以上在读，25/26届优先，信息管理、数据科学、计算机、人工智能、大数据等信息类相关专业优先，有相关学习意愿者可放宽；"
+        }
+      ],
+      "group_id": "GRP-E907B9F2E33A",
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-70733A24002E",
+      "name": "信息类专业优先",
+      "definition": "信息管理、数据科学、计算机、人工智能、大数据等信息类相关专业优先；有相关学习意愿者可放宽。",
+      "dimension": "qualification",
+      "level": "preferred",
+      "verification_methods": [
+        "resume",
+        "document"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "体现就读于信息管理、数据科学、计算机、人工智能、大数据等信息类相关专业"
+        ],
+        "partial_rule": "简历显示为相近但非列举的信息类专业，或未写明专业但有信息类学习经历者，视为部分证据。",
+        "contradiction_rule": "明确就读专业与信息类无关且无相关学习经历，视为不符合优先条件。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-16317BA2199D",
+          "source_hash": "3f71c792bbea6887d3dd2399a0d6a8bf0a49e7f7b38572beca1a9b548c920154",
+          "start": 236,
+          "end": 300,
+          "quote": "1、本科及以上在读，25/26届优先，信息管理、数据科学、计算机、人工智能、大数据等信息类相关专业优先，有相关学习意愿者可放宽；"
+        }
+      ],
+      "group_id": "GRP-E907B9F2E33A",
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-E68B37F61C6D",
+      "name": "学习能力强、细心严谨、有责任心",
+      "definition": "具备学习能力强、做事细心严谨、有责任心的素质。",
+      "dimension": "trait",
+      "level": "must",
+      "verification_methods": [
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "在面试中通过具体事例确认学习能力、细心严谨与责任心"
+        ],
+        "partial_rule": "面试中仅笼统自评或仅体现其中部分素质者，视为部分证据。",
+        "contradiction_rule": "面试中明确表现出对细致严谨或责任心要求的抵触且无反例，视为反证。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-16317BA2199D",
+          "source_hash": "3f71c792bbea6887d3dd2399a0d6a8bf0a49e7f7b38572beca1a9b548c920154",
+          "start": 301,
+          "end": 330,
+          "quote": "2、无需相关工作经验，学习能力强、做事细心严谨，有责任心；"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-2276C006B13B",
+      "name": "无需相关工作经验",
+      "definition": "该岗位不要求相关工作经验。",
+      "dimension": "experience",
+      "level": "must",
+      "verification_methods": [
+        "resume"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "简历是否显示相关工作经验仅作为背景信息，不作为淘汰依据"
+        ],
+        "partial_rule": "无相关经验属符合要求，不构成部分证据。",
+        "contradiction_rule": "原文未设定与无经验相反的要求，不适用反证。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-16317BA2199D",
+          "source_hash": "3f71c792bbea6887d3dd2399a0d6a8bf0a49e7f7b38572beca1a9b548c920154",
+          "start": 301,
+          "end": 330,
+          "quote": "2、无需相关工作经验，学习能力强、做事细心严谨，有责任心；"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-756BA05B5E62",
+      "name": "基础数据库认知与数据结构逻辑",
+      "definition": "具备基础数据库认知，了解数据结构、数据整理的核心逻辑（基础水平，不要求精通）。",
+      "dimension": "capability",
+      "level": "must",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "体现具备基础数据库认知，并了解数据结构或数据整理的核心逻辑"
+        ],
+        "partial_rule": "简历或面试仅体现其中数据库认知或数据结构逻辑之一，或仅为课堂了解者，视为部分证据。",
+        "contradiction_rule": "明确表示不了解数据库基本概念与数据结构逻辑，视为反证。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-16317BA2199D",
+          "source_hash": "3f71c792bbea6887d3dd2399a0d6a8bf0a49e7f7b38572beca1a9b548c920154",
+          "start": 331,
+          "end": 359,
+          "quote": "3、具备基础数据库认知，了解数据结构、数据整理核心逻辑；"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-AD97023B53A3",
+      "name": "AI原生思维与AI项目、数据治理兴趣",
+      "definition": "具备AI原生思维，对AI项目、数据治理有浓厚兴趣，并愿意主动学习相关知识。",
+      "dimension": "capability",
+      "level": "must",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "体现对AI项目或数据治理的兴趣，并有主动学习相关知识的行为"
+        ],
+        "partial_rule": "仅表示有兴趣但无主动学习或实践体现者，视为部分证据。",
+        "contradiction_rule": "明确表示对AI项目与数据治理无兴趣且不愿学习，视为反证。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-16317BA2199D",
+          "source_hash": "3f71c792bbea6887d3dd2399a0d6a8bf0a49e7f7b38572beca1a9b548c920154",
+          "start": 360,
+          "end": 398,
+          "quote": "4、具备AI原生思维，对AI项目、数据治理有浓厚兴趣，愿意主动学习相关知识；"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-27291013FE06",
+      "name": "熟练使用Office并掌握Excel基础数据处理",
+      "definition": "熟练使用Office办公软件，并掌握Excel基础数据处理。",
+      "dimension": "capability",
+      "level": "must",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "体现熟练使用Office办公软件，并能用Excel进行基础数据处理"
+        ],
+        "partial_rule": "仅体现Office一般使用或仅Excel基础操作之一者，视为部分证据。",
+        "contradiction_rule": "明确表示不会使用Office或Excel进行数据处理，视为反证。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-16317BA2199D",
+          "source_hash": "3f71c792bbea6887d3dd2399a0d6a8bf0a49e7f7b38572beca1a9b548c920154",
+          "start": 399,
+          "end": 441,
+          "quote": "5、熟练使用Office办公软件，掌握Excel基础数据处理，会简单数据库操作优先；"
+        }
+      ],
+      "group_id": "GRP-C90BC9CF1532",
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-8D0061BBF0FD",
+      "name": "会简单数据库操作优先",
+      "definition": "会简单数据库操作者优先。",
+      "dimension": "capability",
+      "level": "preferred",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "体现具备简单数据库操作能力，如基础查询或数据维护"
+        ],
+        "partial_rule": "简历仅提及学习过数据库课程但无实际操作体现者，视为部分证据。",
+        "contradiction_rule": "明确表示不会任何数据库操作，视为不符合优先条件。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-16317BA2199D",
+          "source_hash": "3f71c792bbea6887d3dd2399a0d6a8bf0a49e7f7b38572beca1a9b548c920154",
+          "start": 399,
+          "end": 441,
+          "quote": "5、熟练使用Office办公软件，掌握Excel基础数据处理，会简单数据库操作优先；"
+        }
+      ],
+      "group_id": "GRP-C90BC9CF1532",
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-DD8510D9C7F0",
+      "name": "积极主动、执行力强并愿在带教下学习",
+      "definition": "工作积极主动、执行力强，并愿意在一对一带教下系统学习AI数据与数据库搭建技能。",
+      "dimension": "trait",
+      "level": "must",
+      "verification_methods": [
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "在面试中确认工作积极主动、执行力强，并愿意在一对一带教下系统学习"
+        ],
+        "partial_rule": "面试中仅体现部分态度或未明确接受带教学习安排者，视为部分证据。",
+        "contradiction_rule": "明确表示不愿意接受带教学习或拒绝系统学习安排，视为反证。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-16317BA2199D",
+          "source_hash": "3f71c792bbea6887d3dd2399a0d6a8bf0a49e7f7b38572beca1a9b548c920154",
+          "start": 442,
+          "end": 482,
+          "quote": "6、工作积极主动，执行力强，愿意在一对一带教下系统学习AI数据与数据库搭建技能；"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-84578B22AC57",
+      "name": "可稳定实习3个月及以上优先",
+      "definition": "可稳定实习3个月及以上者优先。",
+      "dimension": "experience",
+      "level": "preferred",
+      "verification_methods": [
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "在面试中确认可稳定实习3个月及以上"
+        ],
+        "partial_rule": "面试中仅表达可实习但未明确时长或不足3个月者，视为部分证据。",
+        "contradiction_rule": "明确表示可实习时长不足3个月，视为不符合优先条件。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-16317BA2199D",
+          "source_hash": "3f71c792bbea6887d3dd2399a0d6a8bf0a49e7f7b38572beca1a9b548c920154",
+          "start": 483,
+          "end": 499,
+          "quote": "7、可稳定实习3个月及以上优先；"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-3F31B0AB20B1",
+      "name": "实习地点杭州",
+      "definition": "实习地点为杭州。",
+      "dimension": "other",
+      "level": "must",
+      "verification_methods": [
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "在面试中确认可在杭州实习"
+        ],
+        "partial_rule": "面试中表达需要进一步确认地点者，视为部分证据。",
+        "contradiction_rule": "明确表示无法在杭州实习，视为反证。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-16317BA2199D",
+          "source_hash": "3f71c792bbea6887d3dd2399a0d6a8bf0a49e7f7b38572beca1a9b548c920154",
+          "start": 500,
+          "end": 510,
+          "quote": "8、实习地点：杭州。"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    }
+  ],
+  "groups": [
+    {
+      "group_id": "GRP-E907B9F2E33A",
+      "operator": "and",
+      "criterion_ids": [
+        "CRT-2556F511553F",
+        "CRT-70733A24002E"
+      ],
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-16317BA2199D",
+          "source_hash": "3f71c792bbea6887d3dd2399a0d6a8bf0a49e7f7b38572beca1a9b548c920154",
+          "start": 236,
+          "end": 300,
+          "quote": "1、本科及以上在读，25/26届优先，信息管理、数据科学、计算机、人工智能、大数据等信息类相关专业优先，有相关学习意愿者可放宽；"
+        }
+      ],
+      "rationale": "1、本科及以上在读，25/26届优先，信息管理、数据科学、计算机、人工智能、大数据等信息类相关专业优先，有相关学习意愿者可放宽；"
+    },
+    {
+      "group_id": "GRP-C90BC9CF1532",
+      "operator": "and",
+      "criterion_ids": [
+        "CRT-27291013FE06",
+        "CRT-8D0061BBF0FD"
+      ],
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-16317BA2199D",
+          "source_hash": "3f71c792bbea6887d3dd2399a0d6a8bf0a49e7f7b38572beca1a9b548c920154",
+          "start": 399,
+          "end": 441,
+          "quote": "5、熟练使用Office办公软件，掌握Excel基础数据处理，会简单数据库操作优先；"
+        }
+      ],
+      "rationale": "5、熟练使用Office办公软件，掌握Excel基础数据处理，会简单数据库操作优先；"
+    }
+  ],
+  "hard_filter_ids": [
+    "CRT-2276C006B13B"
+  ],
+  "red_line_ids": [],
+  "exclusions": [],
+  "build_provenance": {
+    "provider": "bailian",
+    "model_id": "deepseek-v4.1-flash-1017",
+    "model_version": null,
+    "prompt_version": "policy-v2-draft-build/1.6",
+    "source_bundle_sha256": "d568af787813822b907ca04872f6bc452a251fb885863dfdba5f279125d3b606",
+    "jd_ir_ref": {
+      "ir_id": "IR-C4D90FA4E1ED",
+      "ir_sha256": "70dc680f5c97649ac5dd953ec8acc939d3dcac054b65a3ab6978069878735e7f"
+    },
+    "extraction": {
+      "provider": "bailian",
+      "model_id": "deepseek-v4.1-flash-1017",
+      "model_version": null,
+      "prompt_version": "jd-ir-extract/1.3",
+      "prompt_sha256": "25c991af0fc2bbcd5455cc3362ef6e6d13e07f6ed46010dc9870d5d5ac2ad037",
+      "config_sha256": "c7cbe80d7203e6c8e6864d2bba383d9652c0900e6efb24f30ee5e5e30c37c55c",
+      "response_sha256": "a3f40505589e00ccfa4a32f740418f7a2838bdd710c667491e8447761e6dfe82",
+      "temperature": null,
+      "thinking_mode": "off",
+      "repair": null
+    },
+    "construction": {
+      "provider": "bailian",
+      "model_id": "deepseek-v4.1-flash-1017",
+      "model_version": null,
+      "prompt_version": "policy-v2-draft-build/1.6",
+      "prompt_sha256": "f3f3cb6eba9f43e75212d4d1fc68c5ccc56b7f953d620f9e14d2da12cfac60e9",
+      "config_sha256": "66c7dfa50101510701885c4f1f4d573c44e91cb80b0bf04f072099f4997b691c",
+      "response_sha256": "d7044f2f137116a7053c594bbeb93b470eb6f34dc16c3002bf2aee1ed65e6a0f",
+      "temperature": null,
+      "thinking_mode": "off"
+    },
+    "default_rules_version": "policy-defaults/2.0",
+    "criterion_basis": [
+      {
+        "criterion_id": "CRT-BCDC289AAECA",
+        "requirement_ids": [
+          "REQ-FCE61D600900"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "preferred",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_preference"
+      },
+      {
+        "criterion_id": "CRT-CC564EB120A0",
+        "requirement_ids": [
+          "REQ-694F4BEC59CC"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "preferred",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_preference"
+      },
+      {
+        "criterion_id": "CRT-F57A550A1A89",
+        "requirement_ids": [
+          "REQ-FF4AC5F3E057"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "preferred",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_preference"
+      },
+      {
+        "criterion_id": "CRT-392F2EF2455D",
+        "requirement_ids": [
+          "REQ-C2492406E36A"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "preferred",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_preference"
+      },
+      {
+        "criterion_id": "CRT-34132EBF4F85",
+        "requirement_ids": [
+          "REQ-3E219C9724FF"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "preferred",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_preference"
+      },
+      {
+        "criterion_id": "CRT-F6C5FBCA050C",
+        "requirement_ids": [
+          "REQ-DE7389D0B6C4"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "preferred",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_preference"
+      },
+      {
+        "criterion_id": "CRT-2556F511553F",
+        "requirement_ids": [
+          "REQ-238140D8BB04"
+        ],
+        "requirement_kind": "education",
+        "explicit_level": "must",
+        "explicit_hard": false,
+        "allows_exception": true,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_exception"
+      },
+      {
+        "criterion_id": "CRT-70733A24002E",
+        "requirement_ids": [
+          "REQ-5737DF53B349"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "preferred",
+        "explicit_hard": false,
+        "allows_exception": true,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_preference"
+      },
+      {
+        "criterion_id": "CRT-E68B37F61C6D",
+        "requirement_ids": [
+          "REQ-796A752BFA6C"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "must",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_level"
+      },
+      {
+        "criterion_id": "CRT-2276C006B13B",
+        "requirement_ids": [
+          "REQ-C60C57F1AAA9"
+        ],
+        "requirement_kind": "work_experience",
+        "explicit_level": "must",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_level"
+      },
+      {
+        "criterion_id": "CRT-756BA05B5E62",
+        "requirement_ids": [
+          "REQ-A3546E335E7F"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "must",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_level"
+      },
+      {
+        "criterion_id": "CRT-AD97023B53A3",
+        "requirement_ids": [
+          "REQ-AB6E3EA562B4"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "must",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_level"
+      },
+      {
+        "criterion_id": "CRT-27291013FE06",
+        "requirement_ids": [
+          "REQ-380A7CCDD575",
+          "REQ-6B1308414CCB"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "must",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_level"
+      },
+      {
+        "criterion_id": "CRT-8D0061BBF0FD",
+        "requirement_ids": [
+          "REQ-FBF78C4B5BE9"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "preferred",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_preference"
+      },
+      {
+        "criterion_id": "CRT-DD8510D9C7F0",
+        "requirement_ids": [
+          "REQ-9CA35264BAB5"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "must",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_level"
+      },
+      {
+        "criterion_id": "CRT-84578B22AC57",
+        "requirement_ids": [
+          "REQ-1D30247611C3"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "preferred",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_preference"
+      },
+      {
+        "criterion_id": "CRT-3F31B0AB20B1",
+        "requirement_ids": [
+          "REQ-5AF5A1B599E7"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "must",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_level"
+      }
+    ],
+    "background_refs": {
+      "description": [],
+      "business_challenge": []
+    },
+    "ir_issue_resolutions": [
+      {
+        "issue_id": "ISS-8F1845CEF6E5",
+        "reason": "第一批钉钉实测试点确认"
+      },
+      {
+        "issue_id": "ISS-A016655C7FB4",
+        "reason": "第一批钉钉实测试点确认"
+      },
+      {
+        "issue_id": "ISS-AF5BB7CE5183",
+        "reason": "第一批钉钉实测试点确认"
+      },
+      {
+        "issue_id": "ISS-7B3A93AC32DB",
+        "reason": "第一批钉钉实测试点确认"
+      }
+    ]
+  },
+  "approval": {
+    "approval_id": "APR-C91A70D4AD07",
+    "reviewed_by": "pilot-batch1-approved",
+    "reviewed_at": "2026-12-22T08:49:46Z",
+    "review_kind": "business_approval",
+    "draft_sha256": "45c192718c82d8ff30029ee496d1f3265a4a68bda58a23be6c48e5f344fb1887"
+  },
+  "snapshot_sha256": "9a13ae7e37f7c1ca13690677b5e6e938dd927980911f65178984be7179328323"
+}

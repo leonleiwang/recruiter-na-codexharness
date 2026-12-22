@@ -1,0 +1,15 @@
+{
+  "policy_id": "POL-NGS-TECH-SUPERVISOR",
+  "latest_version": 1,
+  "versions": [
+    {
+      "version": 1,
+      "snapshot_sha256": "5f53aa1ee0098e6351c9b163c4fb196f1686c9b71e6452fc1ada98b7eb0c2f31",
+      "role_id": "NGS_TECH_SUPERVISOR",
+      "role_name": "资深二代测序检验技术主管",
+      "profile_id": null,
+      "approved_by": "pilot-batch1-approved",
+      "approved_at": "2026-12-22T08:48:14Z"
+    }
+  ]
+}

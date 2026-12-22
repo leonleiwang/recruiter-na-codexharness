@@ -1,0 +1,15 @@
+{
+  "policy_id": "POL-HRSSC-SPEC",
+  "latest_version": 1,
+  "versions": [
+    {
+      "version": 1,
+      "snapshot_sha256": "02f69b1d8b2cded43a57260908ec5848e5b623320a9f47f9589e95b21b7a2a4e",
+      "role_id": "HRSSC_SPEC",
+      "role_name": "HRSSC专员",
+      "profile_id": null,
+      "approved_by": "pilot-batch1-approved",
+      "approved_at": "2026-12-22T08:49:33Z"
+    }
+  ]
+}
