@@ -361,6 +361,8 @@ class HiringDecisionScreeningService:
         # expensive semantic-evidence queue for this turn.
         if pool_limit:
             self.pool_limit = max(1, int(pool_limit))
+        elif intake_source is not None and not (os.environ.get("RECRUITER_SCREEN_POOL_LIMIT") or "").strip():
+            self.pool_limit = 30
         else:
             self.pool_limit = _positive_int_env("RECRUITER_SCREEN_POOL_LIMIT", 12)
         keyword_slots = int(os.environ.get("RECRUITER_SCREEN_KEYWORD_SLOTS") or "2") if keyword_slots is None else keyword_slots
@@ -413,6 +415,22 @@ class HiringDecisionScreeningService:
         if hard_city:
             probe_limit = _positive_int_env("RECRUITER_SCREEN_CITY_PROBE_LIMIT", 200)
             retrieval_limit = max(retrieval_limit, probe_limit)
+
+        # New intake schema scopes candidates strictly by applied position pool.
+        # When no vector index is configured, bypass legacy keyword filtering so
+        # every eligible candidate in the pool reaches semantic policy evaluation.
+        if hasattr(self.resumes, "eligible_candidates") and self.vector_index is None:
+            eligible = list(self.resumes.eligible_candidates())
+            if hard_city:
+                eligible = ([r for r in eligible if _matches_city(r, hard_city)]
+                            + [r for r in eligible if not _matches_city(r, hard_city)])
+            if recall is not None:
+                recall.update(
+                    mode="position_pool_direct",
+                    vector_fallback_reason="VECTOR_INDEX_NOT_CONFIGURED",
+                    pool_candidates=len(eligible),
+                )
+            return eligible[: self.pool_limit]
 
         vector_rows = None
         if route is not None and self.vector_index is None and hasattr(self.resumes,"vectors") and recall is not None:

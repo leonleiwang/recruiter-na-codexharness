@@ -74,8 +74,15 @@ def _workflow_handle(argv: list[str]) -> dict[str, Any]:
     intake_source = None
     if os.environ.get("RECRUITER_INTAKE_SCREENING_ENABLED", "false").lower() == "true":
         from rn.resume_intake.service import configured_store
-        from rn.resume_intake.recruitment import IntakeScreeningSource
-        intake_source = IntakeScreeningSource(configured_store(os.environ), request_repo)
+        from rn.resume_intake.recruitment import IntakeScreeningSource, identify_position_from_jd
+        from rn.resume_screening.decision.policy_model_bridge import FallbackStructuredModel
+
+        def _match_position(jd_text: str, active_positions: list[dict[str, Any]], *, title_hint: str = "") -> dict[str, Any]:
+            return identify_position_from_jd(
+                jd_text, active_positions, model=FallbackStructuredModel.from_env(), title_hint=title_hint,
+            )
+
+        intake_source = IntakeScreeningSource(configured_store(os.environ), request_repo, position_matcher=_match_position)
     workflow = HiringManagerWorkflow(
         request_repo=request_repo,
         profile_repo=profile_repo,

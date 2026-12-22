@@ -11,7 +11,71 @@ from .storage import location, verified_bytes
 
 
 class PositionRequired(ValueError):
-    pass
+    def __init__(self, message="POSITION_REQUIRED", *, candidates=None):
+        super().__init__(message)
+        self.candidates = list(candidates or [])
+
+
+POSITION_MATCH_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "matched_position_ids": {"type": "array", "items": {"type": "integer"}},
+        "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
+        "reason": {"type": "string"},
+    },
+    "required": ["matched_position_ids", "confidence", "reason"],
+    "additionalProperties": False,
+}
+
+
+def identify_position_from_jd(jd_text, active_positions, *, model, title_hint=""):
+    """Ask the LLM which active database position(s) match an incoming JD."""
+    if not active_positions or not (str(jd_text or "").strip() or str(title_hint or "").strip()):
+        return {"matched_position_ids": [], "confidence": "low", "reason": "NO_JD_OR_POSITIONS"}
+    valid_ids = {int(p["id"]) for p in active_positions}
+    payload = {
+        "title_hint": str(title_hint or "").strip(),
+        "jd_text": str(jd_text or "").strip()[:4000],
+        "active_positions": [
+            {"id": int(p["id"]), "position_name": p["position_name"], "app_count": int(p.get("app_count") or 0)}
+            for p in active_positions
+        ],
+    }
+    prompt = (
+        "根据输入的岗位 JD（及可选标题提示），从活跃岗位列表中判断最匹配的 1 个或多个岗位 ID。"
+        "若同一岗位存在不同时期命名变体可多选；无合适岗位则返回空数组。严格只返回 JSON。"
+    )
+    raw = model.generate(prompt, payload, POSITION_MATCH_SCHEMA, timeout_seconds=45)
+    matched = [int(pid) for pid in (raw.get("matched_position_ids") or []) if int(pid) in valid_ids]
+    matched = list(dict.fromkeys(matched))
+    confidence = str(raw.get("confidence") or "low")
+    if confidence not in ("high", "medium", "low"):
+        confidence = "low"
+    return {"matched_position_ids": matched, "confidence": confidence, "reason": str(raw.get("reason") or "")}
+
+
+def _extract_jd_text(request, policy):
+    jd = request.get("jd")
+    if isinstance(jd, str) and jd.strip():
+        return jd.strip()
+    if isinstance(jd, dict):
+        parts = [str(jd.get(k) or "").strip() for k in ("title", "summary", "responsibilities", "requirements", "text")]
+        if isinstance(jd.get("responsibilities"), list):
+            parts.append("\n".join(str(x) for x in jd["responsibilities"]))
+        if isinstance(jd.get("requirements"), list):
+            parts.append("\n".join(str(x) for x in jd["requirements"]))
+        combined = "\n".join(p for p in parts if p)
+        if combined:
+            return combined
+    payload = request.get("request") or {}
+    if isinstance(payload.get("jd_text"), str) and payload["jd_text"].strip():
+        return payload["jd_text"].strip()
+    if isinstance(policy, dict):
+        sources = policy.get("sources") or []
+        content = "\n\n".join(str(s.get("content") or "") for s in sources if s.get("kind") == "jd").strip()
+        if content:
+            return content
+    return ""
 
 
 def project(ref, facts, source_ref):
@@ -50,6 +114,10 @@ class ScopedResumes:
     def count(self):
         return len(self.rows)
 
+    def eligible_candidates(self, limit=None):
+        rows = [row for row in self.rows.values() if row["candidate_id"] not in self.excluded]
+        return rows if limit is None else rows[:limit]
+
     def search_candidates(self, query, limit=20):
         q = query.casefold().strip()
         rows = []
@@ -86,8 +154,9 @@ class ScopedResumes:
 
 
 class IntakeScreeningSource:
-    def __init__(self, store, requests=None):
+    def __init__(self, store, requests=None, *, position_matcher=None):
         self.store, self.requests = store, requests
+        self.position_matcher = position_matcher
 
     def frozen_policy(self, request, retry=False):
         binding = (request.get("request") or {}).get("intake_snapshot")
@@ -110,14 +179,30 @@ class IntakeScreeningSource:
             title = fields.get("position_title") or request.get("position_title")
             try:
                 pid = fields.get("position_id") or payload.get("position_id")
+                matched_by_llm = False
                 if pid is None:
-                    if not title:
-                        raise PositionRequired("POSITION_REQUIRED")
-                    pid = self.store.position(title, create=False)
+                    if title:
+                        try:
+                            pid = self.store.position(title, create=False)
+                        except (ValueError, ReviewRequired):
+                            pid = None
+                    if pid is None:
+                        if self.position_matcher is None:
+                            raise PositionRequired("POSITION_REQUIRED")
+                        active = self.store.active_positions()
+                        jd_text = _extract_jd_text(request, policy)
+                        match = self.position_matcher(jd_text, active, title_hint=title or "")
+                        matched_ids = list(match.get("matched_position_ids") or [])
+                        if match.get("confidence") == "high" and len(matched_ids) == 1:
+                            pid = int(matched_ids[0])
+                            matched_by_llm = True
+                        else:
+                            suggested = [p for p in active if int(p["id"]) in set(matched_ids)]
+                            raise PositionRequired("请确认实际投递岗位", candidates=suggested)
                 if type(pid) not in (int,str) or not str(pid).isdigit() or int(pid)<1:
                     raise PositionRequired("POSITION_REQUIRED")
                 pid = int(pid)
-                if title and self.store.position(title, create=False) != pid:
+                if title and not matched_by_llm and self.store.position(title, create=False) != pid:
                     raise PositionRequired("POSITION_MISMATCH")
                 months = fields.get("resume_window_months", payload.get("resume_window_months",6))
                 if months == "all":
@@ -125,6 +210,8 @@ class IntakeScreeningSource:
                 task = request["request_id"] + "-" + uuid.uuid4().hex
                 self.store.artifacts.put(policy)
                 key = self.store.freeze(task, pid, datetime.now(timezone.utc), policy_hash, months)
+            except PositionRequired:
+                raise
             except (ValueError, ReviewRequired) as exc:
                 raise PositionRequired("请核对实际投递岗位及时间范围") from exc
             new = {"task_id":task,"key":key,"position_id":str(pid),"policy_sha256":policy_hash,

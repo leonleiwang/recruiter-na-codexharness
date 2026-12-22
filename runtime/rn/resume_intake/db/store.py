@@ -178,6 +178,16 @@ class IntakeStore:
     def position(self, title, *, create=False):
         return self._run(lambda cur: position(cur, title, create=create), ["positions"])
 
+    def active_positions(self):
+        def query(cur):
+            cur.execute(
+                "SELECT p.id, p.position_name, p.normalized_name, p.aliases, "
+                "(SELECT COUNT(*) FROM applications a WHERE a.position_id=p.id AND a.status='RECORDED') AS app_count "
+                "FROM positions p WHERE p.status='ACTIVE' ORDER BY p.id"
+            )
+            return list(cur.fetchall())
+        return self._run(query)
+
     def change_position(self, position_id, *, title=None, aliases=(), active=None):
         def change(cur):
             row = one(cur, "SELECT * FROM positions WHERE id=%s FOR UPDATE", (position_id,))
