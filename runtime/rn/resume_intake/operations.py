@@ -142,7 +142,7 @@ def operate(store, action, *, folder_id=None, queue="file", ids=None, operator=N
                     raise SyncError("OUTSIDE_SCANNED_RANGE")
                 old = one(cur, "SELECT * FROM mailbox_uid_scan WHERE mailbox_id=%s AND folder=%s "
                           "AND uid_validity=%s AND mail_uid=%s FOR UPDATE", (*scope, rid))
-                if old and old["scan_status"] not in ("NO_ATTACHMENT", "FAILED", "SOURCE_MISSING", "OVERSIZE"):
+                if old and old["scan_status"] not in ("NO_ATTACHMENT", "CHANNEL_EXCLUDED", "FAILED", "SOURCE_MISSING", "OVERSIZE"):
                     raise SyncError("ALREADY_HANDED_OFF_OR_BUSY")
                 if apply:
                     if old:

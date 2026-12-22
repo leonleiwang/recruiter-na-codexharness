@@ -14,7 +14,7 @@ from .db.facts import canonical, digest, utc
 from .db.store import insert, one
 from .mail_client import ImapCheckError, ImapTransportError, MessageTooLarge, connect
 from .mail_parser import MailParseError
-from .message import archive, probe
+from .message import DEFAULT_ALLOWED_CHANNELS, archive, probe
 from .pipeline import UID_WINDOW_SIZE, history_cutoff
 from .queue import CLEAR, LEASE, Lease, LostLease, claim, fail, heartbeat
 from .storage import BlobStorageError
@@ -33,11 +33,12 @@ def _upper(client, snapshot):
 
 
 class MailboxRunner:
-    def __init__(self, store, config, *, client_factory=connect, worker="mailbox"):
+    def __init__(self, store, config, *, client_factory=connect, worker="mailbox", allowed_channels=DEFAULT_ALLOWED_CHANNELS):
         self.store = store
         self.config = config
         self.factory = client_factory
         self.worker = worker
+        self.allowed_channels = frozenset(allowed_channels) if allowed_channels is not None else frozenset()
         self.key = folder_key(config.mailbox)
         self.identity = mailbox_identity(config.mailbox)
 
@@ -219,7 +220,7 @@ class MailboxRunner:
                 if actual and utc(actual) != expected:
                     self._quarantine("UID_INTERNALDATE_CHANGED")
                 if task.kind == "scan":
-                    result = probe(client, self.epoch, uid) if actual else None
+                    result = probe(client, self.epoch, uid, allowed_channels=self.allowed_channels) if actual else None
                 else:
                     result = client.fetch_raw(self.epoch, uid, max_bytes=self.config.max_message_bytes) if actual else None
                     if result is not None:
@@ -236,7 +237,12 @@ class MailboxRunner:
                 live()
                 check()
             if task.kind == "scan":
-                outcome = "SOURCE_MISSING" if result is None else "HANDED_OFF" if result else "NO_ATTACHMENT"
+                outcome = (
+                    "SOURCE_MISSING" if result is None
+                    else "CHANNEL_EXCLUDED" if result == "CHANNEL_EXCLUDED"
+                    else "HANDED_OFF" if result
+                    else "NO_ATTACHMENT"
+                )
                 self.store._run(lambda cur: self._handoff(cur, task, outcome))
             elif result is None:
                 fail(self.store, task, "PERMANENT", "SOURCE_MISSING", folder=self.lease)

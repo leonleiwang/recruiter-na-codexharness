@@ -8,8 +8,13 @@ from .db.facts import canonical, utc
 from .recognition.features import _mail_features
 from .mail_client import ImapCheckError, MessageTooLarge
 from .mail_parser import FORMATS, TRANSFER_ENCODINGS, MailParseError, _is_supported_structure
+from .recognition.features import _mail_features
+from .recognition.screening import mail_exclusion_reason
 from .screened_fetch import MAX_HEADER_BYTES, bodystructure_tree, parse_headers
 from .storage import store_attachment
+
+
+DEFAULT_ALLOWED_CHANNELS = frozenset({"boss"})
 
 
 def attached(part):
@@ -20,7 +25,18 @@ def attached(part):
     return part.get_filename() is not None
 
 
-def probe(client, epoch, uid):
+def probe(client, epoch, uid, *, allowed_channels=DEFAULT_ALLOWED_CHANNELS):
+    if allowed_channels:
+        hdr_raw = client.fetch_section(epoch, uid, "HEADER", max_bytes=MAX_HEADER_BYTES)
+        if hdr_raw is None:
+            return None
+        hdr = parse_headers(hdr_raw)
+        sender_obj = hdr.get("From")
+        addresses = getattr(sender_obj, "addresses", ()) if sender_obj else ()
+        sender = addresses[0].addr_spec if addresses else str(sender_obj or "")
+        features = _mail_features({"sender": sender, "subject": str(hdr.get("Subject", ""))}, ())
+        if mail_exclusion_reason(features, frozenset(allowed_channels)):
+            return "CHANNEL_EXCLUDED"
     structure = client.fetch_bodystructure(epoch, uid)
     if structure is None:
         return None

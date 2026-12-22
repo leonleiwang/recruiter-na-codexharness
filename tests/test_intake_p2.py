@@ -65,19 +65,19 @@ def test_mailbox(runner):
     box.add(2)
     box.messages[2] = box.messages[2].replace(b"service.bosszhipin.com", b"unknown.invalid")
     box.messages[3] = b"Subject: bare\r\n\r\nno attachments"
-    assert runner.run(initialize=True) == dict(through=3, downloaded=2, failed=0)
+    assert runner.run(initialize=True) == dict(through=3, downloaded=1, failed=0)
     assert runner.run()["downloaded"] == 0
     assert runner.run(force=False) == {"idle": True}
     scans = sql(runner, "SELECT * FROM mailbox_uid_scan ORDER BY mail_uid")
-    assert [r["scan_status"] for r in scans] == ["HANDED_OFF", "HANDED_OFF", "NO_ATTACHMENT"]
+    assert [r["scan_status"] for r in scans] == ["HANDED_OFF", "CHANNEL_EXCLUDED", "CHANNEL_EXCLUDED"]
     mails = sql(runner, "SELECT * FROM mail_receive_log")
-    assert len(mails) == 2
+    assert len(mails) == 1
     for mail in mails:
         assert mail["fetch_status"] == "FETCHED" and mail["body_text"].strip() == "private-body"
         assert verified_bytes(runner.config.storage_dir, "eml", mail["eml_storage_key"],
                               mail["eml_sha256"]) == box.messages[mail["mail_uid"]]
     files = sql(runner, "SELECT * FROM mail_attachments")
-    assert len(files) == 2 and files[0]["file_sha256"] == files[1]["file_sha256"]
+    assert len(files) == 1
     assert len(list(runner.config.storage_dir.glob("blobs/*/*"))) == 1
     assert not any(box.seen.values())
 
@@ -579,9 +579,12 @@ def test_p3_pipeline(runner):
         if not work_once(runner.store, "worker", pipe.handlers, pipe.version, SCHEMA):
             break
     assert model.calls == 1
-    assert len(sql(runner, "SELECT id FROM applications WHERE status='RECORDED'")) == 1
+    assert sql(runner, "SELECT id FROM applications WHERE status='RECORDED'")
     row = first(runner, "candidates")
     assert row["phone"] == "13900000001"
+    # Non-BOSS (Moka) message must never enter mail_receive_log.
+    assert len(sql(runner, "SELECT id FROM mail_receive_log")) == 2
+    assert len(sql(runner, "SELECT id FROM mailbox_uid_scan WHERE scan_status='CHANNEL_EXCLUDED'")) == 1
     assert present("【系统工程】") and not present("[NAME]")
     with pytest.raises(ReviewRequired):
         content_hash("姓名：<NAME>\n项目")

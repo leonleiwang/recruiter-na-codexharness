@@ -212,7 +212,7 @@ CREATE TABLE mailbox_uid_scan (
   KEY ix_scan_lease (scan_status,lease_expires_at,id),
   KEY ix_mail (mail_id),
   CHECK (failure_kind IN ('TRANSIENT','PERMANENT','AMBIGUOUS','DEPENDENCY','REMOTE_UNKNOWN')),
-  CHECK (scan_status IN ('PENDING','PROBING','NO_ATTACHMENT','HANDED_OFF','SOURCE_MISSING','FAILED','OVERSIZE','QUARANTINED')),
+  CHECK (scan_status IN ('PENDING','PROBING','NO_ATTACHMENT','CHANNEL_EXCLUDED','HANDED_OFF','SOURCE_MISSING','FAILED','OVERSIZE','QUARANTINED')),
   CHECK ((scan_status='HANDED_OFF')=(mail_id IS NOT NULL)),
   CHECK (scan_status<>'PENDING' OR next_retry_at IS NOT NULL),
   CHECK (scan_status<>'PROBING' OR (lease_token IS NOT NULL AND lease_expires_at IS NOT NULL AND worker_id IS NOT NULL AND processing_started_at IS NOT NULL))
