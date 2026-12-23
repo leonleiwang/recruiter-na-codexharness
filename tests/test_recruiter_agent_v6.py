@@ -432,3 +432,109 @@ def test_owner_isolation_and_memory_persistence(tmp_path: Path):
     # Bob's memory does not see Alice's turns
     assert memory.recent_turns("dingtalk:bob", "conv-a", limit=10) == []
     assert len(memory.recent_turns("dingtalk:alice", "conv-a", limit=10)) == 2
+
+
+def test_retry_merges_resorts_unseen_tail_and_preserves_multi_run_evidence(tmp_path: Path):
+    class RetryScreeningService:
+        def __init__(self, trace_root: Path) -> None:
+            self.trace_root = trace_root
+
+        def _write_trace(self, run_dir: Path, recs: list[dict[str, Any]], tag: str) -> None:
+            run_dir.mkdir(parents=True, exist_ok=True)
+            (run_dir / "policy_snapshot.json").write_text(json.dumps({
+                "policy_id": "POL-HRSSC-SPEC",
+                "version": 1,
+                "criteria": [{"criterion_id": "C-SS", "name": "社保公积金实操", "level": "must"}],
+            }, ensure_ascii=False), encoding="utf-8")
+            for c in recs:
+                cdir = run_dir / "candidates" / c["candidate_id"]
+                cdir.mkdir(parents=True, exist_ok=True)
+                (cdir / "review_report.json").write_text(json.dumps({
+                    "assessments": [{
+                        "criterion_id": "C-SS",
+                        "criterion_result": "satisfied",
+                        "evidence_status": "confirmed",
+                        "evidence": [{"quote": f"{tag}:{c['candidate_id']}"}],
+                        "reasoning_summary": f"来自 {tag}",
+                    }]
+                }, ensure_ascii=False), encoding="utf-8")
+                (cdir / "candidate_decision.json").write_text(json.dumps(c, ensure_ascii=False), encoding="utf-8")
+                (cdir / "resume_facts.json").write_text(json.dumps({"candidate_id": c["candidate_id"], "raw_text": tag}, ensure_ascii=False), encoding="utf-8")
+
+        def screen_request(self, request: dict[str, Any], *, retry_only=None) -> dict[str, Any]:
+            if retry_only is None:
+                run1 = self.trace_root / "run-1"
+                recs = [
+                    {"candidate_id": "C1", "name": "甲", "decision": "pass", "readiness": "ready", "matched_tag_count": 3, "needs_verification": [], "summary": {}},
+                    {"candidate_id": "C2", "name": "乙", "decision": "pass", "readiness": "ready", "matched_tag_count": 3, "needs_verification": [], "summary": {}},
+                    {"candidate_id": "C3", "name": "丙", "decision": "pass", "readiness": "ready", "matched_tag_count": 3, "needs_verification": [], "summary": {}},
+                    {"candidate_id": "C4", "name": "丁", "decision": "pass", "readiness": "needs_verification", "matched_tag_count": 1, "needs_verification": [{"item": "社保", "reason": "待核实"}], "summary": {}},
+                ]
+                self._write_trace(run1, recs, "RUN1")
+                return {
+                    "resume_count": 6,
+                    "evaluated_count": 5,
+                    "pass_count": 4,
+                    "reject_count": 1,
+                    "technical_failure_count": 1,
+                    "recommendations": recs,
+                    "failures": [{"candidate_id": "C5", "source_resume_ref": "ref-5"}],
+                    "attempted_candidate_ids": ["C1", "C2", "C3", "C4", "C5"],
+                    "trace_dir": str(run1),
+                }
+            run2 = self.trace_root / "run-2"
+            retried = [
+                {"candidate_id": "C5", "name": "戊", "decision": "pass", "readiness": "ready", "matched_tag_count": 4, "needs_verification": [], "summary": {}},
+            ]
+            self._write_trace(run2, retried, "RUN2")
+            return {
+                "resume_count": 6,
+                "evaluated_count": 1,
+                "pass_count": 1,
+                "reject_count": 0,
+                "technical_failure_count": 0,
+                "recommendations": retried,
+                "failures": [],
+                "attempted_candidate_ids": ["C5"],
+                "trace_dir": str(run2),
+            }
+
+    llm = ScriptedLLM([
+        AgentModelResponse(tool_calls=[ToolCall(id="c1", name="create_or_update_request", arguments={"position_title": "HRSSC专员", "position_id": 1})]),
+        AgentModelResponse(tool_calls=[ToolCall(id="c2", name="start_screening", arguments={})]),
+        AgentModelResponse(content="首批完成"),
+        AgentModelResponse(tool_calls=[ToolCall(id="c3", name="retry_pending_evaluations", arguments={})]),
+        AgentModelResponse(content="重试完成"),
+        AgentModelResponse(tool_calls=[ToolCall(id="c4", name="get_candidate_evidence", arguments={"candidate_refs": ["甲", "戊"]})]),
+        AgentModelResponse(content="两位均有明确证据"),
+    ])
+    wf, repo, _, _, _ = _make_workflow(tmp_path, llm, screening=RetryScreeningService(tmp_path / "retry-traces"))
+    r1 = wf.handle("dingtalk:alice", "筛HRSSC", "conv-r")
+    assert r1["decision_summary"]["technical_failure_count"] == 1
+    assert [c["candidate_id"] for c in r1["candidates"]] == ["C1", "C2", "C3"]
+
+    r2 = wf.handle("dingtalk:alice", "重试未完成的候选人", "conv-r")
+    # Unseen tail re-sorted: stronger retried C5 (matched=4, ready) precedes C4 (matched=1, needs_verification)
+    assert [c["candidate_id"] for c in r2["candidates"]] == ["C5", "C4"]
+    assert "已完成 1 位待重试候选人评估" in r2["message"]
+    assert "已合并至原候选池并重新排序" in r2["message"]
+    assert "共评估 **6** 人" in r2["message"]
+    assert "直接推荐 **4** 人" in r2["message"]
+    assert "待重试" not in r2["message"].split("### 👥")[0].split("本轮筛选总览")[1]
+    assert r2["decision_summary"] == {
+        "evaluated_count": 6,
+        "pass_count": 5,
+        "ready_count": 4,
+        "needs_verification_count": 1,
+        "reject_count": 1,
+        "technical_failure_count": 0,
+    }
+
+    # Evidence Q&A finds BOTH run-1 candidate C1 and run-2 candidate C5
+    wf.handle("dingtalk:alice", "对比甲和戊", "conv-r")
+    ev_msg = json.loads(llm.calls[-1][-1]["content"])
+    quotes = {c["name"]: c["criteria_evidence"][0]["quote"] for c in ev_msg["candidates"]}
+    assert quotes == {"甲": "RUN1:C1", "戊": "RUN2:C5"}
+    req = repo.get_for_owner("dingtalk:alice", r1["request_id"])
+    assert len(req["request"]["trace_dirs"]) == 2
+

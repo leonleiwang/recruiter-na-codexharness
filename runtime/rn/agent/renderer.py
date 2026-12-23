@@ -32,6 +32,7 @@ def render_candidate_batch(
     *,
     download_links: dict[str, str] | None = None,
     include_overview: bool = False,
+    retry_notice: str = "",
 ) -> str:
     req_payload = request.get("request") or {}
     position_title = str(request.get("position_title") or "当前岗位").strip()
@@ -39,6 +40,8 @@ def render_candidate_batch(
     summary = req_payload.get("screening_summary") or {}
 
     blocks: list[str] = []
+    if retry_notice:
+        blocks.append(retry_notice.strip())
     if include_overview and summary:
         blocks.append(render_screening_overview(position_title, summary))
 

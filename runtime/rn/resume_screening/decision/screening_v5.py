@@ -277,7 +277,7 @@ def evaluate_candidate_policy_evidence(
             call_budget=4 if verification_passes == 2 else None,
             text_authorized=True,
             network_authorized=uses_network,
-            timeout_seconds=float(_positive_int_env("RECRUITER_DECISION_TIMEOUT_SECONDS", 30)),
+            timeout_seconds=float(_positive_int_env("RECRUITER_DECISION_TIMEOUT_SECONDS", 70)),
         )
         t0 = time.perf_counter()
         report = review_document(

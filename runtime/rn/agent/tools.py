@@ -914,13 +914,15 @@ class RecruiterToolKit:
         if request is None:
             return {"error": "NO_ACTIVE_REQUEST"}
         req_id = str(request["request_id"])
-        trace_raw = str(request.get("trace_dir") or "").strip()
-        trace_dir = Path(trace_raw) if trace_raw else None
-        policy_defs: dict[str, dict[str, Any]] = {}
-        if trace_dir is not None:
-            snapshot = _read_json(trace_dir / "policy_snapshot.json") or {}
-            policy_defs = {str(c.get("criterion_id") or ""): c for c in (snapshot.get("criteria") or []) if isinstance(c, dict)}
-        extra_reqs = list(((request.get("request") or {}).get("fields") or {}).get("extra_hard_requirements") or [])
+        req_payload = request.get("request") or {}
+        trace_candidates: list[Path] = []
+        seen_traces: set[str] = set()
+        for raw_dir in [request.get("trace_dir"), *reversed(req_payload.get("trace_dirs") or [])]:
+            t_str = str(raw_dir or "").strip()
+            if t_str and t_str not in seen_traces:
+                seen_traces.add(t_str)
+                trace_candidates.append(Path(t_str))
+        extra_reqs = list((req_payload.get("fields") or {}).get("extra_hard_requirements") or [])
 
         results: list[dict[str, Any]] = []
         not_found: list[str] = []
@@ -930,7 +932,18 @@ class RecruiterToolKit:
                 not_found.append(str(ref))
                 continue
             cid = str(target.get("candidate_id") or "")
-            cand_dir = (trace_dir / "candidates" / cid) if trace_dir is not None else None
+            cand_dir: Path | None = None
+            source_trace: Path | None = None
+            for tdir in trace_candidates:
+                candidate_path = tdir / "candidates" / cid
+                if candidate_path.is_dir():
+                    cand_dir = candidate_path
+                    source_trace = tdir
+                    break
+            policy_defs: dict[str, dict[str, Any]] = {}
+            if source_trace is not None:
+                snapshot = _read_json(source_trace / "policy_snapshot.json") or {}
+                policy_defs = {str(c.get("criterion_id") or ""): c for c in (snapshot.get("criteria") or []) if isinstance(c, dict)}
             decision = (_read_json(cand_dir / "candidate_decision.json") if cand_dir else None) or {}
             review = (_read_json(cand_dir / "review_report.json") if cand_dir else None) or {}
             if not review and cand_dir:
@@ -1154,13 +1167,55 @@ class RecruiterToolKit:
         except Exception as exc:
             _diagnose("evaluation_retry_failed", request=req_id, error=str(exc))
             return {"error": "RETRY_FAILED", "message": "重试暂未完成，待核实候选人已保留。"}
-        self._store_evaluations(owner, request, result, append=True)
+        stored = self._store_evaluations(owner, request, result, append=True)
+        old_summary = (request.get("request") or {}).get("screening_summary") or {}
+        merged_ranking = list(stored.get("ranking") or [])
+        ready_count = sum(1 for r in merged_ranking if r.get("readiness") != "needs_verification")
+        needs_verification_count = sum(1 for r in merged_ranking if r.get("readiness") == "needs_verification")
+        pass_count = len(merged_ranking)
+        reject_count = int(old_summary.get("reject_count") or 0) + int(result.get("reject_count") or 0)
+        still_pending = list((stored.get("request") or {}).get("pending_evaluations") or [])
+        merged_summary = {
+            "evaluated_count": pass_count + reject_count,
+            "pass_count": pass_count,
+            "ready_count": ready_count,
+            "needs_verification_count": needs_verification_count,
+            "reject_count": reject_count,
+            "technical_failure_count": len(still_pending),
+        }
+        payload = dict(stored.get("request") or {})
+        payload["screening_summary"] = merged_summary
+        stored = self.requests.update_for_owner(
+            owner, req_id, request=payload, status=stored["status"], event_type="SCREENING_SUMMARY_MERGED"
+        )
+        retried_attempted = len(result.get("attempted_candidate_ids") or []) or len(pending)
+        retried_passed = len(result.get("recommendations") or [])
+        retried_rejected = int(result.get("reject_count") or 0)
+        retried_failed = len(result.get("failures") or [])
+        retry_notice = (
+            f"🔄 **已完成 {retried_attempted} 位待重试候选人评估**"
+            f"（通过 {retried_passed} 人、未通过 {retried_rejected} 人、仍失败 {retried_failed} 人），"
+            "已合并至原候选池并重新排序。"
+        )
         batch = self.requests.next_batch(owner, req_id, 3)
-        latest = self.requests.get_for_owner(owner, req_id) or request
+        latest = self.requests.get_for_owner(owner, req_id) or stored
         links = self._download_links(latest, batch)
-        markdown = render_candidate_batch(latest, batch, download_links=links, include_overview=False)
+        markdown = render_candidate_batch(
+            latest, batch, download_links=links, include_overview=True, retry_notice=retry_notice
+        )
         side_effects["request_id"] = req_id
         side_effects["state"] = latest["status"]
         side_effects["candidates"] = batch
+        side_effects["decision_summary"] = merged_summary
         side_effects["canonical_markdown"] = markdown
-        return {"request_id": req_id, "status": latest["status"], "shown_count": len(batch)}
+        return {
+            "request_id": req_id,
+            "status": latest["status"],
+            "screening_summary": merged_summary,
+            "retried_attempted": retried_attempted,
+            "retried_passed": retried_passed,
+            "retried_rejected": retried_rejected,
+            "retried_failed": retried_failed,
+            "shown_count": len(batch),
+            "note": "完整合并总览、推荐卡片和下载链接已由系统生成，请勿篡改人数或省略下载链接。",
+        }

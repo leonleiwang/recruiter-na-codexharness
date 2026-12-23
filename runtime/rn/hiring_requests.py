@@ -379,20 +379,47 @@ class HiringRequestRepository:
                     raise ValueError("SCREENING_SNAPSHOT_CHANGED")
                 if not append and current["status"] != "SCREENING":
                     raise ValueError("SCREENING_ALREADY_FINISHED")
-            ranking = list(current["ranking"]) if append else []
-            known = {x["candidate_id"] for x in ranking}
+            cursor = int(current.get("recommendation_cursor") or 0) if append else 0
+            old_ranking = list(current["ranking"]) if append else []
+            shown_prefix = old_ranking[:cursor] if append else []
+            unseen_tail = old_ranking[cursor:] if append else []
+            known = {x["candidate_id"] for x in old_ranking}
             for item in recommendations:
                 if item["candidate_id"] not in known:
-                    ranking.append({**item, "recommendation_order": len(ranking) + 1})
+                    unseen_tail.append(dict(item))
                     known.add(item["candidate_id"])
+            if append and unseen_tail:
+                from rn.resume_screening.decision.candidate_decision_v5 import recommendation_order_key
+                unseen_tail = [
+                    item
+                    for _, item in sorted(
+                        enumerate(unseen_tail),
+                        key=lambda pair: recommendation_order_key(pair[1], pair[0]),
+                    )
+                ]
+            ranking = [
+                {**item, "recommendation_order": idx}
+                for idx, item in enumerate([*shown_prefix, *unseen_tail], 1)
+            ]
             payload = dict(current["request"])
+            if trace_dir:
+                if append:
+                    old_dirs = list(payload.get("trace_dirs") or [])
+                    prev_dir = str(current.get("trace_dir") or "").strip()
+                    if prev_dir and prev_dir not in old_dirs:
+                        old_dirs.append(prev_dir)
+                    if trace_dir not in old_dirs:
+                        old_dirs.append(trace_dir)
+                    payload["trace_dirs"] = old_dirs
+                else:
+                    payload["trace_dirs"] = [trace_dir]
             if pending_evaluations is not None:
                 payload["pending_evaluations"] = pending_evaluations
             self._update_owned(conn,
                 """UPDATE recruitment_requests SET ranking_json=?, recommendation_cursor=?,
                    request_json=?, last_screen_resume_count=?, status=?, trace_dir=?, updated_at=?
                    WHERE request_id=? AND owner_staff_id=? AND status!='DELETED'""",
-                (_j(ranking), current["recommendation_cursor"] if append else 0, _j(payload),
+                (_j(ranking), cursor, _j(payload),
                  int(resume_count), "CANDIDATES_READY", trace_dir, _now(), request_id, owner_staff_id),
             )
             self._event(conn, request_id, owner_staff_id, "RECOMMENDATION_SNAPSHOT_CREATED",
