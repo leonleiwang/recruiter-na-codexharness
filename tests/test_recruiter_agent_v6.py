@@ -538,3 +538,40 @@ def test_retry_merges_resorts_unseen_tail_and_preserves_multi_run_evidence(tmp_p
     req = repo.get_for_owner("dingtalk:alice", r1["request_id"])
     assert len(req["request"]["trace_dirs"]) == 2
 
+
+def test_invoke_structured_model_scales_wall_limit_for_fallback_chain():
+    import time
+    import pytest
+    from match.policy_evidence.config import RunConfig, invoke_structured_model
+    from match.policy_evidence.contracts import PolicyEvidenceError
+
+    class SlowModel:
+        uses_network = False
+
+        def __init__(self, max_requests: int, delay: float) -> None:
+            self.max_requests_per_generate = max_requests
+            self._delay = delay
+
+        def generate(self, task, payload, schema, *, timeout_seconds):
+            time.sleep(self._delay)
+            return {"ok": True}
+
+    cfg = RunConfig(
+        provider_id="offline",
+        model_id="test-model",
+        prompt_version="v1",
+        schema_version="s1",
+        timeout_seconds=0.04,
+        max_retries=0,
+    )
+    # 2-model fallback chain: 0.04 < 0.06 < 0.08 -> must succeed without discarding result
+    parsed, meta = invoke_structured_model(SlowModel(2, 0.06), "t", {}, {}, cfg)
+    assert parsed == {"ok": True}
+    assert meta["attempts"] == 1
+
+    # Single model: 0.06 > 0.04 -> must still raise MODEL_TIMEOUT
+    with pytest.raises(PolicyEvidenceError) as exc_info:
+        invoke_structured_model(SlowModel(1, 0.06), "t", {}, {}, cfg)
+    assert exc_info.value.code == "MODEL_TIMEOUT"
+
+

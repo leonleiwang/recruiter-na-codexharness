@@ -150,6 +150,9 @@ def invoke_structured_model(
     last_timeout = False
     started_all = monotonic()
 
+    max_requests = max(1, int(getattr(model, "max_requests_per_generate", 1) or 1))
+    attempt_wall_limit = config.timeout_seconds * max_requests
+
     while attempts < max_attempts:
         attempts += 1
         started = monotonic()
@@ -160,7 +163,7 @@ def invoke_structured_model(
                 deepcopy(schema),
                 timeout_seconds=config.timeout_seconds,
             )
-            if monotonic() - started >= config.timeout_seconds:
+            if monotonic() - started >= attempt_wall_limit:
                 raise TimeoutError("模型调用超过配置超时时间")
         except TimeoutError:
             last_timeout = True
