@@ -279,12 +279,18 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "delete_my_request",
-            "description": "删除当前用户本人的指定招聘需求（仅移除工单入口，不删除简历库数据）。没有明确编号且未明确删除当前需求时不得调用。",
+            "description": "随时取消或删除当前用户本人的招聘工单/需求（仅移除本人需求入口，绝不删除简历库数据）。支持按需求编号、岗位名称或当前聚焦需求执行；action='cancel' 保留记录并标记为已取消，action='delete' 彻底从列表中隐藏。",
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "request_id": {"type": "string", "description": "要删除的需求编号（如 REQ-20261223-XXXX）"},
-                    "delete_current": {"type": "boolean", "description": "仅在用户明确表示删除当前这条需求时设为 true"},
+                    "request_id": {"type": "string", "description": "要取消/删除的需求编号（如 REQ-20261223-XXXX）"},
+                    "position_title": {"type": "string", "description": "要取消/删除的岗位名称（当用户只说“取消 HRSSC 工单”未给编号时填写）"},
+                    "delete_current": {"type": "boolean", "description": "当用户明确说取消/删除当前工单或当前需求（如“取消工单”“不要这个了”“删除当前需求”）时设为 true"},
+                    "action": {
+                        "type": "string",
+                        "enum": ["delete", "cancel"],
+                        "description": "cancel=取消工单（状态置为 CANCELLED，保留历史）；delete=删除工单（从列表隐藏，默认 delete）",
+                    },
                 },
                 "additionalProperties": False,
             },
@@ -1124,26 +1130,93 @@ class RecruiterToolKit:
         owner: str,
         side_effects: dict[str, Any],
         request_id: str = "",
+        position_title: str = "",
         delete_current: bool = False,
+        action: str = "delete",
         **_: Any,
     ) -> dict[str, Any]:
+        act = str(action or "delete").strip().lower()
+        if act not in {"delete", "cancel"}:
+            return {"error": f"INVALID_ACTION:{action}"}
         rid = str(request_id or "").strip().upper()
+        title_q = _normalize_title(position_title)
+        target: dict[str, Any] | None = None
         if rid:
             target = self.requests.get_for_owner(owner, rid)
             if target is None:
                 return {"error": "REQUEST_NOT_FOUND_OR_NOT_OWNED"}
+        elif title_q:
+            active_items = [
+                item for item in self.requests.list_for_owner(owner, limit=50)
+                if item.get("status") not in {"CANCELLED", "CLOSED", "DELETED"}
+            ]
+            matches = [
+                item for item in active_items
+                if title_q in _normalize_title(item.get("position_title"))
+                or _normalize_title(item.get("position_title")) in title_q
+            ]
+            if not matches:
+                return {"error": "REQUEST_NOT_FOUND_BY_TITLE", "position_title": position_title}
+            if len(matches) > 1:
+                return {
+                    "status": "AMBIGUOUS_DELETE_TARGET",
+                    "candidates": [
+                        {
+                            "request_id": m["request_id"],
+                            "position_title": m.get("position_title") or "未命名需求",
+                            "status": m["status"],
+                            "status_label": STATUS_LABELS.get(m["status"], m["status"]),
+                        }
+                        for m in matches
+                    ],
+                    "message": "你有多条同名活跃工单，请指定要取消/删除的需求编号。",
+                }
+            target = matches[0]
         elif delete_current:
-            target = self.requests.focused_for_owner(owner)
+            target = self.requests.focused_for_owner(owner) or self._focused_active(owner)
             if target is None:
                 return {"error": "NO_FOCUSED_REQUEST"}
         else:
-            return {"error": "DELETE_TARGET_REQUIRED", "message": "请指定要删除的需求编号，或明确说删除当前需求。"}
+            active_items = [
+                item for item in self.requests.list_for_owner(owner, limit=20)
+                if item.get("status") not in {"CANCELLED", "CLOSED", "DELETED"}
+            ]
+            return {
+                "error": "DELETE_TARGET_REQUIRED",
+                "active_requests": [
+                    {
+                        "request_id": m["request_id"],
+                        "position_title": m.get("position_title") or "未命名需求",
+                        "status_label": STATUS_LABELS.get(m["status"], m["status"]),
+                    }
+                    for m in active_items
+                ],
+                "message": "请指定要取消/删除的需求编号，或明确说取消/删除当前工单。",
+            }
+
+        if act == "cancel":
+            cancelled = self.requests.update_for_owner(
+                owner,
+                target["request_id"],
+                status="CANCELLED",
+                event_type="REQUEST_CANCELLED",
+            )
+            side_effects["request_id"] = cancelled["request_id"]
+            side_effects["state"] = "CANCELLED"
+            return {
+                "request_id": cancelled["request_id"],
+                "status": "CANCELLED",
+                "action": "cancel",
+                "position_title": cancelled.get("position_title") or "未命名需求",
+            }
+
         self.requests.delete_for_owner(owner, target["request_id"])
         side_effects["request_id"] = target["request_id"]
         side_effects["state"] = "DELETED"
         return {
             "request_id": target["request_id"],
             "status": "DELETED",
+            "action": "delete",
             "position_title": target.get("position_title") or "未命名需求",
         }
 

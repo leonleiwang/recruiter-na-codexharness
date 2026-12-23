@@ -589,3 +589,50 @@ def test_policy_timeout_seconds_floor_and_override(monkeypatch):
     assert _policy_timeout_seconds() == 45.0
 
 
+def test_cancel_and_delete_my_request_in_any_state(tmp_path: Path):
+    llm = ScriptedLLM([
+        # Create and screen request -> REVIEWING_CANDIDATES
+        AgentModelResponse(tool_calls=[ToolCall(id="c1", name="create_or_update_request", arguments={"position_title": "HRSSC专员", "position_id": 1})]),
+        AgentModelResponse(tool_calls=[ToolCall(id="c2", name="start_screening", arguments={})]),
+        AgentModelResponse(content="已开始评审"),
+        # Cancel current request while reviewing
+        AgentModelResponse(tool_calls=[ToolCall(id="c3", name="delete_my_request", arguments={"action": "cancel", "delete_current": True})]),
+        AgentModelResponse(content="已取消当前工单。"),
+    ])
+    wf, repo, _, _, _ = _make_workflow(tmp_path, llm)
+    r1 = wf.handle("dingtalk:alice", "筛HRSSC", "conv-cd")
+    req_id = r1["request_id"]
+    assert r1["state"] == "REVIEWING_CANDIDATES"
+
+    r2 = wf.handle("dingtalk:alice", "取消当前工单", "conv-cd")
+    assert r2["state"] == "CANCELLED"
+    assert repo.get_for_owner("dingtalk:alice", req_id)["status"] == "CANCELLED"
+
+    # Single active match by position_title -> delete hides from list_my_requests
+    r3_llm = ScriptedLLM([
+        AgentModelResponse(tool_calls=[ToolCall(id="c4", name="create_or_update_request", arguments={"position_title": "学科运营岗", "position_id": 2})]),
+        AgentModelResponse(content="已建学科运营岗"),
+        AgentModelResponse(tool_calls=[ToolCall(id="c5", name="delete_my_request", arguments={"action": "delete", "position_title": "学科运营"})]),
+        AgentModelResponse(content="已删除学科运营岗工单"),
+    ])
+    wf2, _, _, _, _ = _make_workflow(tmp_path, r3_llm)
+    r3 = wf2.handle("dingtalk:alice", "招学科运营", "conv-cd2")
+    del_res = wf2.handle("dingtalk:alice", "删除学科运营工单", "conv-cd2")
+    assert del_res["state"] == "DELETED"
+    assert repo.get_for_owner("dingtalk:alice", r3["request_id"]) is None
+
+    # Ambiguous same-title active requests -> must NOT guess
+    a = repo.create("dingtalk:bob", {"status": "JD_READY", "fields": {"position_title": "HRSSC专员"}})
+    b = repo.create("dingtalk:bob", {"status": "JD_READY", "fields": {"position_title": "HRSSC专员"}})
+    amb_llm = ScriptedLLM([
+        AgentModelResponse(tool_calls=[ToolCall(id="c6", name="delete_my_request", arguments={"action": "delete", "position_title": "HRSSC"})]),
+        AgentModelResponse(content="有两条同名工单，请指定编号。"),
+    ])
+    wf3, _, _, _, _ = _make_workflow(tmp_path, amb_llm)
+    wf3.handle("dingtalk:bob", "删除HRSSC工单", "conv-bob")
+    tool_out = json.loads(amb_llm.calls[1][-1]["content"])
+    assert tool_out["status"] == "AMBIGUOUS_DELETE_TARGET"
+    returned_ids = {c["request_id"] for c in tool_out["candidates"]}
+    assert returned_ids == {a["request_id"], b["request_id"]}
+
+
