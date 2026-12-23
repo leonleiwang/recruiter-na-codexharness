@@ -987,7 +987,7 @@ class RecruiterToolKit:
                 {"ordinal": i, "name": display_candidate_name(c), "readiness": c.get("readiness")}
                 for i, c in enumerate(batch, 1)
             ],
-            "note": "完整的多级总览、推荐卡片和下载链接已由系统生成，请勿篡改人数或省略下载链接。",
+            "note": "完整的多级总览、推荐卡片和下载链接已由系统生成，请勿再调用 get_current_batch，也勿篡改人数或省略下载链接。",
         }
 
     def _get_next_candidates(
@@ -1039,11 +1039,12 @@ class RecruiterToolKit:
         if not batch:
             return {"status": request["status"], "request_id": req_id, "shown_count": 0, "message": "目前还没有已推荐候选人。"}
         links = self._download_links(request, batch)
-        markdown = render_candidate_batch(request, batch, download_links=links, include_overview=False)
+        if not side_effects.get("canonical_markdown"):
+            markdown = render_candidate_batch(request, batch, download_links=links, include_overview=True)
+            side_effects["canonical_markdown"] = markdown
         side_effects["request_id"] = req_id
         side_effects["state"] = request["status"]
         side_effects["candidates"] = batch
-        side_effects["canonical_markdown"] = markdown
         return {
             "status": request["status"],
             "request_id": req_id,

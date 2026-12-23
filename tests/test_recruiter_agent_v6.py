@@ -949,4 +949,19 @@ def test_fmt_duration_and_screening_in_progress_guard(tmp_path: Path):
     assert screen.seen_requests == []
 
 
+def test_get_current_batch_preserves_screening_overview_in_same_turn(tmp_path: Path):
+    llm = ScriptedLLM([
+        AgentModelResponse(tool_calls=[ToolCall(id="c1", name="create_or_update_request", arguments={"position_title": "HRSSC专员", "position_id": 1})]),
+        AgentModelResponse(tool_calls=[ToolCall(id="c2", name="start_screening", arguments={})]),
+        # Simulate LLM redundantly calling get_current_batch in the same turn
+        AgentModelResponse(tool_calls=[ToolCall(id="c3", name="get_current_batch", arguments={})]),
+        AgentModelResponse(content="筛选完成"),
+    ])
+    wf, _, _, _, _ = _make_workflow(tmp_path, llm)
+    res = wf.handle("dingtalk:alice", "直接筛HRSSC", "conv-ov")
+    assert "### 📊 HRSSC专员｜本轮筛选总览" in res["message"]
+    assert "直接推荐 **2** 人" in res["message"]
+    assert "[下载个人简历](https://dl.example.test/" in res["message"]
+
+
 
