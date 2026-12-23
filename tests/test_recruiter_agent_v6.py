@@ -575,3 +575,17 @@ def test_invoke_structured_model_scales_wall_limit_for_fallback_chain():
     assert exc_info.value.code == "MODEL_TIMEOUT"
 
 
+def test_policy_timeout_seconds_floor_and_override(monkeypatch):
+    from rn.resume_screening.decision.screening_v5 import _policy_timeout_seconds
+
+    monkeypatch.delenv("RECRUITER_POLICY_TIMEOUT_SECONDS", raising=False)
+    monkeypatch.setenv("RECRUITER_DECISION_TIMEOUT_SECONDS", "30")
+    assert _policy_timeout_seconds() == 70.0
+
+    monkeypatch.setenv("RECRUITER_DECISION_TIMEOUT_SECONDS", "90")
+    assert _policy_timeout_seconds() == 90.0
+
+    monkeypatch.setenv("RECRUITER_POLICY_TIMEOUT_SECONDS", "45")
+    assert _policy_timeout_seconds() == 45.0
+
+

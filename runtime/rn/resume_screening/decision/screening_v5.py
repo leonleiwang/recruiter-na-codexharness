@@ -208,6 +208,19 @@ def _positive_int_env(name: str, default: int) -> int:
     return value if value > 0 else default
 
 
+def _policy_timeout_seconds() -> float:
+    """Policy 2.0 单模型调用超时（秒）：保底 70s，避免旧 .env 中的 30s 误压低。"""
+    explicit = (os.environ.get("RECRUITER_POLICY_TIMEOUT_SECONDS") or "").strip()
+    if explicit:
+        try:
+            value = int(explicit)
+            if value > 0:
+                return float(value)
+        except ValueError:
+            pass
+    return float(max(70, _positive_int_env("RECRUITER_DECISION_TIMEOUT_SECONDS", 70)))
+
+
 def _screening_engine(
     explicit_engine: str | None,
     *,
@@ -277,7 +290,7 @@ def evaluate_candidate_policy_evidence(
             call_budget=4 if verification_passes == 2 else None,
             text_authorized=True,
             network_authorized=uses_network,
-            timeout_seconds=float(_positive_int_env("RECRUITER_DECISION_TIMEOUT_SECONDS", 70)),
+            timeout_seconds=_policy_timeout_seconds(),
         )
         t0 = time.perf_counter()
         report = review_document(
