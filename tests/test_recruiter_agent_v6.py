@@ -636,3 +636,249 @@ def test_cancel_and_delete_my_request_in_any_state(tmp_path: Path):
     assert returned_ids == {a["request_id"], b["request_id"]}
 
 
+def test_display_candidate_name_hides_internal_intake_id():
+    from rn.agent.renderer import display_candidate_name
+
+    assert display_candidate_name({"name": "吴晓林", "candidate_id": "INTAKE-recruiterdev-88"}) == "吴晓林"
+    assert display_candidate_name({"name": "", "candidate_id": "INTAKE-recruiterdev-105"}) == "匿名候选人（#105）"
+    assert display_candidate_name({"name": None, "candidate_id": "INTAKE-recruiterdev-105"}) == "匿名候选人（#105）"
+    assert display_candidate_name({"name": "INTAKE-recruiterdev-105", "candidate_id": "INTAKE-recruiterdev-105"}) == "匿名候选人（#105）"
+    assert display_candidate_name({"name": "", "candidate_id": "CAND-NO-DIGITS"}) == "匿名候选人"
+
+
+def test_browse_position_resumes_distribution_and_hr_allowlist(tmp_path: Path, monkeypatch):
+    class BrowsableIntakeSource(FakeIntakeSource):
+        def browse_position(self, position_id: int, *, months=6):
+            assert position_id == 3
+            return [
+                {"candidate_id": "INTAKE-recruiterdev-105", "name": "", "degree": "本科", "total_work_years": 2.0, "current_position": "行政专员", "location": "杭州", "skills": ["Excel", "接待"], "raw_text": "手机13800138000，负责前台接待"},
+                {"candidate_id": "INTAKE-recruiterdev-106", "name": "张三", "degree": "大专", "total_work_years": 4.0, "current_position": "行政前台", "location": "杭州", "skills": ["Excel", "采购"], "raw_text": "负责行政采购与考勤"},
+                {"candidate_id": "INTAKE-recruiterdev-107", "name": "李四", "degree": "本科", "total_work_years": 6.0, "current_position": "行政主管", "location": "上海", "skills": ["制度建设"], "raw_text": "负责行政制度建设"},
+            ]
+
+    db_path = tmp_path / "requests.sqlite3"
+    repo = HiringRequestRepository(db_path)
+    llm = ScriptedLLM([
+        AgentModelResponse(tool_calls=[ToolCall(id="c1", name="browse_position_resumes", arguments={"position_title": "行政前台", "limit": 2})]),
+        AgentModelResponse(content="共3人，本科2人。"),
+    ])
+    wf = RecruiterAgentWorkflow(
+        request_repo=repo,
+        policy_registry=PolicyRegistry(),
+        screening_service=FakeScreeningService(tmp_path / "traces"),
+        llm_client=llm,
+        memory_store=ConversationMemoryStore(db_path),
+        intake_source=BrowsableIntakeSource(_make_positions()),
+    )
+    monkeypatch.delenv("RECRUITER_HR_ROLE_OWNERS", raising=False)
+    wf.handle("dingtalk:hr1", "先看看行政前台的简历", "conv-b1")
+    out = json.loads(llm.calls[1][-1]["content"])
+    assert out["distribution"]["total_count"] == 3
+    assert out["distribution"]["degree_distribution"]["本科"] == 2
+    assert out["has_more"] is True
+    assert out["previews"][0]["name"] == "匿名候选人（#105）"
+    assert "13800138000" not in json.dumps(out, ensure_ascii=False)
+
+    # Allowlist blocks unauthorized user
+    monkeypatch.setenv("RECRUITER_HR_ROLE_OWNERS", "hr_only")
+    llm_deny = ScriptedLLM([
+        AgentModelResponse(tool_calls=[ToolCall(id="c2", name="browse_position_resumes", arguments={"position_title": "行政前台"})]),
+        AgentModelResponse(content="无权限。"),
+    ])
+    wf_deny = RecruiterAgentWorkflow(
+        request_repo=repo,
+        policy_registry=PolicyRegistry(),
+        screening_service=FakeScreeningService(tmp_path / "traces"),
+        llm_client=llm_deny,
+        memory_store=ConversationMemoryStore(db_path),
+        intake_source=BrowsableIntakeSource(_make_positions()),
+    )
+    wf_deny.handle("dingtalk:regular_user", "看看行政前台简历", "conv-b2")
+    assert json.loads(llm_deny.calls[1][-1]["content"])["error"] == "HR_ROLE_REQUIRED"
+
+
+def test_temp_policy_build_adjust_export_and_rejected_audit(tmp_path: Path, monkeypatch):
+    from rn.agent import temp_policy as tp
+
+    monkeypatch.delenv("RECRUITER_HR_ROLE_OWNERS", raising=False)
+    monkeypatch.setattr(tp, "DEFAULT_EXPORT_ROOT", tmp_path / "exports")
+
+    def fake_build(jd_text, *, position_title, owner_staff_id, model):
+        snap = {
+            "schema_version": "match-policy/2.0",
+            "policy_id": "POL-TMP001",
+            "role_id": "ROLE-TMP001",
+            "role_name": position_title,
+            "version": 1,
+            "state": "frozen",
+            "criteria": [
+                {"criterion_id": "C-EDU", "name": "本科及以上学历", "level": "must"},
+                {"criterion_id": "C-YRS", "name": "3年行政经验", "level": "must"},
+                {"criterion_id": "C-COM", "name": "沟通协调", "level": "preferred"},
+            ],
+            "hard_filter_ids": ["C-EDU", "C-YRS"],
+            "red_line_ids": [],
+            "groups": [],
+            "snapshot_sha256": "0" * 64,
+        }
+        return {"snapshot": snap, "issues": [], "summary": tp.sanitize_policy_summary(snap)}
+
+    monkeypatch.setattr("rn.agent.tools._build_temp_policy", fake_build)
+
+    # Also test rejected candidates audit
+    run_dir = tmp_path / "rej-run"
+    run_dir.mkdir(parents=True, exist_ok=True)
+    (run_dir / "decision_snapshot.json").write_text(json.dumps({
+        "rejected_candidates": [
+            {
+                "candidate_id": "INTAKE-recruiterdev-109",
+                "name": "",
+                "fail_reasons": [{"criterion": "本科及以上学历", "evidence": "大专"}],
+                "veto_items": [],
+            }
+        ]
+    }, ensure_ascii=False), encoding="utf-8")
+
+    db_path = tmp_path / "requests.sqlite3"
+    repo = HiringRequestRepository(db_path)
+    llm = ScriptedLLM([
+        AgentModelResponse(tool_calls=[ToolCall(id="c1", name="build_temp_policy_from_jd", arguments={"jd_text": "本科及以上，3年行政经验，沟通协调", "position_title": "行政前台", "position_id": 3})]),
+        AgentModelResponse(content="已生成临时标准"),
+        AgentModelResponse(tool_calls=[ToolCall(id="c2", name="adjust_temp_policy", arguments={"operations": [
+            {"op": "set_bonus", "criterion": "3年行政经验"},
+            {"op": "add", "criterion": "熟悉钉钉审批", "level": "hard"},
+        ]})]),
+        AgentModelResponse(content="已调整"),
+        AgentModelResponse(tool_calls=[ToolCall(id="c3", name="export_temp_policy_for_review", arguments={})]),
+        AgentModelResponse(content="已导出"),
+        AgentModelResponse(tool_calls=[ToolCall(id="c4", name="list_rejected_candidates", arguments={})]),
+        AgentModelResponse(content="已查淘汰原因"),
+    ])
+    wf = RecruiterAgentWorkflow(
+        request_repo=repo,
+        policy_registry=PolicyRegistry(),
+        screening_service=FakeScreeningService(tmp_path / "traces"),
+        llm_client=llm,
+        memory_store=ConversationMemoryStore(db_path),
+        intake_source=FakeIntakeSource(_make_positions()),
+        policy_builder_model=object(),
+    )
+
+    r1 = wf.handle("dingtalk:hr1", "按这段JD生成临时标准", "conv-tp")
+    req_id = r1["request_id"]
+    out1 = json.loads(llm.calls[1][-1]["content"])
+    assert out1["is_temp_policy"] is True
+    assert set(out1["policy_summary"]["hard_requirements"]) == {"本科及以上学历", "3年行政经验"}
+
+    wf.handle("dingtalk:hr1", "把3年行政经验改成加分项，新增硬门槛熟悉钉钉审批", "conv-tp")
+    out2 = json.loads(llm.calls[3][-1]["content"])
+    assert set(out2["policy_summary"]["hard_requirements"]) == {"本科及以上学历", "熟悉钉钉审批"}
+    assert "3年行政经验" in out2["policy_summary"]["bonus_items"]
+
+    wf.handle("dingtalk:hr1", "保存这套标准供审核", "conv-tp")
+    out3 = json.loads(llm.calls[5][-1]["content"])
+    assert out3["status"] == "EXPORTED_FOR_REVIEW"
+    assert Path(out3["export_path"]).is_file()
+
+    # Attach trace_dir and verify list_rejected_candidates
+    repo.update_for_owner("dingtalk:hr1", req_id, trace_dir=str(run_dir))
+    wf.handle("dingtalk:hr1", "被淘汰的人为什么没过？", "conv-tp")
+    out4 = json.loads(llm.calls[7][-1]["content"])
+    assert out4["rejected_count"] == 1
+    assert out4["rejected_candidates"][0]["name"] == "匿名候选人（#109）"
+    assert out4["rejected_candidates"][0]["fail_reasons"][0]["criterion"] == "本科及以上学历"
+
+
+def test_fetch_headers_batch_sets_and_resets_literal_budget():
+    import imaplib
+    from rn.resume_intake.mail_client import ImapClient
+
+    seen_budgets: list[int] = []
+
+    class FakeSession:
+        def __init__(self, fail: bool = False) -> None:
+            self.literal_budget = 0
+            self.fail = fail
+
+        def response(self, name: str):
+            return (name, [None])
+
+        def uid(self, cmd: str, *args):
+            seen_budgets.append(self.literal_budget)
+            if self.fail:
+                raise imaplib.IMAP4.abort("boom")
+            return ("OK", [(b"1 (UID 10 BODY[HEADER.FIELDS (FROM SUBJECT)] {20}", b"From: hr@example.com"), b")"])
+
+    session = FakeSession()
+    client = ImapClient(session, "INBOX")
+    client._uidvalidity = 42
+    headers = client.fetch_headers_batch(42, [10])
+    assert seen_budgets == [16384]
+    assert session.literal_budget == 0
+    assert headers[10] == b"From: hr@example.com"
+
+    # Budget is still reset to 0 when IMAP raises
+    failing = FakeSession(fail=True)
+    client2 = ImapClient(failing, "INBOX")
+    client2._uidvalidity = 42
+    try:
+        client2.fetch_headers_batch(42, [10, 11])
+    except Exception:
+        pass
+    assert failing.literal_budget == 0
+
+
+def test_adjust_temp_policy_passes_real_policy_v2_validator():
+    from match.policy_evidence.policy_v2 import validate_policy_v2_snapshot
+    from rn.agent.temp_policy import adjust_temp_policy_snapshot
+
+    reg = PolicyRegistry()
+    base = reg.store.load_snapshot("POL-HRSSC-SPEC", version=1)
+    first_name = base["criteria"][0]["name"]
+    second_name = base["criteria"][1]["name"]
+    updated, notes = adjust_temp_policy_snapshot(base, [
+        {"op": "set_bonus", "criterion": first_name},
+        {"op": "set_hard", "criterion": second_name},
+        {"op": "add", "criterion": "熟悉钉钉审批流", "level": "hard"},
+        {"op": "remove", "criterion": base["criteria"][-1]["name"]},
+    ])
+    validated = validate_policy_v2_snapshot(updated, verify_hash=True)
+    assert validated["snapshot_sha256"] == updated["snapshot_sha256"]
+    assert any("新增硬门槛" in n for n in notes)
+    assert any("已移除" in n for n in notes)
+
+
+def test_adjust_temp_policy_rotates_stale_intake_snapshot(tmp_path: Path, monkeypatch):
+    monkeypatch.delenv("RECRUITER_HR_ROLE_OWNERS", raising=False)
+    reg = PolicyRegistry()
+    base = reg.store.load_snapshot("POL-HRSSC-SPEC", version=1)
+    db_path = tmp_path / "requests.sqlite3"
+    repo = HiringRequestRepository(db_path)
+    req = repo.create("dingtalk:hr1", {"status": "REVIEWING_CANDIDATES", "fields": {"position_title": "HRSSC专员"}})
+    payload = dict(req["request"])
+    payload["temp_policy_snapshot"] = base
+    payload["intake_snapshot"] = {"key": "old-snap", "policy_sha256": base["snapshot_sha256"]}
+    repo.update_for_owner("dingtalk:hr1", req["request_id"], request=payload, status="REVIEWING_CANDIDATES")
+
+    llm = ScriptedLLM([
+        AgentModelResponse(tool_calls=[ToolCall(id="c1", name="adjust_temp_policy", arguments={"operations": [
+            {"op": "add", "criterion": "熟悉社保补缴流程", "level": "bonus"},
+        ]})]),
+        AgentModelResponse(content="已调整"),
+    ])
+    wf = RecruiterAgentWorkflow(
+        request_repo=repo,
+        policy_registry=reg,
+        screening_service=FakeScreeningService(tmp_path / "traces"),
+        llm_client=llm,
+        memory_store=ConversationMemoryStore(db_path),
+        intake_source=FakeIntakeSource(_make_positions()),
+    )
+    wf.handle("dingtalk:hr1", "加个加分项：熟悉社保补缴流程", "conv-rot")
+    after = repo.get_for_owner("dingtalk:hr1", req["request_id"])
+    assert after["status"] == "JD_READY"
+    assert "intake_snapshot" not in after["request"]
+    assert after["request"]["intake_snapshot_history"][0]["key"] == "old-snap"
+
+
+

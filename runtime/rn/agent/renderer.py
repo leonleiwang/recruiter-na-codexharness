@@ -1,9 +1,22 @@
 """Deterministic multi-tier recommendation renderer for Recruiter-Na Agent."""
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from rn.hiring_workflow_v5 import _hard_condition_line, _interview_items, _numbered_items
+
+
+def display_candidate_name(item: dict[str, Any]) -> str:
+    """Return human-friendly candidate name without leaking raw internal IDs."""
+    raw_name = str(item.get("name") or "").strip()
+    if raw_name and not raw_name.startswith("INTAKE-"):
+        return raw_name
+    cid = str(item.get("candidate_id") or "").strip()
+    match = re.search(r"(\d+)$", cid)
+    if match:
+        return f"匿名候选人（#{match.group(1)}）"
+    return "匿名候选人"
 
 
 def render_screening_overview(position_title: str, summary: dict[str, Any]) -> str:
@@ -66,7 +79,7 @@ def render_candidate_batch(
     for idx, item in enumerate(batch, 1):
         lines.extend(["---", ""] if idx == 1 else ["", "────────────", ""])
         readiness = "⚠️ 通过（需确认）" if item.get("readiness") == "needs_verification" else "✅ 可直接推荐"
-        lines.append(f"**{idx}. {item.get('name') or item.get('candidate_id')}**｜{readiness}")
+        lines.append(f"**{idx}. {display_candidate_name(item)}**｜{readiness}")
         cand_summary = item.get("summary") or {}
         bits = [
             str(x)

@@ -188,6 +188,46 @@ class IntakeStore:
             return list(cur.fetchall())
         return self._run(query)
 
+    def list_position_candidates(self, position_id: int, *, months: int | None = 6):
+        """Read-only projection of eligible candidates in a position pool (no snapshot created)."""
+        from datetime import timezone
+        now = datetime.now(timezone.utc)
+        start, end = window(now, months)
+
+        def query(cur):
+            sql = pool_query(window_start=start is not None)
+            params = (position_id, end, start) if start is not None else (position_id, end)
+            cur.execute(sql, params)
+            return list(cur.fetchall())
+
+        rows = self._run(query)
+        out = []
+        for row in rows:
+            try:
+                facts = self.artifacts.read(row["fact_sha256"])
+            except Exception:
+                continue
+            out.append({
+                "candidate_id": f"INTAKE-{self.namespace.rsplit('/', 1)[-1]}-{row['candidate_id']}",
+                "resume_id": str(row["resume_id"]),
+                "application_id": str(row["application_id"]),
+                "position_id": str(row["position_id"]),
+                "submitted_at": str(row["submitted_at"] or ""),
+                "name": facts.get("name"),
+                "degree": facts.get("degree"),
+                "total_work_years": float(facts["work_year"]) if facts.get("work_year") is not None else None,
+                "location": facts.get("current_city") or facts.get("expected_city"),
+                "current_position": facts.get("work_position"),
+                "work_experiences": list(facts.get("job_exp_objs") or []),
+                "skills": [
+                    r.get("skill_name") or r.get("name") or r.get("value")
+                    for r in (facts.get("skills_objs") or [])
+                    if isinstance(r, dict) and (r.get("skill_name") or r.get("name") or r.get("value"))
+                ],
+                "raw_text": str(facts.get("raw_text") or ""),
+            })
+        return out
+
     def change_position(self, position_id, *, title=None, aliases=(), active=None):
         def change(cur):
             row = one(cur, "SELECT * FROM positions WHERE id=%s FOR UPDATE", (position_id,))

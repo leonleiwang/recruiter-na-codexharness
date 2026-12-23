@@ -272,6 +272,7 @@ class ImapClient:
         for offset in range(0, len(uids), 50):
             batch = uids[offset:offset + 50]
             self._require_epoch(uidvalidity)
+            self._session.literal_budget = len(batch) * 16384
             try:
                 status, data = self._session.uid(
                     "FETCH", ",".join(map(str, batch)), "(UID BODY.PEEK[HEADER.FIELDS (FROM SUBJECT)])",
@@ -280,6 +281,8 @@ class ImapClient:
                 raise ImapTransportError("IMAP_CONNECTION_LOST") from None
             except imaplib.IMAP4.error:
                 raise ImapCheckError("IMAP_FETCH_HEADER_FAILED") from None
+            finally:
+                self._session.literal_budget = 0
             self._require_epoch(uidvalidity)
             if status != "OK":
                 raise ImapCheckError("IMAP_FETCH_HEADER_FAILED")

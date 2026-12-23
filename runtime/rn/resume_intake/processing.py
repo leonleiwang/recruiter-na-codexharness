@@ -1,5 +1,6 @@
 """P3 stage bindings. Trust verification and parser provider are explicit dependencies."""
 import json
+import os
 import re
 from datetime import datetime, timezone
 
@@ -252,11 +253,16 @@ class Pipeline:
     def response(self, data):
         try:
             source_text = normalize_mineru_markdown(data["text"])
+            raw_timeout = (os.environ.get("RN_INTAKE_STRUCTURED_TIMEOUT_SECONDS") or "").strip()
+            try:
+                timeout_seconds = max(1, int(raw_timeout)) if raw_timeout else 70
+            except ValueError:
+                timeout_seconds = 70
             return extract.extract_structured(
                 source_text,
                 model=self.model,
                 authorized_for_network=self.authorized_for_network,
-                timeout_seconds=45,
+                timeout_seconds=timeout_seconds,
                 max_retries=2,
             )
         except (extract.ExtractionContractError, ProviderInvalidOutput):

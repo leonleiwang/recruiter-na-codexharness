@@ -562,10 +562,21 @@ class HiringDecisionScreeningService:
                     raise ValueError("FROZEN_ROUTE_MISSING")
                 route, policy_snapshot = PolicyRoute.from_dict(saved_route), frozen_policy
             else:
-                resolved = self.policy_registry.resolve(request, profile)
-                if resolved is None:
-                    raise UnsupportedScreeningPolicy()
-                route, policy_snapshot = resolved
+                temp_snap = (request.get("request") or {}).get("temp_policy_snapshot")
+                if isinstance(temp_snap, dict) and temp_snap.get("snapshot_sha256"):
+                    route = PolicyRoute(
+                        policy_id=str(temp_snap["policy_id"]),
+                        version=int(temp_snap.get("version") or 1),
+                        profile_ids=(),
+                        titles=(str(request.get("position_title") or ""),),
+                        retrieval_queries=(),
+                    )
+                    policy_snapshot = temp_snap
+                else:
+                    resolved = self.policy_registry.resolve(request, profile)
+                    if resolved is None:
+                        raise UnsupportedScreeningPolicy()
+                    route, policy_snapshot = resolved
             active_model = None
         else:
             if frozen_policy is None and not supports_inspection_technician(request, profile):

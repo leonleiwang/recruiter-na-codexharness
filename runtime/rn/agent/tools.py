@@ -1,14 +1,22 @@
 """Owner-scoped deterministic business tools for the Recruiter-Na Agent."""
 from __future__ import annotations
 
+from collections import Counter
 import json
+import os
 import re
 import sys
 from pathlib import Path
 from typing import Any
 
 from match.policy_evidence.redactor import redact_text
-from rn.agent.renderer import render_candidate_batch
+from rn.agent.renderer import display_candidate_name, render_candidate_batch
+from rn.agent.temp_policy import (
+    adjust_temp_policy_snapshot,
+    build_temp_policy_from_jd as _build_temp_policy,
+    export_temp_policy,
+    sanitize_policy_summary,
+)
 from rn.hiring_requests import HiringRequestRepository
 from rn.hiring_workflow_v5 import ACTIVE_INPUT_STATUSES, STATUS_LABELS, _latest_batch
 from rn.progress import emit_progress
@@ -45,34 +53,38 @@ def _parse_ordinal_ref(ref: str) -> int | None:
     return None
 
 
+def _is_hr_allowed(owner: str) -> bool:
+    """Optional allowlist for Scenario B pool browsing and temp Policy tools."""
+    raw = (os.environ.get("RECRUITER_HR_ROLE_OWNERS") or "").strip()
+    if not raw:
+        return True
+    allowed = {x.strip().casefold() for x in raw.split(",") if x.strip()}
+    norm_owner = str(owner or "").strip().casefold()
+    bare_owner = norm_owner.removeprefix("dingtalk:")
+    return norm_owner in allowed or bare_owner in allowed
+
+
+def _experience_bucket(years: Any) -> str:
+    if years in (None, ""):
+        return "未知"
+    try:
+        val = float(years)
+    except (TypeError, ValueError):
+        return "未知"
+    if val < 1:
+        return "1年以内/应届"
+    if val < 3:
+        return "1-3年"
+    if val < 5:
+        return "3-5年"
+    if val < 10:
+        return "5-10年"
+    return "10年以上"
+
+
 def _sanitize_policy_summary(snapshot: dict[str, Any]) -> dict[str, Any]:
     """Return hiring-manager-safe plain-language summary of a frozen Policy."""
-    criteria = snapshot.get("criteria") or []
-    hard_ids = set(snapshot.get("hard_filter_ids") or [])
-    red_ids = set(snapshot.get("red_line_ids") or [])
-    hard_items: list[str] = []
-    focus_items: list[str] = []
-    bonus_items: list[str] = []
-    for c in criteria:
-        if not isinstance(c, dict):
-            continue
-        cid = str(c.get("criterion_id") or "")
-        name = str(c.get("name") or "").strip()
-        if not name:
-            continue
-        level = str(c.get("level") or "must")
-        if cid in hard_ids or cid in red_ids:
-            hard_items.append(name)
-        elif level == "preferred":
-            bonus_items.append(name)
-        else:
-            focus_items.append(name)
-    return {
-        "hard_requirements": hard_items,
-        "evaluation_focus": focus_items[:6],
-        "bonus_items": bonus_items[:6],
-        "total_criteria_count": len(criteria),
-    }
+    return sanitize_policy_summary(snapshot)
 
 
 def _match_route_by_titles(registry: PolicyRegistry, titles: list[str]) -> PolicyRoute | None:
@@ -310,6 +322,102 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "browse_position_resumes",
+            "description": "场景 B：在无需 Policy 的情况下，只读浏览指定岗位的简历池整体分布（总人数、学历/年限/常见岗位与技能）以及分页后的脱敏代表简历摘要。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "position_title": {"type": "string", "description": "岗位名称或简称"},
+                    "position_id": {"type": "integer", "description": "已匹配的活跃岗位 ID（如有）"},
+                    "offset": {"type": "integer", "minimum": 0, "description": "分页起始位置，默认 0"},
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 5, "description": "每批返回代表简历数，默认 4"},
+                    "resume_window_months": {
+                        "description": "查看的时间范围（正整数月数或 'all'），默认 6",
+                        "oneOf": [{"type": "integer", "minimum": 1}, {"type": "string", "enum": ["all"]}],
+                    },
+                },
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "build_temp_policy_from_jd",
+            "description": "场景 B：根据 HR 提供的 JD 文本在线编译工单级临时 Policy 2.0，仅绑定当前工单，绝不修改正式冻结 Policy 库。返回人话版筛选标准摘要供 HR 确认或微调。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "jd_text": {"type": "string", "description": "完整或整理后的岗位 JD 文本"},
+                    "position_title": {"type": "string", "description": "岗位名称"},
+                    "position_id": {"type": "integer", "description": "已匹配的活跃岗位 ID（如有）"},
+                    "request_id": {"type": "string", "description": "已有需求编号（可选）"},
+                },
+                "required": ["jd_text"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "adjust_temp_policy",
+            "description": "场景 B：对当前工单的临时 Policy 2.0 做确定性微调（设为硬门槛/重点评估/加分项、移除或新增判据）。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "operations": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "op": {"type": "string", "enum": ["set_hard", "set_focus", "set_bonus", "remove", "add"]},
+                                "criterion": {"type": "string", "description": "判据名称或 ID"},
+                                "level": {"type": "string", "enum": ["hard", "must", "bonus"], "description": "仅 op='add' 时使用"},
+                                "definition": {"type": "string", "description": "仅 op='add' 时可选说明"},
+                            },
+                            "required": ["op", "criterion"],
+                            "additionalProperties": False,
+                        },
+                    },
+                    "request_id": {"type": "string", "description": "需求编号（可选）"},
+                },
+                "required": ["operations"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "export_temp_policy_for_review",
+            "description": "将当前工单验证满意的临时 Policy 2.0 导出到待审核目录，供 HR 后续走正式冻结流程（不直接改正式库）。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "request_id": {"type": "string", "description": "需求编号（可选）"},
+                },
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "list_rejected_candidates",
+            "description": "淘汰复核通道：查询本工单中被硬门槛淘汰的候选人及触发原因，帮助 HR 检查是否标准过严或误杀。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "request_id": {"type": "string", "description": "需求编号（可选）"},
+                },
+                "additionalProperties": False,
+            },
+        },
+    },
 ]
 
 
@@ -326,6 +434,7 @@ class RecruiterToolKit:
         delivery_service: Any | None = None,
         download_service: Any | None = None,
         profile_repo: Any | None = None,
+        policy_builder_model: Any | None = None,
     ) -> None:
         self.requests = request_repo
         self.policy_registry = policy_registry
@@ -334,6 +443,7 @@ class RecruiterToolKit:
         self.delivery = delivery_service
         self.downloads = download_service
         self.profiles = profile_repo
+        self.policy_builder_model = policy_builder_model
 
     def _active_positions(self) -> list[dict[str, Any]]:
         if self.intake_source is None or not hasattr(self.intake_source, "store"):
@@ -468,10 +578,23 @@ class RecruiterToolKit:
         token = str(ref or "").strip()
         if not token:
             return None
-        exact = next((x for x in shown if str(x.get("name") or "").strip() == token or str(x.get("candidate_id") or "") == token), None)
+        exact = next(
+            (
+                x for x in shown
+                if str(x.get("name") or "").strip() == token
+                or display_candidate_name(x) == token
+                or str(x.get("candidate_id") or "") == token
+            ),
+            None,
+        )
         if exact:
             return exact
-        return next((x for x in shown if token in str(x.get("name") or "")), None)
+        if token.startswith("#") and token[1:].isdigit():
+            suffix = token[1:]
+            by_suffix = next((x for x in shown if str(x.get("candidate_id") or "").endswith(f"-{suffix}")), None)
+            if by_suffix:
+                return by_suffix
+        return next((x for x in shown if token in str(x.get("name") or "") or token in display_candidate_name(x)), None)
 
     def _store_evaluations(
         self,
@@ -541,6 +664,11 @@ class RecruiterToolKit:
             "pause_or_resume_request": self._pause_or_resume_request,
             "delete_my_request": self._delete_my_request,
             "retry_pending_evaluations": self._retry_pending_evaluations,
+            "browse_position_resumes": self._browse_position_resumes,
+            "build_temp_policy_from_jd": self._build_temp_policy_from_jd,
+            "adjust_temp_policy": self._adjust_temp_policy,
+            "export_temp_policy_for_review": self._export_temp_policy_for_review,
+            "list_rejected_candidates": self._list_rejected_candidates,
         }
         handler = handlers.get(name)
         if handler is None:
@@ -838,7 +966,7 @@ class RecruiterToolKit:
             "screening_summary": summary,
             "shown_count": len(batch),
             "shown_candidates": [
-                {"ordinal": i, "name": c.get("name"), "readiness": c.get("readiness")}
+                {"ordinal": i, "name": display_candidate_name(c), "readiness": c.get("readiness")}
                 for i, c in enumerate(batch, 1)
             ],
             "note": "完整的多级总览、推荐卡片和下载链接已由系统生成，请勿篡改人数或省略下载链接。",
@@ -983,7 +1111,7 @@ class RecruiterToolKit:
             redacted_excerpt = redact_text(raw_text)["redacted_text"][:2500] if raw_text else ""
             results.append({
                 "ref": str(ref),
-                "name": str(target.get("name") or cid),
+                "name": display_candidate_name(target),
                 "readiness": str(target.get("readiness") or ""),
                 "summary": target.get("summary") or decision.get("candidate_summary") or {},
                 "hard_checks": (decision.get("hard_check_summary") or target.get("hard_check_summary") or {}).get("items") or [],
@@ -1040,7 +1168,7 @@ class RecruiterToolKit:
         return {
             "request_id": req_id,
             "status": selected["status"],
-            "selected_name": str(target.get("name") or target.get("candidate_id")),
+            "selected_name": display_candidate_name(target),
             "resume_delivery_prepared": delivery_ok,
         }
 
@@ -1291,4 +1419,261 @@ class RecruiterToolKit:
             "retried_failed": retried_failed,
             "shown_count": len(batch),
             "note": "完整合并总览、推荐卡片和下载链接已由系统生成，请勿篡改人数或省略下载链接。",
+        }
+
+    def _browse_position_resumes(
+        self,
+        *,
+        owner: str,
+        position_title: str = "",
+        position_id: int | None = None,
+        offset: int = 0,
+        limit: int = 4,
+        resume_window_months: int | str | None = 6,
+        **_: Any,
+    ) -> dict[str, Any]:
+        if not _is_hr_allowed(owner):
+            return {"error": "HR_ROLE_REQUIRED", "message": "当前账号暂无权限直接浏览岗位简历池。"}
+        if self.intake_source is None or not hasattr(self.intake_source, "browse_position"):
+            return {"error": "INTAKE_SOURCE_UNAVAILABLE", "message": "当前环境未开启新版简历池浏览。"}
+        active = self._active_positions()
+        pid = int(position_id) if position_id is not None else None
+        pos_name = str(position_title or "").strip()
+        if pid is None and pos_name:
+            matches = self._match_position_entries(pos_name, active)
+            if len(matches) == 1:
+                pid = int(matches[0]["id"])
+                pos_name = str(matches[0].get("position_name") or pos_name)
+            elif len(matches) > 1:
+                return {
+                    "status": "AMBIGUOUS_POSITION",
+                    "candidate_positions": [
+                        {"position_id": int(p["id"]), "position_name": str(p.get("position_name") or ""), "candidate_count": int(p.get("app_count") or 0)}
+                        for p in matches
+                    ],
+                }
+        if pid is None:
+            return {"error": "POSITION_REQUIRED", "available_positions": [{"position_id": int(p["id"]), "position_name": str(p.get("position_name") or ""), "candidate_count": int(p.get("app_count") or 0)} for p in active]}
+        if not pos_name:
+            hit = next((p for p in active if int(p["id"]) == pid), None)
+            pos_name = str(hit.get("position_name") or "") if hit else f"岗位#{pid}"
+
+        months: int | None = 6
+        if resume_window_months == "all":
+            months = None
+        elif isinstance(resume_window_months, int) and resume_window_months >= 1:
+            months = resume_window_months
+
+        rows = list(self.intake_source.browse_position(pid, months=months) or [])
+        deg_counter = Counter(str(r.get("degree") or "未知") for r in rows)
+        exp_counter = Counter(_experience_bucket(r.get("total_work_years")) for r in rows)
+        pos_counter = Counter(str(r.get("current_position") or "").strip() for r in rows if str(r.get("current_position") or "").strip())
+        skill_counter = Counter(str(s).strip() for r in rows for s in (r.get("skills") or []) if str(s).strip())
+
+        start = max(0, int(offset or 0))
+        page_size = min(5, max(1, int(limit or 4)))
+        page = rows[start: start + page_size]
+        previews = []
+        for idx, r in enumerate(page, start + 1):
+            raw_text = str(r.get("raw_text") or "").strip()
+            snippet = redact_text(raw_text)["redacted_text"][:260] if raw_text else ""
+            previews.append({
+                "index": idx,
+                "name": display_candidate_name(r),
+                "degree": r.get("degree") or "未知",
+                "total_work_years": r.get("total_work_years"),
+                "current_position": r.get("current_position") or "",
+                "location": r.get("location") or "",
+                "skills": list(r.get("skills") or [])[:6],
+                "highlight_excerpt": snippet,
+            })
+
+        return {
+            "position_id": pid,
+            "position_name": pos_name,
+            "window_months": months if months is not None else "all",
+            "distribution": {
+                "total_count": len(rows),
+                "degree_distribution": dict(deg_counter.most_common(6)),
+                "experience_distribution": dict(exp_counter.most_common(6)),
+                "top_positions": [k for k, _ in pos_counter.most_common(5)],
+                "top_skills": [k for k, _ in skill_counter.most_common(8)],
+            },
+            "offset": start,
+            "limit": page_size,
+            "has_more": (start + page_size) < len(rows),
+            "previews": previews,
+        }
+
+    def _build_temp_policy_from_jd(
+        self,
+        *,
+        owner: str,
+        conversation_id: str,
+        side_effects: dict[str, Any],
+        jd_text: str,
+        position_title: str = "",
+        position_id: int | None = None,
+        request_id: str = "",
+        **_: Any,
+    ) -> dict[str, Any]:
+        if not _is_hr_allowed(owner):
+            return {"error": "HR_ROLE_REQUIRED", "message": "当前账号暂无权限在线生成临时 Policy。"}
+        model = self.policy_builder_model
+        if model is None and hasattr(self.screening, "_get_policy_model"):
+            model = self.screening._get_policy_model()
+        if model is None:
+            return {"error": "POLICY_MODEL_UNAVAILABLE"}
+
+        title = str(position_title or "").strip() or "未命名岗位"
+        built = _build_temp_policy(jd_text, position_title=title, owner_staff_id=owner, model=model)
+        snapshot = built["snapshot"]
+
+        rid = str(request_id or "").strip().upper()
+        req = self.requests.get_for_owner(owner, rid) if rid else None
+        if req is None:
+            created = self._create_or_update_request(
+                owner=owner,
+                conversation_id=conversation_id,
+                side_effects=side_effects,
+                position_title=title,
+                position_id=position_id,
+                jd_text=jd_text,
+            )
+            if "error" in created:
+                return created
+            req = self.requests.get_for_owner(owner, created["request_id"])
+            assert req is not None
+
+        payload = dict(req.get("request") or {})
+        payload["temp_policy_snapshot"] = snapshot
+        payload["jd_text"] = str(jd_text).strip()
+        if position_id is not None:
+            payload.setdefault("fields", {})["position_id"] = int(position_id)
+        old_snap = payload.pop("intake_snapshot", None)
+        if old_snap:
+            payload.setdefault("intake_snapshot_history", []).append(old_snap)
+        updated = self.requests.update_for_owner(
+            owner,
+            req["request_id"],
+            request=payload,
+            status="JD_READY",
+            event_type="TEMP_POLICY_BUILT",
+        )
+        self.requests.focus_for_owner(owner, updated["request_id"])
+        side_effects["request_id"] = updated["request_id"]
+        side_effects["state"] = updated["status"]
+        return {
+            "request_id": updated["request_id"],
+            "status": updated["status"],
+            "position_title": updated.get("position_title") or title,
+            "is_temp_policy": True,
+            "policy_summary": built["summary"],
+            "issue_count": len(built["issues"]),
+            "note": "这是本次工单专属的临时 Policy（未修改正式库）。请用人话向 HR 展示硬门槛/重点评估项/加分项，确认或微调后再调用 start_screening。",
+        }
+
+    def _adjust_temp_policy(
+        self,
+        *,
+        owner: str,
+        side_effects: dict[str, Any],
+        operations: list[dict[str, Any]],
+        request_id: str = "",
+        **_: Any,
+    ) -> dict[str, Any]:
+        if not _is_hr_allowed(owner):
+            return {"error": "HR_ROLE_REQUIRED"}
+        req = self._resolve_target_request(owner, request_id)
+        if req is None:
+            return {"error": "NO_ACTIVE_REQUEST"}
+        payload = dict(req.get("request") or {})
+        temp_snap = payload.get("temp_policy_snapshot")
+        if not isinstance(temp_snap, dict):
+            return {"error": "NO_TEMP_POLICY", "message": "当前工单还没有可微调的临时 Policy，请先根据 JD 生成临时标准。"}
+        updated_snap, notes = adjust_temp_policy_snapshot(temp_snap, operations)
+        payload["temp_policy_snapshot"] = updated_snap
+        old_snap = payload.pop("intake_snapshot", None)
+        if old_snap:
+            payload.setdefault("intake_snapshot_history", []).append(old_snap)
+        updated = self.requests.update_for_owner(
+            owner,
+            req["request_id"],
+            request=payload,
+            status="JD_READY",
+            event_type="TEMP_POLICY_ADJUSTED",
+        )
+        side_effects["request_id"] = updated["request_id"]
+        side_effects["state"] = updated["status"]
+        return {
+            "request_id": updated["request_id"],
+            "status": updated["status"],
+            "changes": notes,
+            "policy_summary": sanitize_policy_summary(updated_snap),
+        }
+
+    def _export_temp_policy_for_review(
+        self,
+        *,
+        owner: str,
+        request_id: str = "",
+        **_: Any,
+    ) -> dict[str, Any]:
+        if not _is_hr_allowed(owner):
+            return {"error": "HR_ROLE_REQUIRED"}
+        req = self._resolve_target_request(owner, request_id, allow_selected=True)
+        if req is None:
+            return {"error": "NO_ACTIVE_REQUEST"}
+        payload = req.get("request") or {}
+        temp_snap = payload.get("temp_policy_snapshot")
+        if not isinstance(temp_snap, dict):
+            return {"error": "NO_TEMP_POLICY", "message": "当前工单没有临时 Policy 可导出。"}
+        exported = export_temp_policy(
+            temp_snap,
+            request_id=req["request_id"],
+            owner_staff_id=owner,
+            jd_text=str(payload.get("jd_text") or ""),
+        )
+        return {
+            "request_id": req["request_id"],
+            "status": "EXPORTED_FOR_REVIEW",
+            **exported,
+            "note": "已导出到待审核目录，未直接修改正式冻结 Policy 库。",
+        }
+
+    def _list_rejected_candidates(
+        self,
+        *,
+        owner: str,
+        request_id: str = "",
+        **_: Any,
+    ) -> dict[str, Any]:
+        req = self._resolve_target_request(owner, request_id, allow_selected=True)
+        if req is None:
+            return {"error": "NO_ACTIVE_REQUEST"}
+        req_payload = req.get("request") or {}
+        seen_traces: set[str] = set()
+        rejected_by_id: dict[str, dict[str, Any]] = {}
+        for raw_dir in [*reversed(req_payload.get("trace_dirs") or []), req.get("trace_dir")]:
+            t_str = str(raw_dir or "").strip()
+            if not t_str or t_str in seen_traces:
+                continue
+            seen_traces.add(t_str)
+            snap = _read_json(Path(t_str) / "decision_snapshot.json") or {}
+            for row in (snap.get("rejected_candidates") or []):
+                if not isinstance(row, dict):
+                    continue
+                cid = str(row.get("candidate_id") or "")
+                if not cid or cid in rejected_by_id:
+                    continue
+                rejected_by_id[cid] = {
+                    "name": display_candidate_name(row),
+                    "fail_reasons": list(row.get("fail_reasons") or []),
+                    "veto_items": list(row.get("veto_items") or []),
+                }
+        return {
+            "request_id": req["request_id"],
+            "position_title": req.get("position_title") or "",
+            "rejected_count": len(rejected_by_id),
+            "rejected_candidates": list(rejected_by_id.values()),
         }

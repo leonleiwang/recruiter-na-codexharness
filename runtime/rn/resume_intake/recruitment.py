@@ -158,6 +158,10 @@ class IntakeScreeningSource:
         self.store, self.requests = store, requests
         self.position_matcher = position_matcher
 
+    def browse_position(self, position_id: int, *, months: int | None = 6):
+        """Read-only browsing of a position pool without requiring a frozen Policy."""
+        return self.store.list_position_candidates(int(position_id), months=months)
+
     def frozen_policy(self, request, retry=False):
         binding = (request.get("request") or {}).get("intake_snapshot")
         if not binding or (request.get("status") == "WAITING_HR_SOURCING" and not retry):
