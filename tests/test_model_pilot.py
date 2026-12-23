@@ -129,7 +129,7 @@ def test_decision_pilot_preserves_two_pass_unknown_without_fallback(model_env):
 def test_host_routes_by_verified_owner_and_keeps_voice_transcript_out_of_argv(model_env):
     for name in ("ProfileRepository", "JDRepository", "ResumeRepository", "HiringRequestRepository"):
         model_env.setattr(host_tool, name, object)
-    model_env.setattr(host_tool, "SelectedResumeDeliveryService", lambda _repo: object())
+    model_env.setattr(host_tool, "SelectedResumeDeliveryService", lambda _repo, *, intake_source=None, strict_legacy=False: object())
     model_env.setattr("rn.resume_downloads.from_env", lambda *_: None)
     model_env.setattr(host_tool, "HiringDecisionScreeningService", lambda **kwargs: kwargs["evaluator"])
 
