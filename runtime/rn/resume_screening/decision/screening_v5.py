@@ -208,6 +208,14 @@ def _positive_int_env(name: str, default: int) -> int:
     return value if value > 0 else default
 
 
+def _fmt_duration(seconds: float) -> str:
+    total = max(1, int(round(seconds)))
+    if total < 60:
+        return f"{total}秒"
+    mins, secs = divmod(total, 60)
+    return f"{mins}分{secs}秒" if secs else f"{mins}分钟"
+
+
 def _policy_timeout_seconds() -> float:
     """Policy 2.0 单模型调用超时（秒）：保底 70s，避免旧 .env 中的 30s 误压低。"""
     explicit = (os.environ.get("RECRUITER_POLICY_TIMEOUT_SECONDS") or "").strip()
@@ -723,9 +731,15 @@ class HiringDecisionScreeningService:
                     if failure is not None:
                         failures.append(failure)
                     completed += 1
+                    elapsed_s = time.perf_counter() - screening_started
+                    if completed < len(pool):
+                        eta_s = (elapsed_s / completed) * (len(pool) - completed)
+                        progress_text = f"正在评估候选人 {completed}/{len(pool)}（已用 {_fmt_duration(elapsed_s)}，预计还需约 {_fmt_duration(eta_s)}）…"
+                    else:
+                        progress_text = f"正在评估候选人 {completed}/{len(pool)}（已用 {_fmt_duration(elapsed_s)}），即将生成推荐结果…"
                     emit_progress(
                         "CANDIDATE_DECISION",
-                        f"正在评估候选人 {completed}/{len(pool)}…（本个 {elapsed_ms / 1000:.1f}s）",
+                        progress_text,
                         current=completed, total=len(pool),
                     )
 

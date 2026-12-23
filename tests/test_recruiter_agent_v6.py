@@ -881,4 +881,72 @@ def test_adjust_temp_policy_rotates_stale_intake_snapshot(tmp_path: Path, monkey
     assert after["request"]["intake_snapshot_history"][0]["key"] == "old-snap"
 
 
+def test_clean_display_text_and_slim_card_with_contextual_hints():
+    from rn.agent.renderer import clean_display_text, render_candidate_batch
+
+    assert clean_display_text("申请补贴达 $100\\mathrm{W}+$ ，转化率 30\\%") == "申请补贴达 100W+ ，转化率 30%"
+    assert clean_display_text("a\n\n  b") == "a b"
+
+    req = {
+        "position_title": "HRSSC专员",
+        "request": {
+            "screening_summary": {"evaluated_count": 10, "ready_count": 3, "needs_verification_count": 5, "reject_count": 2, "technical_failure_count": 0},
+            "temp_policy_snapshot": {"policy_id": "POL-TMP"},
+        },
+    }
+    batch = [{
+        "candidate_id": "INTAKE-recruiterdev-99",
+        "name": "张雨",
+        "readiness": "needs_verification",
+        "matched_tag_count": 3,
+        "applicable_tag_count": 8,
+        "matched_tag_names": ["人才政策", "人事咨询", "千人体量"],
+        "recommendation_reasons": [
+            "申请补贴达 $100\\mathrm{W}+$ ，并主导完成了全集团社保公积金年度核定与多省份税务申报优化工作",
+        ],
+        "needs_verification": [
+            {"item": "日常SSC交付", "reason": "年限待核实"},
+        ],
+        "interview_focus": [
+            # Duplicate of needs_verification -> must be deduplicated
+            {"item": "日常SSC交付", "question_direction": "不要重复出现这条很长的定义"},
+            {"item": "多省社保", "question_direction": "确认独立经手省份数量"},
+            {"item": "数据分析", "question_direction": "确认常用报表工具"},
+            {"item": "第四项应被截断", "question_direction": "不应该出现"},
+        ],
+    }]
+    card = render_candidate_batch(req, batch, include_overview=True)
+    assert "$100\\mathrm{W}+$" not in card
+    assert "100W+" in card
+    assert "不要重复出现" not in card
+    assert "第四项应被截断" not in card
+    assert "多省社保" in card
+    assert "数据分析" in card
+    assert "被淘汰的人为什么没过" in card
+    assert "保存这套标准供审核" in card
+
+
+def test_fmt_duration_and_screening_in_progress_guard(tmp_path: Path):
+    from rn.resume_screening.decision.screening_v5 import _fmt_duration
+
+    assert _fmt_duration(12.2) == "12秒"
+    assert _fmt_duration(60) == "1分钟"
+    assert _fmt_duration(85) == "1分25秒"
+
+    db_path = tmp_path / "requests.sqlite3"
+    repo = HiringRequestRepository(db_path)
+    req = repo.create("dingtalk:alice", {"status": "SCREENING", "fields": {"position_title": "HRSSC专员"}})
+    llm = ScriptedLLM([
+        AgentModelResponse(tool_calls=[ToolCall(id="c1", name="start_screening", arguments={"request_id": req["request_id"]})]),
+        AgentModelResponse(content="正在评估中"),
+    ])
+    wf, _, _, _, screen = _make_workflow(tmp_path, llm)
+    wf.toolkit.requests = repo
+    wf.requests = repo
+    wf.handle("dingtalk:alice", "好了吗？再筛一次", "conv-guard")
+    out = json.loads(llm.calls[1][-1]["content"])
+    assert out["status"] == "SCREENING_IN_PROGRESS"
+    assert screen.seen_requests == []
+
+
 

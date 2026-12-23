@@ -894,6 +894,24 @@ class RecruiterToolKit:
         if request is None:
             return {"error": "NO_ACTIVE_REQUEST", "message": "请先说明要筛选的岗位并创建需求。"}
         req_id = str(request["request_id"])
+        if request.get("status") == "SCREENING":
+            from datetime import datetime, timezone
+            updated_raw = str(request.get("updated_at") or "").strip()
+            in_flight = True
+            if updated_raw:
+                try:
+                    dt = datetime.fromisoformat(updated_raw.replace("Z", "+00:00"))
+                    if dt.tzinfo is None:
+                        dt = dt.replace(tzinfo=timezone.utc)
+                    in_flight = (datetime.now(timezone.utc) - dt).total_seconds() < 600
+                except ValueError:
+                    in_flight = True
+            if in_flight:
+                return {
+                    "status": "SCREENING_IN_PROGRESS",
+                    "request_id": req_id,
+                    "message": "当前岗位正在评估中，完成后会自动推送结果，请稍候片刻（如需取消可回复「取消当前工单」）。",
+                }
         from_waiting = request.get("status") == "WAITING_HR_SOURCING"
         old_seen = set(request.get("recommended_candidate_ids") or []) if from_waiting else set()
 

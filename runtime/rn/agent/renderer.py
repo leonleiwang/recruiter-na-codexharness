@@ -4,7 +4,32 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from rn.hiring_workflow_v5 import _hard_condition_line, _interview_items, _numbered_items
+from rn.hiring_workflow_v5 import _hard_condition_line
+
+_LATEX_TEXT_RE = re.compile(r"\\(?:mathrm|text|textbf|textit|mathbf|operatorname)\{([^{}]*)\}")
+_WHITESPACE_RE = re.compile(r"\s+")
+
+
+def clean_display_text(value: Any) -> str:
+    """Strip OCR/MinerU LaTeX artifacts and collapse excessive whitespace."""
+    text = str(value or "")
+    if not text:
+        return ""
+    prev = None
+    while prev != text:
+        prev = text
+        text = _LATEX_TEXT_RE.sub(r"\1", text)
+    text = text.replace(r"\%", "%").replace(r"\times", "×").replace(r"\leq", "≤").replace(r"\geq", "≥")
+    text = text.replace("$", "")
+    text = _WHITESPACE_RE.sub(" ", text).strip()
+    return text
+
+
+def _clip(text: str, max_len: int) -> str:
+    cleaned = clean_display_text(text)
+    if len(cleaned) <= max_len:
+        return cleaned
+    return cleaned[: max(1, max_len - 1)].rstrip("，；。、,;. ") + "…"
 
 
 def display_candidate_name(item: dict[str, Any]) -> str:
@@ -19,13 +44,54 @@ def display_candidate_name(item: dict[str, Any]) -> str:
     return "匿名候选人"
 
 
+def _slim_verification_items(rows: Any, limit: int = 3) -> tuple[list[str], set[str]]:
+    out: list[str] = []
+    covered_labels: set[str] = set()
+    numerals = "①②③④⑤"
+    for row in (rows or []):
+        if len(out) >= limit:
+            break
+        if isinstance(row, dict):
+            item = clean_display_text(row.get("item") or row.get("criterion") or "")
+            reason = clean_display_text(row.get("reason") or row.get("evidence") or row.get("detail") or "")
+            raw = f"{item}（{reason}）" if item and reason else (item or reason)
+            if item:
+                covered_labels.add(item.casefold())
+        else:
+            raw = clean_display_text(row)
+        clipped = _clip(raw, 55)
+        if clipped:
+            out.append(f"{numerals[len(out)]} {clipped}")
+    return out, covered_labels
+
+
+def _slim_interview_items(rows: Any, covered_labels: set[str], limit: int = 2) -> list[str]:
+    out: list[str] = []
+    numerals = "①②③④⑤"
+    for row in (rows or []):
+        if len(out) >= limit:
+            break
+        if isinstance(row, dict):
+            label = clean_display_text(row.get("item") or row.get("criterion") or "")
+            direction = clean_display_text(row.get("question_direction") or "围绕实际经历核实")
+        else:
+            label = clean_display_text(row)
+            direction = "围绕实际经历核实"
+        if not label or label.casefold() in covered_labels:
+            continue
+        short_dir = _clip(direction, 40)
+        out.append(f"{numerals[len(out)]} {label}（{short_dir}）")
+        covered_labels.add(label.casefold())
+    return out
+
+
 def render_screening_overview(position_title: str, summary: dict[str, Any]) -> str:
     evaluated = int(summary.get("evaluated_count") or 0)
     ready = int(summary.get("ready_count") or 0)
     needs_verify = int(summary.get("needs_verification_count") or 0)
     rejected = int(summary.get("reject_count") or 0)
     failed = int(summary.get("technical_failure_count") or 0)
-    title = str(position_title or "当前岗位").strip()
+    title = clean_display_text(position_title or "当前岗位")
     parts = [
         f"✅ 直接推荐 **{ready}** 人",
         f"⚠️ 待核实推荐 **{needs_verify}** 人",
@@ -48,13 +114,13 @@ def render_candidate_batch(
     retry_notice: str = "",
 ) -> str:
     req_payload = request.get("request") or {}
-    position_title = str(request.get("position_title") or "当前岗位").strip()
+    position_title = clean_display_text(request.get("position_title") or "当前岗位")
     pending = req_payload.get("pending_evaluations") or []
     summary = req_payload.get("screening_summary") or {}
 
     blocks: list[str] = []
     if retry_notice:
-        blocks.append(retry_notice.strip())
+        blocks.append(clean_display_text(retry_notice))
     if include_overview and summary:
         blocks.append(render_screening_overview(position_title, summary))
 
@@ -82,7 +148,7 @@ def render_candidate_batch(
         lines.append(f"**{idx}. {display_candidate_name(item)}**｜{readiness}")
         cand_summary = item.get("summary") or {}
         bits = [
-            str(x)
+            clean_display_text(x)
             for x in [
                 cand_summary.get("current_position"),
                 cand_summary.get("degree"),
@@ -107,29 +173,35 @@ def render_candidate_batch(
             tag_summary = "本次JD未解析出可匹配的能力/经验标签"
         if tag_total:
             names = item.get("matched_tag_names")
-            detail = "历史记录未保存标签明细" if names is None else ("、".join(names) or "暂无已确认命中标签")
+            detail = "历史记录未保存标签明细" if names is None else ("、".join(clean_display_text(n) for n in names[:6]) or "暂无已确认命中标签")
+            if names and len(names) > 6:
+                detail += f" 等{len(names)}项"
             tag_summary += f"（{detail}）"
         lines.append(f"**通过理由：** {tag_summary}")
         hard_line = _hard_condition_line(item.get("hard_check_summary"))
         if hard_line:
-            lines.append(hard_line)
-        reasons = item.get("recommendation_reasons") or []
+            lines.append(clean_display_text(hard_line))
+        reasons = [_clip(x, 60) for x in (item.get("recommendation_reasons") or [])[:3] if clean_display_text(x)]
         if reasons:
-            lines.append("推荐依据：" + "；".join(str(x) for x in reasons[:3]))
-        verification = _numbered_items(item.get("needs_verification"), 4)
+            lines.append("**推荐依据：** " + "；".join(reasons))
+        verification, covered = _slim_verification_items(item.get("needs_verification"), limit=3)
         if verification:
             lines.append("**待核实：**\n" + "\n".join(verification))
-        interview = _interview_items(item.get("interview_focus"), 4)
+        interview = _slim_interview_items(item.get("interview_focus"), covered, limit=2)
         if interview:
             lines.append("**面试重点：**\n" + "\n".join(interview))
         link = (download_links or {}).get(str(item.get("candidate_id") or ""))
         lines.extend(["", f"[下载个人简历]({link})" if link else "个人简历暂不可下载，请联系 HR"])
 
-    lines.append(
-        "\n---\n\n"
+    hints = [
         "不合适可回复「换一批」；想了解细节可直接追问（如“第1和第2个有什么区别”）；"
         "看中某人可回复「选第1个/第2个/第3个」或直接说名字。"
-    )
+    ]
+    if int(summary.get("reject_count") or 0) > 0:
+        hints.append("想确认是否误杀可问「被淘汰的人为什么没过」。")
+    if isinstance(req_payload.get("temp_policy_snapshot"), dict):
+        hints.append("对这套临时标准满意可回复「保存这套标准供审核」。")
+    lines.append("\n---\n\n" + " ".join(hints))
     if notice:
         lines.append("\n" + notice)
 
