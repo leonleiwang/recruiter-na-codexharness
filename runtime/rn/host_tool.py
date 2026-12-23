@@ -17,11 +17,13 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "runtime"))
 
+from rn.agent import AgentLLMClient, ConversationMemoryStore, RecruiterAgentWorkflow
 from rn.hiring_requests import HiringRequestRepository
 from rn.hiring_workflow_v5 import HiringManagerWorkflow
 from rn.repositories import ProfileRepository, ResumeRepository
 from rn.resume_delivery import SelectedResumeDeliveryService
 from rn.resume_screening.decision.decision_evidence_evaluator import DecisionEvidenceEvaluator
+from rn.resume_screening.decision.policy_registry import PolicyRegistry
 from rn.resume_screening.decision.screening_v5 import HiringDecisionScreeningService
 from rn.resume_screening.jd.intake import HiringIntentAnalyzer
 from rn.resume_screening.jd.templates import JDRepository
@@ -93,21 +95,25 @@ def _workflow_handle(argv: list[str]) -> dict[str, Any]:
         intake_source = IntakeScreeningSource(configured_store(os.environ), request_repo, position_matcher=_match_position)
     delivery = SelectedResumeDeliveryService(resume_repo, intake_source=intake_source, strict_legacy=True)
     from rn.resume_downloads import from_env as downloads_from_env
-    workflow = HiringManagerWorkflow(
-        request_repo=request_repo,
+    policy_registry = PolicyRegistry()
+    screening_service = HiringDecisionScreeningService(
+        resume_repo=resume_repo,
+        intake_source=intake_source,
         profile_repo=profile_repo,
         jd_repo=jd_repo,
-        resume_repo=resume_repo,
-        analyzer=HiringIntentAnalyzer.from_env(args.owner),
+        policy_registry=policy_registry,
+        evaluator=DecisionEvidenceEvaluator.from_env(args.owner),
+    )
+    workflow = RecruiterAgentWorkflow(
+        request_repo=request_repo,
+        policy_registry=policy_registry,
+        screening_service=screening_service,
+        llm_client=AgentLLMClient.from_env(),
+        memory_store=ConversationMemoryStore(request_repo.path),
+        intake_source=intake_source,
         delivery_service=delivery,
         download_service=downloads_from_env(request_repo, delivery),
-        screening_service=HiringDecisionScreeningService(
-            resume_repo=resume_repo,
-            intake_source=intake_source,
-            profile_repo=profile_repo,
-            jd_repo=jd_repo,
-            evaluator=DecisionEvidenceEvaluator.from_env(args.owner),
-        ),
+        profile_repo=profile_repo,
     )
     return workflow.handle(args.owner, text, args.conversation_id)
 

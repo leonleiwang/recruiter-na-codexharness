@@ -1,0 +1,1166 @@
+"""Owner-scoped deterministic business tools for the Recruiter-Na Agent."""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+from match.policy_evidence.redactor import redact_text
+from rn.agent.renderer import render_candidate_batch
+from rn.hiring_requests import HiringRequestRepository
+from rn.hiring_workflow_v5 import ACTIVE_INPUT_STATUSES, STATUS_LABELS, _latest_batch
+from rn.progress import emit_progress
+from rn.resume_delivery import ResumeDeliveryError
+from rn.resume_intake.recruitment import PositionRequired
+from rn.resume_screening.decision.policy_registry import PolicyRegistry, PolicyRoute, _normalize_title
+from rn.resume_screening.decision.screening_v5 import UnsupportedScreeningPolicy
+
+
+def _diagnose(event: str, **fields: Any) -> None:
+    detail = " ".join(f"{key}={value}" for key, value in fields.items() if value not in (None, ""))
+    print(f"[agent] {event}{' ' + detail if detail else ''}", file=sys.stderr, flush=True)
+
+
+def _read_json(path: Path) -> dict[str, Any] | None:
+    try:
+        if path.is_file():
+            data = json.loads(path.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+    return None
+
+
+def _parse_ordinal_ref(ref: str) -> int | None:
+    text = str(ref or "").strip()
+    if text in {"1", "2", "3"}:
+        return int(text) - 1
+    match = re.fullmatch(r"第\s*([1-3一二三])\s*(?:个|位|名|人)?", text)
+    if match:
+        token = match.group(1)
+        mapping = {"1": 0, "2": 1, "3": 2, "一": 0, "二": 1, "三": 2}
+        return mapping.get(token)
+    return None
+
+
+def _sanitize_policy_summary(snapshot: dict[str, Any]) -> dict[str, Any]:
+    """Return hiring-manager-safe plain-language summary of a frozen Policy."""
+    criteria = snapshot.get("criteria") or []
+    hard_ids = set(snapshot.get("hard_filter_ids") or [])
+    red_ids = set(snapshot.get("red_line_ids") or [])
+    hard_items: list[str] = []
+    focus_items: list[str] = []
+    bonus_items: list[str] = []
+    for c in criteria:
+        if not isinstance(c, dict):
+            continue
+        cid = str(c.get("criterion_id") or "")
+        name = str(c.get("name") or "").strip()
+        if not name:
+            continue
+        level = str(c.get("level") or "must")
+        if cid in hard_ids or cid in red_ids:
+            hard_items.append(name)
+        elif level == "preferred":
+            bonus_items.append(name)
+        else:
+            focus_items.append(name)
+    return {
+        "hard_requirements": hard_items,
+        "evaluation_focus": focus_items[:6],
+        "bonus_items": bonus_items[:6],
+        "total_criteria_count": len(criteria),
+    }
+
+
+def _match_route_by_titles(registry: PolicyRegistry, titles: list[str]) -> PolicyRoute | None:
+    normalized = {_normalize_title(t) for t in titles if _normalize_title(t)}
+    if not normalized:
+        return None
+    for route in registry.routes():
+        if normalized.intersection(route.titles):
+            return route
+    return None
+
+
+def _build_screening_summary(result: dict[str, Any]) -> dict[str, int]:
+    recommendations = result.get("recommendations") or []
+    ready_count = sum(1 for r in recommendations if r.get("readiness") != "needs_verification")
+    needs_verification_count = sum(1 for r in recommendations if r.get("readiness") == "needs_verification")
+    return {
+        "evaluated_count": int(result.get("evaluated_count") or (len(recommendations) + int(result.get("reject_count") or 0))),
+        "pass_count": int(result.get("pass_count") or len(recommendations)),
+        "ready_count": ready_count,
+        "needs_verification_count": needs_verification_count,
+        "reject_count": int(result.get("reject_count") or 0),
+        "technical_failure_count": int(result.get("technical_failure_count") or 0),
+    }
+
+
+TOOL_DEFINITIONS: list[dict[str, Any]] = [
+    {
+        "type": "function",
+        "function": {
+            "name": "list_supported_positions",
+            "description": "查询当前已配置冻结筛选标准（Policy）、支持自动评估的岗位清单及有效简历人数，同时列出库中存在简历但尚未配置 Policy 的岗位。",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "resolve_position_and_policy",
+            "description": "根据用户提到的岗位名称或粘贴的 JD 文本，匹配库中活跃岗位、有效简历人数以及已冻结的 Policy 摘要。用于判断岗位是否可直接开始筛选、是否多命中需确认、或是否暂未配置 Policy。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "用户提到的岗位名称或简称，如 HRSSC、学科运营、二代测序主管"},
+                    "jd_text": {"type": "string", "description": "用户粘贴的完整 JD 文本（如有）"},
+                },
+                "required": ["query"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "create_or_update_request",
+            "description": "创建或更新当前用户的招聘需求工单（绑定岗位、筛选时间范围、本次额外关注要求等）。创建后状态为 JD_READY，不会修改冻结 Policy 本体。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "position_title": {"type": "string", "description": "岗位名称"},
+                    "position_id": {"type": "integer", "description": "已匹配的活跃岗位 ID（如有）"},
+                    "extra_requirements": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "用户顺带提出的额外要求/关注项（如“有社保公积金实操经验”），将作为待核实/关注项记录",
+                    },
+                    "resume_window_months": {
+                        "description": "筛选简历的时间范围，正整数月数（默认 6）或字符串 'all'",
+                        "oneOf": [{"type": "integer", "minimum": 1}, {"type": "string", "enum": ["all"]}],
+                    },
+                    "jd_text": {"type": "string", "description": "用户提供的 JD 文本（如有）"},
+                    "request_id": {"type": "string", "description": "要更新的已有需求编号（可选）"},
+                },
+                "required": ["position_title"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "start_screening",
+            "description": "启动指定（或当前聚焦）招聘需求的正式简历筛选，返回本轮多级筛选总览及首批最多 3 位推荐候选人卡片。只有用户明确确认或明确要求“直接筛”时调用。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "request_id": {"type": "string", "description": "需求编号，不传则使用当前聚焦的活跃需求"},
+                },
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_next_candidates",
+            "description": "获取下一批最多 3 位尚未推荐过的候选人（换一批 / 继续推荐）。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "request_id": {"type": "string", "description": "需求编号，不传则使用当前聚焦需求"},
+                },
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_current_batch",
+            "description": "重新展示当前这一批已推荐的候选人卡片及最新下载链接。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "request_id": {"type": "string", "description": "需求编号，不传则使用当前聚焦需求"},
+                },
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_candidate_evidence",
+            "description": "只读查询已推荐候选人的评估证据和简历事实，用于回答追问或对比（如“第1个和第2个有什么区别”“他有没有做过社保”）。不会重跑筛选，只能查询已展示过的候选人。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "candidate_refs": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "候选人序号（如 '1'、'2'、'第1个'）或姓名列表",
+                    },
+                    "request_id": {"type": "string", "description": "需求编号，不传则使用当前聚焦需求"},
+                },
+                "required": ["candidate_refs"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "select_candidate",
+            "description": "选中某位已推荐的候选人，将需求置为 SELECTED 并准备原件简历文件投递。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "candidate_ref": {"type": "string", "description": "候选人序号（如 '1'、'第2个'）或姓名"},
+                    "request_id": {"type": "string", "description": "需求编号，不传则使用当前聚焦需求"},
+                },
+                "required": ["candidate_ref"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "redeliver_resume",
+            "description": "重新准备并补发已选中候选人的原件简历文件。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "request_id": {"type": "string", "description": "已选状态的需求编号，不传则使用最近一个 SELECTED 需求"},
+                },
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "list_my_requests",
+            "description": "查询当前用户本人发起的招聘需求列表及进展。",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "pause_or_resume_request",
+            "description": "暂停或恢复当前用户本人的某个招聘需求。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["pause", "resume"]},
+                    "request_id": {"type": "string", "description": "需求编号，不传则使用当前聚焦需求"},
+                },
+                "required": ["action"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "delete_my_request",
+            "description": "删除当前用户本人的指定招聘需求（仅移除工单入口，不删除简历库数据）。没有明确编号且未明确删除当前需求时不得调用。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "request_id": {"type": "string", "description": "要删除的需求编号（如 REQ-20261223-XXXX）"},
+                    "delete_current": {"type": "boolean", "description": "仅在用户明确表示删除当前这条需求时设为 true"},
+                },
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "retry_pending_evaluations",
+            "description": "重试当前需求中因技术问题尚未完成评估的候选人。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "request_id": {"type": "string", "description": "需求编号，不传则使用当前聚焦需求"},
+                },
+                "additionalProperties": False,
+            },
+        },
+    },
+]
+
+
+class RecruiterToolKit:
+    """Deterministic business tool execution layer enforced with owner isolation."""
+
+    def __init__(
+        self,
+        *,
+        request_repo: HiringRequestRepository,
+        policy_registry: PolicyRegistry,
+        screening_service: Any,
+        intake_source: Any | None = None,
+        delivery_service: Any | None = None,
+        download_service: Any | None = None,
+        profile_repo: Any | None = None,
+    ) -> None:
+        self.requests = request_repo
+        self.policy_registry = policy_registry
+        self.screening = screening_service
+        self.intake_source = intake_source
+        self.delivery = delivery_service
+        self.downloads = download_service
+        self.profiles = profile_repo
+
+    def _active_positions(self) -> list[dict[str, Any]]:
+        if self.intake_source is None or not hasattr(self.intake_source, "store"):
+            return []
+        try:
+            return list(self.intake_source.store.active_positions() or [])
+        except Exception as exc:
+            _diagnose("active_positions_failed", error=f"{type(exc).__name__}: {exc}")
+            return []
+
+    def _download_links(self, request: dict[str, Any], batch: list[dict[str, Any]]) -> dict[str, str]:
+        links: dict[str, str] = {}
+        if self.downloads is None:
+            return links
+        from rn.resume_downloads import DownloadDenied
+        for candidate in batch:
+            cid = str(candidate.get("candidate_id") or "")
+            if not cid:
+                continue
+            try:
+                links[cid] = self.downloads.url_for(request, cid)
+            except (DownloadDenied, OSError, RuntimeError, ValueError):
+                _diagnose("resume_download_unavailable")
+        return links
+
+    def _focused_active(self, owner: str) -> dict[str, Any] | None:
+        return (
+            self.requests.focused_for_owner(owner, statuses=ACTIVE_INPUT_STATUSES)
+            or self.requests.latest_for_owner(owner, statuses=ACTIVE_INPUT_STATUSES)
+        )
+
+    def _resolve_target_request(self, owner: str, request_id: str = "", *, allow_selected: bool = False) -> dict[str, Any] | None:
+        rid = str(request_id or "").strip().upper()
+        if rid:
+            return self.requests.get_for_owner(owner, rid)
+        if allow_selected:
+            focused = self.requests.focused_for_owner(owner)
+            if focused is not None:
+                return focused
+        return self._focused_active(owner)
+
+    def _match_position_entries(self, query: str, active: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        norm_q = _normalize_title(query)
+        if not norm_q or not active:
+            return []
+        exact: list[dict[str, Any]] = []
+        for p in active:
+            names = [str(p.get("position_name") or "")]
+            raw_aliases = p.get("aliases")
+            if isinstance(raw_aliases, str):
+                try:
+                    parsed = json.loads(raw_aliases)
+                    if isinstance(parsed, list):
+                        names.extend(str(a) for a in parsed)
+                except Exception:
+                    pass
+            elif isinstance(raw_aliases, list):
+                names.extend(str(a) for a in raw_aliases)
+            if any(_normalize_title(n) == norm_q for n in names if n):
+                exact.append(p)
+        if exact:
+            return exact
+        # Check store.position exact/alias resolution
+        if self.intake_source is not None and hasattr(self.intake_source, "store"):
+            try:
+                pid = self.intake_source.store.position(query, create=False)
+                hit = [p for p in active if int(p["id"]) == int(pid)]
+                if hit:
+                    return hit
+            except Exception:
+                pass
+        return []
+
+    def _supported_positions_payload(self, active: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+        active = active if active is not None else self._active_positions()
+        routes = self.policy_registry.routes()
+        matched_pos_ids: set[int] = set()
+        supported: list[dict[str, Any]] = []
+        for route in routes:
+            count = 0
+            matched_names: list[str] = []
+            for p in active:
+                p_norm = _normalize_title(p.get("position_name"))
+                aliases: list[str] = []
+                raw_aliases = p.get("aliases")
+                if isinstance(raw_aliases, str):
+                    try:
+                        parsed = json.loads(raw_aliases)
+                        if isinstance(parsed, list):
+                            aliases = [_normalize_title(a) for a in parsed]
+                    except Exception:
+                        pass
+                elif isinstance(raw_aliases, list):
+                    aliases = [_normalize_title(a) for a in raw_aliases]
+                if p_norm in route.titles or any(a in route.titles for a in aliases):
+                    matched_pos_ids.add(int(p["id"]))
+                    count += int(p.get("app_count") or 0)
+                    matched_names.append(str(p.get("position_name") or ""))
+            primary_name = matched_names[0] if matched_names else (route.titles[0] if route.titles else route.policy_id)
+            supported.append({
+                "position_name": primary_name,
+                "aliases": list(route.titles[:4]),
+                "candidate_count": count if active else None,
+                "default_location": route.default_location or "",
+            })
+        without_policy = [
+            {
+                "position_name": str(p.get("position_name") or ""),
+                "candidate_count": int(p.get("app_count") or 0),
+            }
+            for p in active
+            if int(p["id"]) not in matched_pos_ids and int(p.get("app_count") or 0) > 0
+        ]
+        return {
+            "supported_positions": supported,
+            "positions_without_policy": without_policy,
+        }
+
+    def _resolve_shown_candidate(self, request: dict[str, Any], ref: str) -> dict[str, Any] | None:
+        ranking = request.get("ranking") or []
+        shown_ids = [str(x) for x in (request.get("recommended_candidate_ids") or [])]
+        shown_set = set(shown_ids)
+        shown = [x for x in ranking if str(x.get("candidate_id") or "") in shown_set]
+        if not shown:
+            return None
+        idx = _parse_ordinal_ref(ref)
+        if idx is not None:
+            latest = _latest_batch(request, shown)
+            if 0 <= idx < len(latest):
+                return latest[idx]
+            return None
+        token = str(ref or "").strip()
+        if not token:
+            return None
+        exact = next((x for x in shown if str(x.get("name") or "").strip() == token or str(x.get("candidate_id") or "") == token), None)
+        if exact:
+            return exact
+        return next((x for x in shown if token in str(x.get("name") or "")), None)
+
+    def _store_evaluations(
+        self,
+        owner: str,
+        request: dict[str, Any],
+        result: dict[str, Any],
+        *,
+        append: bool = False,
+    ) -> dict[str, Any]:
+        old = {x["candidate_id"]: x for x in ((request.get("request") or {}).get("pending_evaluations") or [])}
+        attempted = set(result.get("attempted_candidate_ids") or [])
+        pending = [x for cid, x in old.items() if cid not in attempted] if append else []
+        for failed in result.get("failures") or []:
+            cid = failed["candidate_id"]
+            pending.append({
+                "candidate_id": cid,
+                "source_resume_ref": failed["source_resume_ref"],
+                "attempts": int(old.get(cid, {}).get("attempts", 0)) + 1,
+            })
+        kwargs: dict[str, Any] = {
+            "resume_count": int(result.get("resume_count") or 0),
+            "trace_dir": str(result.get("trace_dir") or ""),
+            "pending_evaluations": pending,
+            "append": append,
+        }
+        if "intake_binding" in result:
+            kwargs["intake_binding"] = result["intake_binding"]
+        return self.requests.set_recommendations_for_owner(
+            owner, request["request_id"], result.get("recommendations") or [], **kwargs
+        )
+
+    def _prepare_delivery(self, selected: dict[str, Any], side_effects: dict[str, Any]) -> bool:
+        if self.delivery is None:
+            return False
+        try:
+            side_effects["resume_delivery"] = self.delivery.prepare(selected)
+            return True
+        except ResumeDeliveryError as exc:
+            _diagnose(
+                "resume_delivery_failed",
+                request=selected.get("request_id"),
+                candidate=selected.get("selected_candidate_id"),
+                reason=str(exc) or type(exc).__name__,
+            )
+            return False
+
+    def execute(
+        self,
+        name: str,
+        arguments: dict[str, Any],
+        *,
+        owner: str,
+        conversation_id: str,
+        side_effects: dict[str, Any],
+    ) -> dict[str, Any]:
+        handlers = {
+            "list_supported_positions": self._list_supported_positions,
+            "resolve_position_and_policy": self._resolve_position_and_policy,
+            "create_or_update_request": self._create_or_update_request,
+            "start_screening": self._start_screening,
+            "get_next_candidates": self._get_next_candidates,
+            "get_current_batch": self._get_current_batch,
+            "get_candidate_evidence": self._get_candidate_evidence,
+            "select_candidate": self._select_candidate,
+            "redeliver_resume": self._redeliver_resume,
+            "list_my_requests": self._list_my_requests,
+            "pause_or_resume_request": self._pause_or_resume_request,
+            "delete_my_request": self._delete_my_request,
+            "retry_pending_evaluations": self._retry_pending_evaluations,
+        }
+        handler = handlers.get(name)
+        if handler is None:
+            return {"error": f"UNKNOWN_TOOL:{name}"}
+        try:
+            return handler(owner=owner, conversation_id=conversation_id, side_effects=side_effects, **(arguments or {}))
+        except TypeError as exc:
+            return {"error": f"INVALID_TOOL_ARGUMENTS:{exc}"}
+        except PermissionError:
+            return {"error": "REQUEST_NOT_FOUND_OR_NOT_OWNED"}
+        except Exception as exc:
+            _diagnose("tool_error", tool=name, error=f"{type(exc).__name__}: {exc}")
+            return {"error": f"TOOL_EXECUTION_FAILED:{type(exc).__name__}"}
+
+    def _list_supported_positions(self, **_: Any) -> dict[str, Any]:
+        return self._supported_positions_payload()
+
+    def _resolve_position_and_policy(self, *, query: str, jd_text: str = "", **_: Any) -> dict[str, Any]:
+        q = str(query or "").strip()
+        jd = str(jd_text or "").strip()
+        active = self._active_positions()
+
+        matched_positions: list[dict[str, Any]] = []
+        if active:
+            matched_positions = self._match_position_entries(q, active)
+            if not matched_positions and self.intake_source is not None and getattr(self.intake_source, "position_matcher", None):
+                try:
+                    llm_match = self.intake_source.position_matcher(jd or q, active, title_hint=q)
+                    ids = [int(pid) for pid in (llm_match.get("matched_position_ids") or [])]
+                    if ids:
+                        id_set = set(ids)
+                        suggested = [p for p in active if int(p["id"]) in id_set]
+                        if llm_match.get("confidence") == "high" and len(suggested) == 1:
+                            matched_positions = suggested
+                        elif suggested:
+                            return {
+                                "status": "AMBIGUOUS_POSITION",
+                                "reason": str(llm_match.get("reason") or "匹配到多个候选岗位"),
+                                "candidate_positions": [
+                                    {
+                                        "position_id": int(p["id"]),
+                                        "position_name": str(p.get("position_name") or ""),
+                                        "candidate_count": int(p.get("app_count") or 0),
+                                        "has_policy": _match_route_by_titles(self.policy_registry, [str(p.get("position_name") or "")]) is not None,
+                                    }
+                                    for p in suggested
+                                ],
+                            }
+                except Exception as exc:
+                    _diagnose("position_matcher_failed", error=f"{type(exc).__name__}: {exc}")
+
+        if len(matched_positions) > 1:
+            return {
+                "status": "AMBIGUOUS_POSITION",
+                "candidate_positions": [
+                    {
+                        "position_id": int(p["id"]),
+                        "position_name": str(p.get("position_name") or ""),
+                        "candidate_count": int(p.get("app_count") or 0),
+                        "has_policy": _match_route_by_titles(self.policy_registry, [str(p.get("position_name") or "")]) is not None,
+                    }
+                    for p in matched_positions
+                ],
+            }
+
+        title_candidates = [q]
+        pos_entry = matched_positions[0] if len(matched_positions) == 1 else None
+        if pos_entry is not None:
+            title_candidates.insert(0, str(pos_entry.get("position_name") or ""))
+
+        route = _match_route_by_titles(self.policy_registry, title_candidates)
+        if route is not None:
+            snapshot = None
+            try:
+                snapshot = self.policy_registry.store.load_snapshot(route.policy_id, version=route.version)
+            except Exception as exc:
+                _diagnose("policy_snapshot_load_failed", policy=route.policy_id, error=str(exc))
+            summary = _sanitize_policy_summary(snapshot) if snapshot else {}
+            if pos_entry is None and active:
+                for p in active:
+                    if _normalize_title(p.get("position_name")) in route.titles:
+                        pos_entry = p
+                        break
+            return {
+                "status": "MATCHED_READY",
+                "position_id": int(pos_entry["id"]) if pos_entry is not None else None,
+                "position_name": str(pos_entry.get("position_name")) if pos_entry is not None else (route.titles[0] if route.titles else q),
+                "candidate_count": int(pos_entry.get("app_count") or 0) if pos_entry is not None else None,
+                "default_window_months": 6,
+                "default_location": route.default_location or "",
+                "policy_summary": summary,
+            }
+
+        supported = self._supported_positions_payload(active)
+        if pos_entry is not None:
+            return {
+                "status": "POSITION_WITHOUT_POLICY",
+                "position_id": int(pos_entry["id"]),
+                "position_name": str(pos_entry.get("position_name") or q),
+                "candidate_count": int(pos_entry.get("app_count") or 0),
+                **supported,
+            }
+
+        return {
+            "status": "NOT_FOUND",
+            "query": q,
+            **supported,
+        }
+
+    def _create_or_update_request(
+        self,
+        *,
+        owner: str,
+        conversation_id: str,
+        side_effects: dict[str, Any],
+        position_title: str,
+        position_id: int | None = None,
+        extra_requirements: list[str] | None = None,
+        resume_window_months: int | str | None = None,
+        jd_text: str = "",
+        request_id: str = "",
+        **_: Any,
+    ) -> dict[str, Any]:
+        title = str(position_title or "").strip()
+        extras = [str(x).strip() for x in (extra_requirements or []) if str(x).strip()]
+        window: int | str = 6
+        if resume_window_months == "all":
+            window = "all"
+        elif isinstance(resume_window_months, int) and resume_window_months >= 1:
+            window = resume_window_months
+
+        rid = str(request_id or "").strip().upper()
+        if rid:
+            existing = self.requests.get_for_owner(owner, rid)
+            if existing is None:
+                return {"error": "REQUEST_NOT_FOUND_OR_NOT_OWNED"}
+            payload = dict(existing.get("request") or {})
+            fields = dict(payload.get("fields") or {})
+            if title:
+                fields["position_title"] = title
+            if position_id is not None:
+                fields["position_id"] = int(position_id)
+            if extras:
+                old_extras = list(fields.get("extra_hard_requirements") or [])
+                fields["extra_hard_requirements"] = list(dict.fromkeys([*old_extras, *extras]))
+            if resume_window_months is not None:
+                fields["resume_window_months"] = window
+            payload["fields"] = fields
+            if jd_text:
+                payload["jd_text"] = str(jd_text).strip()
+            updated = self.requests.update_for_owner(
+                owner,
+                rid,
+                request=payload,
+                status="JD_READY" if existing["status"] == "DRAFT" else existing["status"],
+                event_type="AGENT_REQUEST_UPDATED",
+            )
+            self.requests.focus_for_owner(owner, rid)
+            side_effects["request_id"] = updated["request_id"]
+            side_effects["state"] = updated["status"]
+            return {
+                "request_id": updated["request_id"],
+                "status": updated["status"],
+                "position_title": updated.get("position_title"),
+                "resume_window_months": fields.get("resume_window_months", 6),
+                "extra_requirements": fields.get("extra_hard_requirements") or [],
+            }
+
+        previous = self._focused_active(owner)
+        if previous and previous["status"] != "PAUSED":
+            self.requests.update_for_owner(
+                owner,
+                previous["request_id"],
+                status="PAUSED",
+                extra={"previous_status": previous["status"]},
+                event_type="NEW_REQUEST_CONTEXT_SWITCH",
+            )
+
+        fields: dict[str, Any] = {
+            "position_title": title,
+            "resume_window_months": window,
+            "extra_hard_requirements": extras,
+        }
+        if position_id is not None:
+            fields["position_id"] = int(position_id)
+
+        created = self.requests.create(
+            owner,
+            {
+                "status": "JD_READY",
+                "fields": fields,
+                "provided_fields": list(fields.keys()),
+                "profile_match": {"status": "POLICY_DIRECT"},
+                "source_text": jd_text or title,
+            },
+            owner_conversation_id=conversation_id,
+        )
+        if jd_text:
+            payload = dict(created.get("request") or {})
+            payload["jd_text"] = str(jd_text).strip()
+            created = self.requests.update_for_owner(
+                owner, created["request_id"], request=payload, status="JD_READY", event_type="AGENT_JD_ATTACHED"
+            )
+        side_effects["request_id"] = created["request_id"]
+        side_effects["state"] = created["status"]
+        return {
+            "request_id": created["request_id"],
+            "status": created["status"],
+            "position_title": created.get("position_title"),
+            "resume_window_months": window,
+            "extra_requirements": extras,
+        }
+
+    def _start_screening(
+        self,
+        *,
+        owner: str,
+        side_effects: dict[str, Any],
+        request_id: str = "",
+        **_: Any,
+    ) -> dict[str, Any]:
+        request = self._resolve_target_request(owner, request_id)
+        if request is None:
+            return {"error": "NO_ACTIVE_REQUEST", "message": "请先说明要筛选的岗位并创建需求。"}
+        req_id = str(request["request_id"])
+        from_waiting = request.get("status") == "WAITING_HR_SOURCING"
+        old_seen = set(request.get("recommended_candidate_ids") or []) if from_waiting else set()
+
+        emit_progress("SCREENING", "正在建立候选池并执行 Policy 2.0 评估…")
+        request = self.requests.update_for_owner(
+            owner, req_id, status="SCREENING", event_type="SCREENING_STARTED"
+        )
+        try:
+            result = self.screening.screen_request(request)
+        except PositionRequired as exc:
+            self.requests.update_for_owner(owner, req_id, status="JD_READY", event_type="SCREENING_POSITION_REQUIRED")
+            return {
+                "status": "POSITION_REQUIRED",
+                "request_id": req_id,
+                "candidates": [
+                    {
+                        "position_id": int(p["id"]),
+                        "position_name": str(p.get("position_name") or ""),
+                        "candidate_count": int(p.get("app_count") or 0),
+                    }
+                    for p in (exc.candidates or [])
+                ],
+                "message": "未能唯一确定实际投递岗位，请让用户确认要筛选的岗位。",
+            }
+        except UnsupportedScreeningPolicy:
+            self.requests.update_for_owner(owner, req_id, status="JD_READY", event_type="SCREENING_POLICY_UNSUPPORTED")
+            return {
+                "status": "POLICY_UNSUPPORTED",
+                "request_id": req_id,
+                **self._supported_positions_payload(),
+                "message": "该岗位尚未配置已冻结的正式 Policy，暂不支持自动评估。",
+            }
+        except Exception as exc:
+            self.requests.update_for_owner(owner, req_id, status="JD_READY", event_type="SCREENING_BACKEND_UNAVAILABLE")
+            _diagnose("screening_failed", request=req_id, error=f"{type(exc).__name__}: {exc}")
+            return {
+                "status": "SCREENING_UNAVAILABLE",
+                "request_id": req_id,
+                "message": "筛选服务当前不可用，你的招聘需求已保留，请稍后重试或联系管理员。",
+            }
+
+        recs = result.get("recommendations") or []
+        if from_waiting and old_seen:
+            recs = [x for x in recs if x.get("candidate_id") not in old_seen]
+            result = {**result, "recommendations": recs}
+
+        summary = _build_screening_summary(result)
+        stored = self._store_evaluations(owner, request, result)
+        payload = dict(stored.get("request") or {})
+        payload["screening_summary"] = summary
+        stored = self.requests.update_for_owner(
+            owner, req_id, request=payload, status=stored["status"], event_type="SCREENING_SUMMARY_SAVED"
+        )
+        batch = self.requests.next_batch(owner, req_id, 3)
+        latest = self.requests.get_for_owner(owner, req_id) or stored
+        links = self._download_links(latest, batch)
+        markdown = render_candidate_batch(latest, batch, download_links=links, include_overview=True)
+
+        side_effects["request_id"] = req_id
+        side_effects["state"] = latest["status"]
+        side_effects["candidates"] = batch
+        side_effects["decision_summary"] = summary
+        side_effects["trace_dir"] = str(result.get("trace_dir") or "")
+        side_effects["canonical_markdown"] = markdown
+        self.requests.focus_for_owner(owner, req_id)
+
+        return {
+            "status": latest["status"],
+            "request_id": req_id,
+            "screening_summary": summary,
+            "shown_count": len(batch),
+            "shown_candidates": [
+                {"ordinal": i, "name": c.get("name"), "readiness": c.get("readiness")}
+                for i, c in enumerate(batch, 1)
+            ],
+            "note": "完整的多级总览、推荐卡片和下载链接已由系统生成，请勿篡改人数或省略下载链接。",
+        }
+
+    def _get_next_candidates(
+        self,
+        *,
+        owner: str,
+        side_effects: dict[str, Any],
+        request_id: str = "",
+        **_: Any,
+    ) -> dict[str, Any]:
+        request = self._resolve_target_request(owner, request_id)
+        if request is None:
+            return {"error": "NO_ACTIVE_REQUEST"}
+        req_id = str(request["request_id"])
+        batch = self.requests.next_batch(owner, req_id, 3)
+        latest = self.requests.get_for_owner(owner, req_id) or request
+        links = self._download_links(latest, batch)
+        markdown = render_candidate_batch(latest, batch, download_links=links, include_overview=False)
+        side_effects["request_id"] = req_id
+        side_effects["state"] = latest["status"]
+        side_effects["candidates"] = batch
+        side_effects["canonical_markdown"] = markdown
+        self.requests.focus_for_owner(owner, req_id)
+        return {
+            "status": latest["status"],
+            "request_id": req_id,
+            "shown_count": len(batch),
+            "shown_candidates": [
+                {"ordinal": i, "name": c.get("name"), "readiness": c.get("readiness")}
+                for i, c in enumerate(batch, 1)
+            ],
+        }
+
+    def _get_current_batch(
+        self,
+        *,
+        owner: str,
+        side_effects: dict[str, Any],
+        request_id: str = "",
+        **_: Any,
+    ) -> dict[str, Any]:
+        request = self._resolve_target_request(owner, request_id, allow_selected=True)
+        if request is None:
+            return {"error": "NO_ACTIVE_REQUEST"}
+        req_id = str(request["request_id"])
+        shown_ids = set(request.get("recommended_candidate_ids") or [])
+        rows = [row for row in (request.get("ranking") or []) if row.get("candidate_id") in shown_ids]
+        batch = _latest_batch(request, rows)
+        if not batch:
+            return {"status": request["status"], "request_id": req_id, "shown_count": 0, "message": "目前还没有已推荐候选人。"}
+        links = self._download_links(request, batch)
+        markdown = render_candidate_batch(request, batch, download_links=links, include_overview=False)
+        side_effects["request_id"] = req_id
+        side_effects["state"] = request["status"]
+        side_effects["candidates"] = batch
+        side_effects["canonical_markdown"] = markdown
+        return {
+            "status": request["status"],
+            "request_id": req_id,
+            "shown_count": len(batch),
+            "shown_candidates": [
+                {"ordinal": i, "name": c.get("name"), "readiness": c.get("readiness")}
+                for i, c in enumerate(batch, 1)
+            ],
+        }
+
+    def _get_candidate_evidence(
+        self,
+        *,
+        owner: str,
+        candidate_refs: list[str],
+        request_id: str = "",
+        **_: Any,
+    ) -> dict[str, Any]:
+        request = self._resolve_target_request(owner, request_id, allow_selected=True)
+        if request is None:
+            return {"error": "NO_ACTIVE_REQUEST"}
+        req_id = str(request["request_id"])
+        trace_raw = str(request.get("trace_dir") or "").strip()
+        trace_dir = Path(trace_raw) if trace_raw else None
+        policy_defs: dict[str, dict[str, Any]] = {}
+        if trace_dir is not None:
+            snapshot = _read_json(trace_dir / "policy_snapshot.json") or {}
+            policy_defs = {str(c.get("criterion_id") or ""): c for c in (snapshot.get("criteria") or []) if isinstance(c, dict)}
+        extra_reqs = list(((request.get("request") or {}).get("fields") or {}).get("extra_hard_requirements") or [])
+
+        results: list[dict[str, Any]] = []
+        not_found: list[str] = []
+        for ref in (candidate_refs or [])[:5]:
+            target = self._resolve_shown_candidate(request, str(ref))
+            if target is None:
+                not_found.append(str(ref))
+                continue
+            cid = str(target.get("candidate_id") or "")
+            cand_dir = (trace_dir / "candidates" / cid) if trace_dir is not None else None
+            decision = (_read_json(cand_dir / "candidate_decision.json") if cand_dir else None) or {}
+            review = (_read_json(cand_dir / "review_report.json") if cand_dir else None) or {}
+            if not review and cand_dir:
+                review = _read_json(cand_dir / "decision_evidence.json") or {}
+            facts = (_read_json(cand_dir / "resume_facts.json") if cand_dir else None) or {}
+
+            raw_assessments = review.get("assessments") or review.get("criteria_assessments") or []
+            criteria_evidence: list[dict[str, Any]] = []
+            for row in raw_assessments:
+                if not isinstance(row, dict):
+                    continue
+                crit_id = str(row.get("criterion_id") or "")
+                cdef = policy_defs.get(crit_id) or {}
+                ev_list = row.get("evidence") or []
+                quote = ""
+                if ev_list and isinstance(ev_list[0], dict):
+                    src_ref = ev_list[0].get("source_ref")
+                    if isinstance(src_ref, dict):
+                        quote = str(src_ref.get("quote") or "")
+                    if not quote:
+                        quote = str(ev_list[0].get("quote") or ev_list[0].get("text") or "")
+                criteria_evidence.append({
+                    "name": str(cdef.get("name") or row.get("criterion") or crit_id),
+                    "criterion_result": str(row.get("criterion_result") or "unknown"),
+                    "evidence_status": str(row.get("evidence_status") or "none"),
+                    "quote": quote[:200],
+                    "reason": str(row.get("reasoning_summary") or row.get("uncertainty_reason") or "").strip()[:200],
+                })
+
+            raw_text = str(facts.get("raw_text") or "").strip()
+            redacted_excerpt = redact_text(raw_text)["redacted_text"][:2500] if raw_text else ""
+            results.append({
+                "ref": str(ref),
+                "name": str(target.get("name") or cid),
+                "readiness": str(target.get("readiness") or ""),
+                "summary": target.get("summary") or decision.get("candidate_summary") or {},
+                "hard_checks": (decision.get("hard_check_summary") or target.get("hard_check_summary") or {}).get("items") or [],
+                "criteria_evidence": criteria_evidence,
+                "needs_verification": target.get("needs_verification") or [],
+                "interview_focus": target.get("interview_focus") or [],
+                "extra_requirements_to_check": extra_reqs,
+                "resume_highlights": {
+                    "education": facts.get("education") or {},
+                    "work_experiences": (facts.get("work_experiences") or [])[:5],
+                    "projects": (facts.get("projects") or [])[:5],
+                    "skills": (facts.get("skills") or [])[:15],
+                    "certifications": (facts.get("certifications") or [])[:10],
+                    "redacted_excerpt": redacted_excerpt,
+                },
+            })
+
+        return {
+            "request_id": req_id,
+            "candidates": results,
+            "not_found_or_not_shown": not_found,
+            "grounding_rule": "strictly distinguish 'unknown' (简历未写明/证据不足，需核实) from 'not_satisfied' (明确不满足).",
+        }
+
+    def _select_candidate(
+        self,
+        *,
+        owner: str,
+        side_effects: dict[str, Any],
+        candidate_ref: str,
+        request_id: str = "",
+        **_: Any,
+    ) -> dict[str, Any]:
+        request = self._resolve_target_request(owner, request_id, allow_selected=True)
+        if request is None:
+            return {"error": "NO_ACTIVE_REQUEST"}
+        target = self._resolve_shown_candidate(request, candidate_ref)
+        if target is None:
+            return {"error": "CANDIDATE_NOT_IN_SHOWN_BATCH", "message": "请从已推荐的候选人中选择（如“第1个”或姓名）。"}
+        req_id = str(request["request_id"])
+        selected = self.requests.select_candidate(owner, req_id, str(target["candidate_id"]))
+        payload = dict(selected.get("request") or {})
+        payload["candidate_contact"] = {
+            "status": "AWAITING_CONFIRMATION",
+            "candidate_id": str(target.get("candidate_id") or ""),
+            "candidate_name": str(target.get("name") or ""),
+        }
+        selected = self.requests.update_for_owner(
+            owner, req_id, request=payload, status="SELECTED", event_type="CANDIDATE_CONTACT_PENDING_HR"
+        )
+        delivery_ok = self._prepare_delivery(selected, side_effects)
+        side_effects["request_id"] = req_id
+        side_effects["state"] = selected["status"]
+        return {
+            "request_id": req_id,
+            "status": selected["status"],
+            "selected_name": str(target.get("name") or target.get("candidate_id")),
+            "resume_delivery_prepared": delivery_ok,
+        }
+
+    def _redeliver_resume(
+        self,
+        *,
+        owner: str,
+        side_effects: dict[str, Any],
+        request_id: str = "",
+        **_: Any,
+    ) -> dict[str, Any]:
+        rid = str(request_id or "").strip().upper()
+        if rid:
+            request = self.requests.get_for_owner(owner, rid)
+        else:
+            selected_list = self.requests.list_for_owner(owner, statuses={"SELECTED"}, limit=1)
+            request = selected_list[0] if selected_list else None
+        if request is None or request.get("status") != "SELECTED":
+            return {"error": "NO_SELECTED_REQUEST"}
+        delivery_ok = self._prepare_delivery(request, side_effects)
+        side_effects["request_id"] = request["request_id"]
+        side_effects["state"] = request["status"]
+        return {
+            "request_id": request["request_id"],
+            "status": request["status"],
+            "resume_delivery_prepared": delivery_ok,
+        }
+
+    def _list_my_requests(self, *, owner: str, **_: Any) -> dict[str, Any]:
+        items = self.requests.list_for_owner(owner, limit=20)
+        return {
+            "count": len(items),
+            "requests": [
+                {
+                    "request_id": item["request_id"],
+                    "position_title": item.get("position_title") or "未命名岗位",
+                    "status": item["status"],
+                    "status_label": STATUS_LABELS.get(item["status"], item["status"]),
+                    "shown_count": len(item.get("recommended_candidate_ids") or []),
+                    "total_recommended": len(item.get("ranking") or []),
+                    "screening_summary": (item.get("request") or {}).get("screening_summary"),
+                }
+                for item in items
+            ],
+        }
+
+    def _pause_or_resume_request(
+        self,
+        *,
+        owner: str,
+        side_effects: dict[str, Any],
+        action: str,
+        request_id: str = "",
+        **_: Any,
+    ) -> dict[str, Any]:
+        request = self._resolve_target_request(owner, request_id)
+        if request is None:
+            return {"error": "NO_ACTIVE_REQUEST"}
+        req_id = str(request["request_id"])
+        if action == "pause":
+            paused = self.requests.update_for_owner(
+                owner,
+                req_id,
+                status="PAUSED",
+                extra={"previous_status": request["status"]},
+                event_type="REQUEST_PAUSED",
+            )
+            side_effects["request_id"] = req_id
+            side_effects["state"] = paused["status"]
+            return {"request_id": req_id, "status": paused["status"], "position_title": paused.get("position_title")}
+        if action == "resume":
+            target_status = request.get("previous_status") or (
+                "REVIEWING_CANDIDATES" if request.get("ranking") else "JD_READY"
+            )
+            restored = self.requests.update_for_owner(
+                owner, req_id, status=target_status, event_type="REQUEST_RESUMED"
+            )
+            self.requests.focus_for_owner(owner, req_id)
+            side_effects["request_id"] = req_id
+            side_effects["state"] = restored["status"]
+            return {"request_id": req_id, "status": restored["status"], "position_title": restored.get("position_title")}
+        return {"error": f"INVALID_ACTION:{action}"}
+
+    def _delete_my_request(
+        self,
+        *,
+        owner: str,
+        side_effects: dict[str, Any],
+        request_id: str = "",
+        delete_current: bool = False,
+        **_: Any,
+    ) -> dict[str, Any]:
+        rid = str(request_id or "").strip().upper()
+        if rid:
+            target = self.requests.get_for_owner(owner, rid)
+            if target is None:
+                return {"error": "REQUEST_NOT_FOUND_OR_NOT_OWNED"}
+        elif delete_current:
+            target = self.requests.focused_for_owner(owner)
+            if target is None:
+                return {"error": "NO_FOCUSED_REQUEST"}
+        else:
+            return {"error": "DELETE_TARGET_REQUIRED", "message": "请指定要删除的需求编号，或明确说删除当前需求。"}
+        self.requests.delete_for_owner(owner, target["request_id"])
+        side_effects["request_id"] = target["request_id"]
+        side_effects["state"] = "DELETED"
+        return {
+            "request_id": target["request_id"],
+            "status": "DELETED",
+            "position_title": target.get("position_title") or "未命名需求",
+        }
+
+    def _retry_pending_evaluations(
+        self,
+        *,
+        owner: str,
+        side_effects: dict[str, Any],
+        request_id: str = "",
+        **_: Any,
+    ) -> dict[str, Any]:
+        request = self._resolve_target_request(owner, request_id)
+        if request is None:
+            return {"error": "NO_ACTIVE_REQUEST"}
+        pending = (request.get("request") or {}).get("pending_evaluations") or []
+        if not pending:
+            return {"status": request["status"], "request_id": request["request_id"], "retried": 0, "message": "当前没有待重试的技术失败候选人。"}
+        req_id = str(request["request_id"])
+        try:
+            result = self.screening.screen_request(request, retry_only=pending)
+        except Exception as exc:
+            _diagnose("evaluation_retry_failed", request=req_id, error=str(exc))
+            return {"error": "RETRY_FAILED", "message": "重试暂未完成，待核实候选人已保留。"}
+        self._store_evaluations(owner, request, result, append=True)
+        batch = self.requests.next_batch(owner, req_id, 3)
+        latest = self.requests.get_for_owner(owner, req_id) or request
+        links = self._download_links(latest, batch)
+        markdown = render_candidate_batch(latest, batch, download_links=links, include_overview=False)
+        side_effects["request_id"] = req_id
+        side_effects["state"] = latest["status"]
+        side_effects["candidates"] = batch
+        side_effects["canonical_markdown"] = markdown
+        return {"request_id": req_id, "status": latest["status"], "shown_count": len(batch)}

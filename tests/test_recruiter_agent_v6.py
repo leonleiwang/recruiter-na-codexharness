@@ -1,0 +1,434 @@
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "runtime") not in sys.path:
+    sys.path.insert(0, str(ROOT / "runtime"))
+
+from rn.agent import AgentModelResponse, ConversationMemoryStore, RecruiterAgentWorkflow, ToolCall
+from rn.hiring_requests import HiringRequestRepository
+from rn.resume_screening.decision.policy_registry import PolicyRegistry
+
+
+class ScriptedLLM:
+    """Deterministic mock LLM returning scripted tool calls and responses."""
+
+    def __init__(self, responses: list[AgentModelResponse]) -> None:
+        self._responses = list(responses)
+        self.calls: list[list[dict[str, Any]]] = []
+
+    def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None) -> AgentModelResponse:
+        self.calls.append(list(messages))
+        if not self._responses:
+            return AgentModelResponse(content="DONE")
+        return self._responses.pop(0)
+
+
+class FakeIntakeStore:
+    def __init__(self, positions: list[dict[str, Any]]) -> None:
+        self._positions = positions
+
+    def active_positions(self) -> list[dict[str, Any]]:
+        return list(self._positions)
+
+    def position(self, title: str, *, create: bool = False) -> int:
+        norm = str(title or "").strip().casefold()
+        for p in self._positions:
+            aliases = p.get("aliases") or []
+            if isinstance(aliases, str):
+                aliases = json.loads(aliases)
+            if norm in {str(p["position_name"]).casefold(), *(str(a).casefold() for a in aliases)}:
+                return int(p["id"])
+        raise ValueError("POSITION_NOT_FOUND")
+
+
+class FakeIntakeSource:
+    def __init__(self, positions: list[dict[str, Any]], matcher=None) -> None:
+        self.store = FakeIntakeStore(positions)
+        self.position_matcher = matcher
+
+
+class FakeDownloadService:
+    def url_for(self, request: dict[str, Any], candidate_id: str) -> str:
+        return f"https://dl.example.test/{request['request_id']}/{candidate_id}.pdf?sig=abc"
+
+
+class FakeDeliveryService:
+    def __init__(self) -> None:
+        self.prepared: list[str] = []
+
+    def prepare(self, request: dict[str, Any]) -> dict[str, Any]:
+        cid = str(request.get("selected_candidate_id") or "")
+        self.prepared.append(cid)
+        return {
+            "file_path": f"/tmp/{cid}.pdf",
+            "filename": f"{cid}.pdf",
+            "fingerprint_sha256": "a" * 64,
+        }
+
+
+class FakeScreeningService:
+    def __init__(self, trace_root: Path, *, recommendations: list[dict[str, Any]] | None = None, reject_count: int = 1) -> None:
+        self.trace_root = trace_root
+        self.recommendations = recommendations
+        self.reject_count = reject_count
+        self.seen_requests: list[dict[str, Any]] = []
+
+    def screen_request(self, request: dict[str, Any], *, retry_only=None) -> dict[str, Any]:
+        self.seen_requests.append(request)
+        assert request["status"] == "SCREENING", f"Expected SCREENING before screen_request, got {request['status']}"
+        run_dir = self.trace_root / f"run-{request['request_id']}"
+        run_dir.mkdir(parents=True, exist_ok=True)
+        policy_snapshot = {
+            "policy_id": "POL-HRSSC-SPEC",
+            "version": 1,
+            "criteria": [
+                {"criterion_id": "C-EDU", "name": "本科及以上学历", "level": "must"},
+                {"criterion_id": "C-SS", "name": "社保公积金实操", "level": "must"},
+            ],
+            "hard_filter_ids": ["C-EDU"],
+        }
+        (run_dir / "policy_snapshot.json").write_text(json.dumps(policy_snapshot, ensure_ascii=False), encoding="utf-8")
+
+        recs = self.recommendations if self.recommendations is not None else [
+            {
+                "recommendation_order": 1,
+                "candidate_id": "CAND-1",
+                "name": "候选人甲",
+                "decision": "pass",
+                "readiness": "ready",
+                "needs_verification": [],
+                "interview_focus": [],
+                "recommendation_reasons": ["社保公积金实操：负责全集团五险一金增减员"],
+                "matched_tag_count": 2,
+                "matched_tag_names": ["本科及以上学历", "社保公积金实操"],
+                "applicable_tag_count": 2,
+                "hard_check_summary": {"items": [{"criterion_id": "C-EDU", "name": "本科及以上学历", "status": "pass"}]},
+                "summary": {"current_position": "HRSSC专员", "degree": "本科", "total_work_years": 4, "location": "杭州"},
+            },
+            {
+                "recommendation_order": 2,
+                "candidate_id": "CAND-2",
+                "name": "候选人乙",
+                "decision": "pass",
+                "readiness": "needs_verification",
+                "needs_verification": [{"item": "社保公积金实操", "reason": "简历未明确写明"}],
+                "interview_focus": [{"item": "社保公积金实操", "question_direction": "核实是否独立经手社保缴纳"}],
+                "recommendation_reasons": ["员工服务：负责入转调离办理"],
+                "matched_tag_count": 1,
+                "matched_tag_names": ["本科及以上学历"],
+                "applicable_tag_count": 2,
+                "hard_check_summary": {"items": [{"criterion_id": "C-EDU", "name": "本科及以上学历", "status": "pass"}]},
+                "summary": {"current_position": "人事专员", "degree": "本科", "total_work_years": 2, "location": "杭州"},
+            },
+            {
+                "recommendation_order": 3,
+                "candidate_id": "CAND-3",
+                "name": "候选人丙",
+                "decision": "pass",
+                "readiness": "needs_verification",
+                "needs_verification": [{"item": "社保公积金实操", "reason": "需确认"}],
+                "interview_focus": [],
+                "recommendation_reasons": [],
+                "matched_tag_count": 1,
+                "matched_tag_names": ["本科及以上学历"],
+                "applicable_tag_count": 2,
+                "hard_check_summary": {"items": []},
+                "summary": {"current_position": "HR助理", "degree": "本科", "total_work_years": 1, "location": "杭州"},
+            },
+            {
+                "recommendation_order": 4,
+                "candidate_id": "CAND-4",
+                "name": "候选人丁",
+                "decision": "pass",
+                "readiness": "ready",
+                "needs_verification": [],
+                "interview_focus": [],
+                "recommendation_reasons": ["社保公积金实操"],
+                "matched_tag_count": 2,
+                "matched_tag_names": ["本科及以上学历", "社保公积金实操"],
+                "applicable_tag_count": 2,
+                "hard_check_summary": {"items": []},
+                "summary": {"current_position": "HRSSC", "degree": "本科", "total_work_years": 3, "location": "杭州"},
+            },
+        ]
+
+        # Write candidate trace files for evidence Q&A
+        for c in recs:
+            cdir = run_dir / "candidates" / c["candidate_id"]
+            cdir.mkdir(parents=True, exist_ok=True)
+            is_first = c["candidate_id"] == "CAND-1"
+            review = {
+                "assessments": [
+                    {
+                        "criterion_id": "C-EDU",
+                        "criterion_result": "satisfied",
+                        "evidence_status": "confirmed",
+                        "evidence": [{"quote": "浙江大学 本科"}],
+                        "reasoning_summary": "学历符合要求",
+                    },
+                    {
+                        "criterion_id": "C-SS",
+                        "criterion_result": "satisfied" if is_first else "unknown",
+                        "evidence_status": "confirmed" if is_first else "none",
+                        "evidence": [{"quote": "负责五险一金每月申报与增减员"}] if is_first else [],
+                        "reasoning_summary": "有明确实操经历" if is_first else "简历未写明社保公积金实操经历",
+                    },
+                ]
+            }
+            (cdir / "review_report.json").write_text(json.dumps(review, ensure_ascii=False), encoding="utf-8")
+            (cdir / "candidate_decision.json").write_text(json.dumps(c, ensure_ascii=False), encoding="utf-8")
+            facts = {
+                "candidate_id": c["candidate_id"],
+                "degree": "本科",
+                "raw_text": f"候选人简历正文，手机：13800138000，邮箱：test@example.com，经历：{'社保公积金独立申报' if is_first else '入转调离员工服务'}",
+            }
+            (cdir / "resume_facts.json").write_text(json.dumps(facts, ensure_ascii=False), encoding="utf-8")
+
+        return {
+            "resume_count": len(recs) + self.reject_count,
+            "evaluated_count": len(recs) + self.reject_count,
+            "pass_count": len(recs),
+            "reject_count": self.reject_count,
+            "technical_failure_count": 0,
+            "recommendations": recs,
+            "failures": [],
+            "attempted_candidate_ids": [c["candidate_id"] for c in recs],
+            "trace_dir": str(run_dir),
+        }
+
+
+def _make_positions() -> list[dict[str, Any]]:
+    return [
+        {"id": 1, "position_name": "HRSSC专员", "aliases": '["HRSSC"]', "app_count": 13},
+        {"id": 2, "position_name": "学科运营岗", "aliases": '["学科运营"]', "app_count": 13},
+        {"id": 3, "position_name": "行政前台", "aliases": '[]', "app_count": 5},
+    ]
+
+
+def _make_workflow(tmp_path: Path, llm: ScriptedLLM, *, positions=None, matcher=None, screening=None):
+    db_path = tmp_path / "requests.sqlite3"
+    repo = HiringRequestRepository(db_path)
+    memory = ConversationMemoryStore(db_path)
+    delivery = FakeDeliveryService()
+    downloads = FakeDownloadService()
+    screen = screening or FakeScreeningService(tmp_path / "traces")
+    intake = FakeIntakeSource(positions if positions is not None else _make_positions(), matcher=matcher)
+    wf = RecruiterAgentWorkflow(
+        request_repo=repo,
+        policy_registry=PolicyRegistry(),
+        screening_service=screen,
+        llm_client=llm,
+        memory_store=memory,
+        intake_source=intake,
+        delivery_service=delivery,
+        download_service=downloads,
+    )
+    return wf, repo, memory, delivery, screen
+
+
+def test_list_supported_positions_excludes_internal_fields(tmp_path: Path):
+    llm = ScriptedLLM([
+        AgentModelResponse(tool_calls=[ToolCall(id="c1", name="list_supported_positions", arguments={})]),
+        AgentModelResponse(content="目前支持 HRSSC专员 等岗位自动筛选。"),
+    ])
+    wf, _, _, _, _ = _make_workflow(tmp_path, llm)
+    res = wf.handle("dingtalk:alice", "你现在能筛哪些岗位？", "conv-1")
+    assert res["handled"] is True
+    assert "HRSSC" in res["message"]
+    tool_msg = json.loads(llm.calls[1][-1]["content"])
+    assert any(p["position_name"] == "HRSSC专员" and p["candidate_count"] == 13 for p in tool_msg["supported_positions"])
+    assert any(p["position_name"] == "行政前台" and p["candidate_count"] == 5 for p in tool_msg["positions_without_policy"])
+    assert "decision_mode" not in json.dumps(tool_msg, ensure_ascii=False)
+
+
+def test_confirm_then_screen_and_canonical_card_preserved(tmp_path: Path):
+    llm = ScriptedLLM([
+        # Turn 1: resolve + create_request + ask confirmation
+        AgentModelResponse(tool_calls=[ToolCall(id="c1", name="resolve_position_and_policy", arguments={"query": "HRSSC"})]),
+        AgentModelResponse(tool_calls=[ToolCall(id="c2", name="create_or_update_request", arguments={"position_title": "HRSSC专员", "position_id": 1})]),
+        AgentModelResponse(content="已匹配 HRSSC专员（库中 13 人，默认近 6 个月），是否开始筛选？"),
+        # Turn 2: user confirms -> start_screening; LLM tries to omit download link
+        AgentModelResponse(tool_calls=[ToolCall(id="c3", name="start_screening", arguments={})]),
+        AgentModelResponse(content="筛选好了，推荐前 3 个人。"),
+    ])
+    wf, repo, memory, _, screen = _make_workflow(tmp_path, llm)
+    r1 = wf.handle("dingtalk:alice", "我想招一个HRSSC", "conv-1")
+    assert r1["state"] == "JD_READY"
+    assert "是否开始筛选" in r1["message"]
+    assert screen.seen_requests == []
+
+    r2 = wf.handle("dingtalk:alice", "可以，开始吧", "conv-1")
+    assert r2["state"] == "REVIEWING_CANDIDATES"
+    assert r2["decision_summary"]["evaluated_count"] == 5
+    assert r2["decision_summary"]["ready_count"] == 2
+    assert r2["decision_summary"]["needs_verification_count"] == 2
+    assert r2["decision_summary"]["reject_count"] == 1
+    # Canonical guard preserved overview + exact download links
+    assert "本轮筛选总览" in r2["message"]
+    assert "直接推荐 **2** 人" in r2["message"]
+    assert "待核实推荐 **2** 人" in r2["message"]
+    assert "硬门槛未通过 **1** 人" in r2["message"]
+    assert "[下载个人简历](https://dl.example.test/" in r2["message"]
+    assert len(memory.recent_turns("dingtalk:alice", "conv-1", limit=10)) == 4
+
+
+def test_direct_screen_with_extra_requirements(tmp_path: Path):
+    llm = ScriptedLLM([
+        AgentModelResponse(tool_calls=[
+            ToolCall(id="c1", name="resolve_position_and_policy", arguments={"query": "HRSSC"}),
+            ToolCall(id="c2", name="create_or_update_request", arguments={
+                "position_title": "HRSSC专员",
+                "position_id": 1,
+                "extra_requirements": ["有社保公积金实操经验"],
+                "resume_window_months": 3,
+            }),
+        ]),
+        AgentModelResponse(tool_calls=[ToolCall(id="c3", name="start_screening", arguments={})]),
+        AgentModelResponse(content="已开始并完成筛选。"),
+    ])
+    wf, repo, _, _, _ = _make_workflow(tmp_path, llm)
+    res = wf.handle("dingtalk:alice", "直接帮我筛一下HRSSC，近3个月，最好有社保公积金实操经验", "conv-2")
+    req = repo.get_for_owner("dingtalk:alice", res["request_id"])
+    assert req is not None
+    assert req["request"]["fields"]["extra_hard_requirements"] == ["有社保公积金实操经验"]
+    assert req["request"]["fields"]["resume_window_months"] == 3
+    assert "本轮筛选总览" in res["message"]
+
+
+def test_pasted_jd_uses_position_matcher(tmp_path: Path):
+    def matcher(jd_text, active_positions, title_hint=""):
+        assert "五险一金" in jd_text
+        return {"matched_position_ids": [1], "confidence": "high", "reason": "JD 内容高度匹配 HRSSC专员"}
+
+    llm = ScriptedLLM([
+        AgentModelResponse(tool_calls=[ToolCall(id="c1", name="resolve_position_and_policy", arguments={
+            "query": "共享中心专员",
+            "jd_text": "负责员工入转调离及五险一金申报",
+        })]),
+        AgentModelResponse(content="已匹配到 HRSSC专员，库里 13 人。"),
+    ])
+    wf, _, _, _, _ = _make_workflow(tmp_path, llm, matcher=matcher)
+    res = wf.handle("dingtalk:alice", "JD：负责员工入转调离及五险一金申报", "conv-jd")
+    tool_msg = json.loads(llm.calls[1][-1]["content"])
+    assert tool_msg["status"] == "MATCHED_READY"
+    assert tool_msg["position_name"] == "HRSSC专员"
+    assert "decision_mode" not in json.dumps(tool_msg, ensure_ascii=False)
+    assert "HRSSC专员" in res["message"]
+
+
+def test_position_without_policy_does_not_create_draft(tmp_path: Path):
+    llm = ScriptedLLM([
+        AgentModelResponse(tool_calls=[ToolCall(id="c1", name="resolve_position_and_policy", arguments={"query": "行政前台"})]),
+        AgentModelResponse(content="行政前台目前库里有 5 份简历，但尚未配置正式 Policy。"),
+    ])
+    wf, repo, _, _, _ = _make_workflow(tmp_path, llm)
+    res = wf.handle("dingtalk:alice", "帮我筛一下行政前台", "conv-3")
+    tool_msg = json.loads(llm.calls[1][-1]["content"])
+    assert tool_msg["status"] == "POSITION_WITHOUT_POLICY"
+    assert tool_msg["candidate_count"] == 5
+    assert repo.list_for_owner("dingtalk:alice") == []
+    assert "尚未配置正式 Policy" in res["message"]
+
+
+def test_ambiguous_position_match(tmp_path: Path):
+    def matcher(jd_text, active_positions, title_hint=""):
+        return {"matched_position_ids": [1, 2], "confidence": "medium", "reason": "多岗位接近"}
+
+    llm = ScriptedLLM([
+        AgentModelResponse(tool_calls=[ToolCall(id="c1", name="resolve_position_and_policy", arguments={"query": "运营支持"})]),
+        AgentModelResponse(content="匹配到多个岗位，请确认是 HRSSC专员 还是 学科运营岗。"),
+    ])
+    wf, _, _, _, _ = _make_workflow(tmp_path, llm, matcher=matcher)
+    wf.handle("dingtalk:alice", "我想招个运营支持", "conv-4")
+    tool_msg = json.loads(llm.calls[1][-1]["content"])
+    assert tool_msg["status"] == "AMBIGUOUS_POSITION"
+    assert len(tool_msg["candidate_positions"]) == 2
+
+
+def test_evidence_qa_preserves_unknown_redacts_pii_and_blocks_unshown(tmp_path: Path):
+    llm = ScriptedLLM([
+        AgentModelResponse(tool_calls=[ToolCall(id="c1", name="create_or_update_request", arguments={"position_title": "HRSSC专员", "position_id": 1})]),
+        AgentModelResponse(tool_calls=[ToolCall(id="c2", name="start_screening", arguments={})]),
+        AgentModelResponse(content="已推出前 3 人。"),
+        # Ask about 1st, 2nd, and unshown 4th candidate
+        AgentModelResponse(tool_calls=[ToolCall(id="c3", name="get_candidate_evidence", arguments={"candidate_refs": ["第1个", "第2个", "候选人丁"]})]),
+        AgentModelResponse(content="第1位有明确社保公积金实操经历；第2位简历未写明（需核实），并非明确没有。"),
+    ])
+    wf, _, _, _, _ = _make_workflow(tmp_path, llm)
+    wf.handle("dingtalk:alice", "直接筛HRSSC", "conv-ev")
+    wf.handle("dingtalk:alice", "第1个和第2个有什么区别？顺便看下候选人丁", "conv-ev")
+
+    tool_msg = json.loads(llm.calls[-1][-1]["content"])
+    assert tool_msg["not_found_or_not_shown"] == ["候选人丁"]
+    cands = tool_msg["candidates"]
+    assert len(cands) == 2
+    c1_ss = next(x for x in cands[0]["criteria_evidence"] if x["name"] == "社保公积金实操")
+    c2_ss = next(x for x in cands[1]["criteria_evidence"] if x["name"] == "社保公积金实操")
+    assert c1_ss["criterion_result"] == "satisfied"
+    assert c2_ss["criterion_result"] == "unknown"
+    assert c2_ss["evidence_status"] == "none"
+    # PII must be redacted
+    assert "13800138000" not in json.dumps(cands, ensure_ascii=False)
+    assert "test@example.com" not in json.dumps(cands, ensure_ascii=False)
+
+
+def test_next_batch_exhaustion_and_select_redeliver(tmp_path: Path):
+    llm = ScriptedLLM([
+        AgentModelResponse(tool_calls=[ToolCall(id="c1", name="create_or_update_request", arguments={"position_title": "HRSSC专员", "position_id": 1})]),
+        AgentModelResponse(tool_calls=[ToolCall(id="c2", name="start_screening", arguments={})]),
+        AgentModelResponse(content="第1批"),
+        AgentModelResponse(tool_calls=[ToolCall(id="c3", name="get_next_candidates", arguments={})]),
+        AgentModelResponse(content="第2批"),
+        AgentModelResponse(tool_calls=[ToolCall(id="c4", name="get_next_candidates", arguments={})]),
+        AgentModelResponse(content="已全部推荐完"),
+        AgentModelResponse(tool_calls=[ToolCall(id="c5", name="select_candidate", arguments={"candidate_ref": "第1个"})]),
+        AgentModelResponse(content="已选中候选人丁"),
+        AgentModelResponse(tool_calls=[ToolCall(id="c6", name="redeliver_resume", arguments={})]),
+        AgentModelResponse(content="已补发简历"),
+    ])
+    wf, _, _, delivery, _ = _make_workflow(tmp_path, llm)
+    r1 = wf.handle("dingtalk:alice", "筛HRSSC", "conv-5")
+    assert len(r1["candidates"]) == 3
+    r2 = wf.handle("dingtalk:alice", "换一批", "conv-5")
+    assert len(r2["candidates"]) == 1
+    assert r2["candidates"][0]["candidate_id"] == "CAND-4"
+    r3 = wf.handle("dingtalk:alice", "再换一批", "conv-5")
+    assert r3["state"] == "WAITING_HR_SOURCING"
+    r4 = wf.handle("dingtalk:alice", "选第1个", "conv-5")
+    assert r4["state"] == "SELECTED"
+    assert r4["resume_delivery"]["filename"] == "CAND-4.pdf"
+    r5 = wf.handle("dingtalk:alice", "没收到，补发一下简历", "conv-5")
+    assert r5["resume_delivery"]["filename"] == "CAND-4.pdf"
+    assert delivery.prepared == ["CAND-4", "CAND-4"]
+
+
+def test_owner_isolation_and_memory_persistence(tmp_path: Path):
+    llm1 = ScriptedLLM([
+        AgentModelResponse(tool_calls=[ToolCall(id="c1", name="create_or_update_request", arguments={"position_title": "HRSSC专员", "position_id": 1})]),
+        AgentModelResponse(content="已为 Alice 创建需求。"),
+    ])
+    wf1, repo, memory, _, _ = _make_workflow(tmp_path, llm1)
+    r_alice = wf1.handle("dingtalk:alice", "帮我建HRSSC需求", "conv-a")
+    req_id = r_alice["request_id"]
+
+    # Bob tries to delete Alice's request and view Alice's evidence
+    llm2 = ScriptedLLM([
+        AgentModelResponse(tool_calls=[
+            ToolCall(id="c2", name="delete_my_request", arguments={"request_id": req_id}),
+            ToolCall(id="c3", name="get_candidate_evidence", arguments={"candidate_refs": ["1"], "request_id": req_id}),
+        ]),
+        AgentModelResponse(content="无权限访问该需求。"),
+    ])
+    wf2, _, _, _, _ = _make_workflow(tmp_path, llm2)
+    wf2.handle("dingtalk:bob", f"删除 {req_id}", "conv-b")
+    assert repo.get_for_owner("dingtalk:alice", req_id) is not None
+    assert "error" in json.loads(llm2.calls[1][-2]["content"])
+    assert "error" in json.loads(llm2.calls[1][-1]["content"])
+    # Bob's memory does not see Alice's turns
+    assert memory.recent_turns("dingtalk:bob", "conv-a", limit=10) == []
+    assert len(memory.recent_turns("dingtalk:alice", "conv-a", limit=10)) == 2
