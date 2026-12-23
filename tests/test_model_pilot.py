@@ -127,27 +127,31 @@ def test_decision_pilot_preserves_two_pass_unknown_without_fallback(model_env):
 
 
 def test_host_routes_by_verified_owner_and_keeps_voice_transcript_out_of_argv(model_env):
-    for name in ("ProfileRepository", "JDRepository", "ResumeRepository", "HiringRequestRepository"):
+    for name in ("ProfileRepository", "JDRepository", "ResumeRepository"):
         model_env.setattr(host_tool, name, object)
+    class FakeRequestRepo:
+        path = "fixture.sqlite3"
+    model_env.setattr(host_tool, "HiringRequestRepository", FakeRequestRepo)
+    model_env.setattr(host_tool, "ConversationMemoryStore", lambda _path: object())
     model_env.setattr(host_tool, "SelectedResumeDeliveryService", lambda _repo, *, intake_source=None, strict_legacy=False: object())
     model_env.setattr("rn.resume_downloads.from_env", lambda *_: None)
     model_env.setattr(host_tool, "HiringDecisionScreeningService", lambda **kwargs: kwargs["evaluator"])
 
     class Workflow:
         def __init__(self, **kwargs):
-            self.analyzer = kwargs["analyzer"]
+            self.llm = kwargs["llm_client"]
             self.screening = kwargs["screening_service"]
 
         def handle(self, owner, text, conversation):
-            return owner, text, conversation, self.analyzer.model, self.screening.model_chain()[0]
+            return owner, text, conversation, self.llm.model, self.screening.model_chain()[0]
 
-    model_env.setattr(host_tool, "HiringManagerWorkflow", Workflow)
+    model_env.setattr(host_tool, "RecruiterAgentWorkflow", Workflow)
     model_env.setattr(host_tool.sys, "stdin", io.StringIO("查招聘进展"))
     result = host_tool._workflow_handle([
         "--owner", "staff-test", "--text-stdin", "--conversation-id", "fixture-conversation",
     ])
     assert result == (
-        "staff-test", "查招聘进展", "fixture-conversation", "deepseek-v4.1-flash", "qwen3.6-flash",
+        "staff-test", "查招聘进展", "fixture-conversation", "deepseek-v4-pro", "qwen3.6-flash",
     )
     result = host_tool._workflow_handle([
         "--owner", "staff-decision", "--text", "查招聘进展",
