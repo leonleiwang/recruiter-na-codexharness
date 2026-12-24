@@ -1,0 +1,316 @@
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "runtime") not in sys.path:
+    sys.path.insert(0, str(ROOT / "runtime"))
+
+from rn.notable_sync import (
+    SHEET_ORDER,
+    SHEET_SCHEMAS,
+    NotableApiError,
+    NotableClient,
+    NotableSyncEngine,
+    project_tables,
+    resolve_union_id,
+)
+from rn.notable_sync import __main__ as notable_main
+from rn.notable_sync import client as notable_client_mod
+from rn.resume_screening.decision.policy_registry import PolicyRegistry
+
+
+class FakeNotableClient:
+    def __init__(self) -> None:
+        self.sheets: dict[str, dict[str, Any]] = {}
+        self.fields: dict[str, list[dict[str, Any]]] = {}
+        self.records: dict[str, list[dict[str, Any]]] = {}
+        self.created_fields: list[tuple[str, str]] = []
+        self.create_calls: list[int] = []
+        self.update_calls: list[int] = []
+        self._seq = 0
+
+    def _next_id(self, prefix: str) -> str:
+        self._seq += 1
+        return f"{prefix}-{self._seq}"
+
+    def list_sheets(self) -> list[dict[str, Any]]:
+        return list(self.sheets.values())
+
+    def create_sheet(self, name: str, fields: list[dict[str, Any]]) -> dict[str, Any]:
+        sid = self._next_id("SH")
+        doc = {"id": sid, "name": name}
+        self.sheets[sid] = doc
+        self.fields[sid] = [{"name": f["name"], "type": f.get("type", "text")} for f in fields]
+        self.records[sid] = []
+        return doc
+
+    def list_fields(self, sheet_id: str) -> list[dict[str, Any]]:
+        return list(self.fields.get(sheet_id) or [])
+
+    def create_field(self, sheet_id: str, name: str, field_type: str = "text") -> dict[str, Any]:
+        doc = {"name": name, "type": field_type}
+        self.fields.setdefault(sheet_id, []).append(doc)
+        self.created_fields.append((sheet_id, name))
+        return doc
+
+    def list_all_records(self, sheet_id: str, *, max_results: int = 100) -> list[dict[str, Any]]:
+        return [
+            {"id": r["id"], "fields": dict(r["fields"])}
+            for r in (self.records.get(sheet_id) or [])
+        ]
+
+    def create_records(self, sheet_id: str, records: list[dict[str, Any]], *, batch_size: int = 100) -> int:
+        step = max(1, min(100, int(batch_size)))
+        for idx in range(0, len(records), step):
+            chunk = records[idx: idx + step]
+            self.create_calls.append(len(chunk))
+            for item in chunk:
+                self.records[sheet_id].append({"id": self._next_id("REC"), "fields": dict(item["fields"])})
+        return len(records)
+
+    def update_records(self, sheet_id: str, records: list[dict[str, Any]], *, batch_size: int = 100) -> int:
+        step = max(1, min(100, int(batch_size)))
+        by_id = {r["id"]: r for r in self.records.get(sheet_id) or []}
+        for idx in range(0, len(records), step):
+            chunk = records[idx: idx + step]
+            self.update_calls.append(len(chunk))
+            for item in chunk:
+                by_id[item["id"]]["fields"] = dict(item["fields"])
+        return len(records)
+
+
+class FakeReader:
+    def __init__(self, tables: dict[str, list[dict[str, str]]]) -> None:
+        self._tables = tables
+
+    def read_all(self) -> dict[str, list[dict[str, str]]]:
+        return self._tables
+
+
+def _sample_tables() -> dict[str, list[dict[str, str]]]:
+    return project_tables(
+        positions=[
+            {"id": 1, "position_name": "HRSSC专员", "aliases": '["HRSSC"]', "status": "ACTIVE", "updated_at": "2026-12-23 10:00:00.123456"},
+            {"id": 2, "position_name": "行政前台", "aliases": "[]", "status": "ACTIVE", "updated_at": "2026-12-23 09:00:00"},
+        ],
+        candidates=[
+            {"id": 101, "name": "吴晓林", "phone": "13800138001", "email": "wx@example.com", "identity_status": "NORMAL", "first_seen_at": "2026-12-01 08:00:00", "last_seen_at": "2026-12-20 08:00:00"},
+            {"id": 105, "name": None, "phone": "13800138005", "email": "", "identity_status": "UNVERIFIED", "first_seen_at": "2026-12-02 08:00:00", "last_seen_at": "2026-12-21 08:00:00"},
+        ],
+        resumes=[
+            {
+                "id": 201,
+                "candidate_id": 101,
+                "name": "吴晓林",
+                "phone": "13800138001",
+                "email": "wx@example.com",
+                "quality_status": "VALID",
+                "degree": "本科",
+                "college": "浙江大学",
+                "major": "人力资源管理",
+                "grad_time": "2020",
+                "work_year": "6.0",
+                "work_company": "某公司",
+                "work_position": "HRSSC专员",
+                "current_city": "杭州",
+                "expected_city": "杭州",
+                "expected_salary": "12k",
+                "skills_objs": json.dumps([{"skill_name": "社保公积金"}, {"skill_name": "SAP"}]),
+                "job_exp_objs": json.dumps([{"start": "2021.01", "end": "至今", "company": "某公司", "position": "HRSSC", "description": "负责多地社保公积金增减员与员工服务" * 15}]),
+                "proj_exp_objs": json.dumps([{"name": "共享中心上线", "role": "核心成员", "description": "梳理SOP" * 30}]),
+                "resume_parse_time": "2026-12-20 09:00:00",
+            },
+            {
+                "id": 205,
+                "candidate_id": 105,
+                "name": "",
+                "phone": "13800138005",
+                "email": "",
+                "quality_status": "VALID",
+                "degree": "本科",
+                "college": "",
+                "major": "",
+                "grad_time": "",
+                "work_year": "2.0",
+                "work_company": "",
+                "work_position": "SSC专员",
+                "current_city": "杭州",
+                "expected_city": "",
+                "expected_salary": "",
+                "skills_objs": "[]",
+                "job_exp_objs": "[]",
+                "proj_exp_objs": "[]",
+                "resume_parse_time": "2026-12-21 09:00:00",
+            },
+        ],
+        applications=[
+            {"id": 301, "position_id": 1, "candidate_id": 101, "resume_id": 201, "submitted_at": "2026-12-20 08:00:00"},
+            {"id": 305, "position_id": 1, "candidate_id": 105, "resume_id": 205, "submitted_at": "2026-12-21 08:00:00"},
+        ],
+        policy_registry=PolicyRegistry(),
+    )
+
+
+def test_project_tables_anonymous_name_policy_flag_and_bounded_summary():
+    tables = _sample_tables()
+    assert tuple(tables.keys()) == SHEET_ORDER
+
+    pos_by_id = {r["岗位ID"]: r for r in tables["岗位表"]}
+    assert pos_by_id["1"]["是否已配置Policy"] == "已配置"
+    assert pos_by_id["1"]["有效投递人数"] == "2"
+    assert pos_by_id["2"]["是否已配置Policy"] == "未配置"
+
+    cand_by_id = {r["候选人ID"]: r for r in tables["候选人表"]}
+    assert cand_by_id["105"]["姓名"] == "匿名候选人（#105）"
+    assert cand_by_id["101"]["手机号"] == "13800138001"
+    assert cand_by_id["101"]["投递岗位汇总"] == "HRSSC专员"
+
+    res_by_id = {r["简历ID"]: r for r in tables["简历表"]}
+    assert res_by_id["205"]["姓名"] == "匿名候选人（#105）"
+    assert res_by_id["201"]["技能标签"] == "社保公积金、SAP"
+    assert len(res_by_id["201"]["工作/项目精简摘要"]) <= 400
+
+
+def test_sync_bootstrap_idempotent_and_overwrites_manual_edits():
+    client = FakeNotableClient()
+    engine = NotableSyncEngine(FakeReader(_sample_tables()), client)
+
+    first = engine.sync_once(dry_run=False)
+    assert first["sheets"]["岗位表"] == {"source": 2, "created": 2, "updated": 0, "unchanged": 0}
+    assert first["sheets"]["候选人表"] == {"source": 2, "created": 2, "updated": 0, "unchanged": 0}
+    assert first["sheets"]["简历表"] == {"source": 2, "created": 2, "updated": 0, "unchanged": 0}
+
+    second = engine.sync_once(dry_run=False)
+    assert second["sheets"]["候选人表"] == {"source": 2, "created": 0, "updated": 0, "unchanged": 2}
+
+    # Simulate manual edit inside DingTalk Notable -> next sync overwrites it back to MySQL
+    cand_sid = next(sid for sid, s in client.sheets.items() if s["name"] == "候选人表")
+    client.records[cand_sid][0]["fields"]["姓名"] = "被误改的名字"
+    third = engine.sync_once(dry_run=False)
+    assert third["sheets"]["候选人表"] == {"source": 2, "created": 0, "updated": 1, "unchanged": 1}
+    assert client.records[cand_sid][0]["fields"]["姓名"] == "吴晓林"
+
+
+def test_sync_creates_missing_column_and_dry_run_skips_api():
+    client = FakeNotableClient()
+    # Pre-create 岗位表 missing 2 columns
+    sid = client.create_sheet("岗位表", [{"name": c, "type": "text"} for c in SHEET_SCHEMAS["岗位表"][:-2]])["id"]
+    engine = NotableSyncEngine(FakeReader(_sample_tables()), client)
+
+    dry = engine.sync_once(dry_run=True)
+    assert dry["dry_run"] is True
+    assert "13800138001" not in json.dumps(dry, ensure_ascii=False)
+    assert client.created_fields == []
+
+    engine.sync_once(dry_run=False)
+    added = [name for s, name in client.created_fields if s == sid]
+    assert added == list(SHEET_SCHEMAS["岗位表"][-2:])
+
+
+def test_sync_batches_over_100_records():
+    client = FakeNotableClient()
+    many_positions = [
+        {"岗位ID": str(i), "岗位名称": f"岗位{i}", "别名": "", "状态": "ACTIVE", "有效投递人数": "0", "是否已配置Policy": "未配置", "最近投递时间": "", "更新时间": ""}
+        for i in range(1, 136)
+    ]
+    tables = {"岗位表": many_positions, "候选人表": [], "简历表": []}
+    engine = NotableSyncEngine(FakeReader(tables), client)
+    res = engine.sync_once(dry_run=False)
+    assert res["sheets"]["岗位表"]["created"] == 135
+    assert client.create_calls == [100, 35]
+
+
+class _FakeResponse:
+    def __init__(self, status_code: int, payload: dict[str, Any]) -> None:
+        self.status_code = status_code
+        self._payload = payload
+        self.text = json.dumps(payload)
+
+    def json(self) -> dict[str, Any]:
+        return self._payload
+
+
+class _FakeTokenProvider:
+    def get_token(self) -> str:
+        return "fake-access-token"
+
+
+def test_resolve_union_id_success(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, Any] = {}
+
+    def fake_post(url: str, *, params: dict[str, Any], json: dict[str, Any], timeout: float, allow_redirects: bool):
+        captured["url"] = url
+        captured["params"] = params
+        captured["json"] = json
+        captured["timeout"] = timeout
+        captured["allow_redirects"] = allow_redirects
+        return _FakeResponse(200, {"errcode": 0, "result": {"unionid": "uid-abc-123"}})
+
+    monkeypatch.setattr(notable_client_mod.requests, "post", fake_post)
+    uid = resolve_union_id("staff01", _FakeTokenProvider())  # type: ignore[arg-type]
+    assert uid == "uid-abc-123"
+    assert captured["url"] == "https://oapi.dingtalk.com/topapi/v2/user/get"
+    assert captured["params"] == {"access_token": "fake-access-token"}
+    assert captured["json"] == {"userid": "staff01"}
+    assert captured["allow_redirects"] is False
+
+
+def test_resolve_union_id_error_surfaces_safe_code_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake_post(url: str, **kwargs: Any):
+        return _FakeResponse(
+            200,
+            {
+                "errcode": 60011,
+                "sub_code": "ACCESS_DENIED",
+                "errmsg": "secret-token-should-not-leak",
+            },
+        )
+
+    monkeypatch.setattr(notable_client_mod.requests, "post", fake_post)
+    with pytest.raises(NotableApiError) as exc_info:
+        resolve_union_id("staff01", _FakeTokenProvider())  # type: ignore[arg-type]
+    msg = str(exc_info.value)
+    assert msg == "DINGTALK_USER_GET_ERRCODE_60011:ACCESS_DENIED"
+    assert "secret-token-should-not-leak" not in msg
+
+
+def test_build_client_prefers_operator_id_and_falls_back_to_staff_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DINGTALK_CLIENT_ID", "cid")
+    monkeypatch.setenv("DINGTALK_CLIENT_SECRET", "csec")
+    monkeypatch.setenv("DINGTALK_NOTABLE_BASE_ID", "base-1")
+    monkeypatch.setenv("DINGTALK_NOTABLE_OPERATOR_ID", "explicit-uid")
+    monkeypatch.setenv("DINGTALK_NOTABLE_OPERATOR_STAFF_ID", "staff-1")
+
+    called: list[str] = []
+
+    def fake_resolve(staff_id: str, tokens: Any) -> str:
+        called.append(staff_id)
+        return "resolved-uid"
+
+    monkeypatch.setattr(notable_main, "resolve_union_id", fake_resolve)
+    c1 = notable_main._build_client()
+    assert c1.operator_id == "explicit-uid"
+    assert called == []
+
+    monkeypatch.delenv("DINGTALK_NOTABLE_OPERATOR_ID", raising=False)
+    c2 = notable_main._build_client()
+    assert c2.operator_id == "resolved-uid"
+    assert called == ["staff-1"]
+
+
+def test_notable_client_surfaces_safe_error_code_on_403(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake_request(method: str, url: str, **kwargs: Any):
+        return _FakeResponse(403, {"code": "Forbidden.AccessDenied", "message": "sensitive detail"})
+
+    monkeypatch.setattr(notable_client_mod.requests, "request", fake_request)
+    client = NotableClient("base-1", "uid-1", _FakeTokenProvider())  # type: ignore[arg-type]
+    with pytest.raises(NotableApiError) as exc_info:
+        client.list_sheets()
+    assert str(exc_info.value) == "NOTABLE_HTTP_403:Forbidden.AccessDenied"
+    assert "sensitive detail" not in str(exc_info.value)

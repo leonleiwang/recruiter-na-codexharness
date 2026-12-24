@@ -15,6 +15,7 @@ import {
 import { handleControlCommand, shouldUseHiringWorkflow } from './router.mjs';
 import { recordTrustedTenant } from './resume-tenant.mjs';
 import { isDingTalkVoice, resolveDingTalkVoice } from './voice-asr.mjs';
+import { startNotableSyncScheduler } from './notable-sync.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -236,7 +237,9 @@ await channel.start(async (envelope, responder) => {
 
 console.log(`Recruiter-Na v5.0.2 DingTalk bridge started; source=v0.2.4; pid=${process.pid}; root=${root}; dedupe=${dedupeDir}; progress=${progressDir}`);
 
-const stop = () => { try { channel.stop(); } finally { process.exit(0); } };
+const notableSync = startNotableSyncScheduler({ root, pythonBin: venvPython });
+
+const stop = () => { try { notableSync.stop(); channel.stop(); } finally { process.exit(0); } };
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
 process.on('unhandledRejection', error => { console.error(error); process.exit(1); });

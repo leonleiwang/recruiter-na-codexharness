@@ -1,0 +1,115 @@
+"""CLI entrypoint for one-way MySQL -> DingTalk Notable sync."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import signal
+import sys
+from threading import Event
+
+from rn.notable_sync.client import (
+    DingTalkTokenProvider,
+    NotableApiError,
+    NotableClient,
+    resolve_union_id,
+)
+from rn.notable_sync.reader import IntakeReadOnlyReader
+from rn.notable_sync.sync import NotableSyncEngine
+
+
+def _build_reader() -> IntakeReadOnlyReader:
+    import pymysql
+
+    host = os.environ["RN_INTAKE_HOST"].strip()
+    port = int(os.environ.get("RN_INTAKE_PORT", "3306"))
+    user = os.environ["RN_INTAKE_USER"].strip()
+    password = os.environ["RN_INTAKE_PASSWORD"]
+    database = os.environ["RN_INTAKE_DATABASE"].strip()
+
+    def factory():
+        return pymysql.connect(
+            host=host,
+            port=port,
+            user=user,
+            password=password,
+            database=database,
+            charset="utf8mb4",
+            cursorclass=pymysql.cursors.DictCursor,
+            autocommit=True,
+            connect_timeout=5,
+            read_timeout=30,
+        )
+
+    return IntakeReadOnlyReader(factory)
+
+
+def _build_client() -> NotableClient:
+    base_id = (os.environ.get("DINGTALK_NOTABLE_BASE_ID") or "").strip()
+    operator_id = (os.environ.get("DINGTALK_NOTABLE_OPERATOR_ID") or "").strip()
+    staff_id = (os.environ.get("DINGTALK_NOTABLE_OPERATOR_STAFF_ID") or "").strip()
+    tokens = DingTalkTokenProvider(
+        os.environ["DINGTALK_CLIENT_ID"],
+        os.environ["DINGTALK_CLIENT_SECRET"],
+    )
+    if not operator_id and staff_id:
+        operator_id = resolve_union_id(staff_id, tokens)
+    if not base_id or not operator_id:
+        raise NotableApiError("NOTABLE_TARGET_CONFIG_MISSING")
+    return NotableClient(
+        base_id,
+        operator_id,
+        tokens,
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="One-way sync recruiterdev MySQL -> DingTalk Notable")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--dry-run", action="store_true", help="Read MySQL and print counts/columns only (no DingTalk calls)")
+    mode.add_argument("--once", action="store_true", help="Run a single sync cycle and exit")
+    mode.add_argument("--watch", action="store_true", help="Run periodically (default every 3600s)")
+    args = parser.parse_args(argv)
+
+    reader = _build_reader()
+    if args.dry_run:
+        summary = NotableSyncEngine(reader).sync_once(dry_run=True)
+        print(json.dumps(summary, ensure_ascii=False))
+        return 0
+
+    try:
+        engine = NotableSyncEngine(reader, _build_client())
+        if args.once:
+            summary = engine.sync_once(dry_run=False)
+            print(json.dumps(summary, ensure_ascii=False))
+            return 0
+    except Exception as exc:
+        print(f"[notable-sync] error={type(exc).__name__}:{exc}", file=sys.stderr, flush=True)
+        return 1
+
+    raw_interval = (os.environ.get("RN_NOTABLE_SYNC_INTERVAL_SECONDS") or "").strip()
+    try:
+        interval = max(60, int(raw_interval)) if raw_interval else 3600
+    except ValueError:
+        interval = 3600
+
+    stop = Event()
+
+    def _stop(_sig, _frame):
+        stop.set()
+
+    signal.signal(signal.SIGINT, _stop)
+    signal.signal(signal.SIGTERM, _stop)
+
+    while not stop.is_set():
+        try:
+            summary = engine.sync_once(dry_run=False)
+            print(json.dumps(summary, ensure_ascii=False), flush=True)
+        except Exception as exc:
+            print(f"[notable-sync] error={type(exc).__name__}:{exc}", file=sys.stderr, flush=True)
+        stop.wait(interval)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
