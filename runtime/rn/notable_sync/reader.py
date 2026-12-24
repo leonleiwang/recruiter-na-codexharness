@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any, Callable
 
 from rn.resume_screening.decision.policy_registry import PolicyRegistry, _normalize_title
@@ -264,9 +265,59 @@ class IntakeReadOnlyReader:
         connection_factory: Callable[[], Any],
         *,
         policy_registry: PolicyRegistry | None = None,
+        storage_dir: str | Path | None = None,
     ) -> None:
         self._connect = connection_factory
         self._policy_registry = policy_registry or PolicyRegistry()
+        self._storage_dir = Path(storage_dir) if storage_dir else None
+
+    def read_resume_attachments(self) -> dict[str, dict[str, Any]]:
+        """Return {resume_id: {file_path, file_name, mime_type}} for readable resume blobs."""
+        if not self._storage_dir:
+            return {}
+        root = self._storage_dir.resolve()
+        if not root.is_dir():
+            return {}
+
+        conn = self._connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT r.id AS resume_id, f.storage_key, f.original_filename, f.mime_type "
+                    "FROM candidate_resume r "
+                    "LEFT JOIN applications a ON a.resume_id = r.id AND a.status = 'RECORDED' "
+                    "LEFT JOIN mail_attachments f "
+                    "  ON (f.resume_id = r.id OR f.application_id = a.id) "
+                    " AND f.storage_status = 'AVAILABLE' "
+                    "WHERE r.quality_status IN ('VALID', 'TEXT_ONLY') "
+                    "ORDER BY r.id, f.is_primary DESC, f.id DESC"
+                )
+                rows = list(cur.fetchall())
+        finally:
+            conn.close()
+
+        out: dict[str, dict[str, Any]] = {}
+        for row in rows:
+            rid = str(row.get("resume_id") or "").strip()
+            if not rid or rid in out:
+                continue
+            storage_key = str(row.get("storage_key") or "").strip()
+            if not storage_key:
+                continue
+            try:
+                candidate = (root / storage_key).resolve()
+                candidate.relative_to(root)
+            except (ValueError, OSError):
+                continue
+            if not candidate.is_file():
+                continue
+            orig_name = str(row.get("original_filename") or "").strip()
+            out[rid] = {
+                "file_path": candidate,
+                "file_name": orig_name or f"resume_{rid}.pdf",
+                "mime_type": str(row.get("mime_type") or "").strip(),
+            }
+        return out
 
     def read_all(self) -> dict[str, list[dict[str, str]]]:
         conn = self._connect()

@@ -83,7 +83,7 @@ class FakeNotableClient:
             chunk = records[idx: idx + step]
             self.update_calls.append(len(chunk))
             for item in chunk:
-                by_id[item["id"]]["fields"] = dict(item["fields"])
+                by_id[item["id"]]["fields"].update(item["fields"])
         return len(records)
 
 
@@ -509,3 +509,103 @@ def test_mcp_rejects_v2_status_error_and_batch_partial_failure(monkeypatch: pyte
     with pytest.raises(NotableApiError) as exc_info3:
         client.create_records("tbl-1", [{"fields": {"岗位ID": "1"}}, {"fields": {"岗位ID": "2"}}])
     assert str(exc_info3.value) == "NOTABLE_MCP_CREATE_COUNT_MISMATCH:expected=2:actual=1"
+
+
+def test_mcp_upload_attachment_success_and_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    pdf = tmp_path / "sample.pdf"
+    pdf.write_bytes(b"%PDF-1.4\nhello")
+    seen: dict[str, Any] = {}
+
+    def fake_post(url: str, **kwargs: Any):
+        seen["prep_args"] = kwargs["json"]["params"]["arguments"]
+        return _FakeMcpResponse(
+            200,
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "result": {
+                    "isError": False,
+                    "structuredContent": {
+                        "status": "success",
+                        "error": {},
+                        "data": {
+                            "uploadUrl": "https://oss.example.com/signed?sig=secret-sig",
+                            "uploadHeaders": {"Content-Type": "application/pdf"},
+                            "fileToken": "ft_abc123",
+                        },
+                    },
+                },
+            },
+        )
+
+    def fake_put(url: str, *, headers: dict[str, str], data: bytes, timeout: float, allow_redirects: bool):
+        seen["put_url"] = url
+        seen["put_headers"] = headers
+        seen["put_data"] = data
+        seen["put_redirects"] = allow_redirects
+        return _FakeMcpResponse(200, {})
+
+    monkeypatch.setattr(notable_mcp_mod.requests, "post", fake_post)
+    monkeypatch.setattr(notable_mcp_mod.requests, "put", fake_put)
+    client = McpNotableClient("base-1", "https://mcp-gw.dingtalk.com/server/abc?key=secret-k")
+    token = client.upload_attachment(pdf, "吴晓林-简历.pdf", "application/pdf")
+    assert token == "ft_abc123"
+    assert seen["prep_args"] == {"baseId": "base-1", "fileName": "吴晓林-简历.pdf", "size": len(b"%PDF-1.4\nhello"), "mimeType": "application/pdf"}
+    assert seen["put_headers"] == {"Content-Type": "application/pdf"}
+    assert seen["put_data"] == b"%PDF-1.4\nhello"
+    assert seen["put_redirects"] is False
+
+    def fake_put_fail(url: str, **kwargs: Any):
+        return _FakeMcpResponse(403, {})
+
+    monkeypatch.setattr(notable_mcp_mod.requests, "put", fake_put_fail)
+    with pytest.raises(NotableApiError) as exc_info:
+        client.upload_attachment(pdf, "吴晓林-简历.pdf")
+    assert str(exc_info.value) == "NOTABLE_ATTACHMENT_PUT_HTTP_403"
+    assert "secret-sig" not in str(exc_info.value)
+
+
+class _AttachmentFakeClient(FakeNotableClient):
+    def __init__(self) -> None:
+        super().__init__()
+        self.uploaded_files: list[str] = []
+
+    def upload_attachment(self, file_path: Path, file_name: str, mime_type: str | None = None) -> str:
+        self.uploaded_files.append(file_name)
+        return f"ft_{len(self.uploaded_files)}"
+
+
+class _AttachmentFakeReader(FakeReader):
+    def __init__(self, tables: dict[str, list[dict[str, str]]], att_map: dict[str, dict[str, Any]]) -> None:
+        super().__init__(tables)
+        self._att_map = att_map
+
+    def read_resume_attachments(self) -> dict[str, dict[str, Any]]:
+        return self._att_map
+
+
+def test_sync_engine_uploads_attachments_incrementally(tmp_path: Path) -> None:
+    pdf1 = tmp_path / "r1.pdf"
+    pdf2 = tmp_path / "r2.pdf"
+    pdf1.write_bytes(b"%PDF-1.4\n1")
+    pdf2.write_bytes(b"%PDF-1.4\n2")
+
+    client = _AttachmentFakeClient()
+    reader = _AttachmentFakeReader(
+        _sample_tables(),
+        {
+            "201": {"file_path": pdf1, "file_name": "a.pdf", "mime_type": "application/pdf"},
+            "205": {"file_path": pdf2, "file_name": "b.pdf", "mime_type": "application/pdf"},
+        },
+    )
+    engine = NotableSyncEngine(reader, client)
+
+    first = engine.sync_once(dry_run=False)
+    assert first["sheets"]["简历表"]["attachments"] == {"eligible": 2, "uploaded": 2, "skipped": 0, "failed": 0}
+    assert client.uploaded_files == ["a.pdf", "b.pdf"]
+    res_sid = next(sid for sid, s in client.sheets.items() if s["name"] == "简历表")
+    assert any(f["name"] == "简历原件" and f["type"] == "attachment" for f in client.fields[res_sid])
+
+    second = engine.sync_once(dry_run=False)
+    assert second["sheets"]["简历表"]["attachments"] == {"eligible": 2, "uploaded": 0, "skipped": 2, "failed": 0}
+    assert client.uploaded_files == ["a.pdf", "b.pdf"]

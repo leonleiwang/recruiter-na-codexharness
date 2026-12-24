@@ -42,7 +42,8 @@ def _build_reader() -> IntakeReadOnlyReader:
             read_timeout=30,
         )
 
-    return IntakeReadOnlyReader(factory)
+    storage_dir = (os.environ.get("RESUME_INTAKE_STORAGE_DIR") or "").strip() or None
+    return IntakeReadOnlyReader(factory, storage_dir=storage_dir)
 
 
 def _build_client() -> NotableClient | McpNotableClient:

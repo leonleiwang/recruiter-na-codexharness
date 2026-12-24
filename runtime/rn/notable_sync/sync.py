@@ -1,10 +1,21 @@
 """Idempotent one-way sync engine: MySQL (source of truth) -> DingTalk Notable."""
 from __future__ import annotations
 
+import sys
 import time
 from typing import Any
 
 from rn.notable_sync.reader import SHEET_ORDER, SHEET_PRIMARY_KEYS, SHEET_SCHEMAS
+
+RESUME_ATTACHMENT_COLUMN = "简历原件"
+
+
+def _has_attachment(value: Any) -> bool:
+    if isinstance(value, list):
+        return len(value) > 0
+    if isinstance(value, dict):
+        return bool(value)
+    return bool(str(value or "").strip())
 
 
 def _normalize_cell(value: Any) -> str:
@@ -50,6 +61,81 @@ class NotableSyncEngine:
                 self.client.create_field(sheet_id, col, field_type="text")
         return sheet_id
 
+    def _sync_resume_attachments(self, sheet_id: str) -> dict[str, int]:
+        assert self.client is not None
+        att_map = self.reader.read_resume_attachments()
+        if not att_map:
+            return {"eligible": 0, "uploaded": 0, "skipped": 0, "failed": 0}
+
+        existing_fields = {
+            str(f.get("name") or "").strip()
+            for f in self.client.list_fields(sheet_id)
+        }
+        if RESUME_ATTACHMENT_COLUMN not in existing_fields:
+            self.client.create_field(sheet_id, RESUME_ATTACHMENT_COLUMN, field_type="attachment")
+
+        current_records = self.client.list_all_records(sheet_id)
+        uploaded = 0
+        skipped = 0
+        failed = 0
+        pending: list[dict[str, Any]] = []
+
+        def _flush() -> None:
+            nonlocal uploaded, failed
+            if not pending:
+                return
+            batch = list(pending)
+            pending.clear()
+            try:
+                self.client.update_records(sheet_id, batch, batch_size=10)
+                uploaded += len(batch)
+            except Exception as exc:
+                failed += len(batch)
+                print(
+                    f"[notable-sync] attachment_batch_error count={len(batch)} err={type(exc).__name__}:{exc}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+
+        for rec in current_records:
+            rec_id = str(rec.get("id") or "").strip()
+            fields = rec.get("fields") or {}
+            pk_val = _normalize_cell(fields.get(SHEET_PRIMARY_KEYS["简历表"]))
+            spec = att_map.get(pk_val)
+            if not rec_id or spec is None:
+                continue
+            if _has_attachment(fields.get(RESUME_ATTACHMENT_COLUMN)):
+                skipped += 1
+                continue
+            try:
+                token = self.client.upload_attachment(
+                    spec["file_path"],
+                    spec["file_name"],
+                    spec.get("mime_type") or None,
+                )
+            except Exception as exc:
+                failed += 1
+                print(
+                    f"[notable-sync] attachment_error resume_id={pk_val} err={type(exc).__name__}:{exc}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                continue
+            pending.append({
+                "id": rec_id,
+                "fields": {RESUME_ATTACHMENT_COLUMN: [{"fileToken": token}]},
+            })
+            if len(pending) >= 10:
+                _flush()
+
+        _flush()
+        return {
+            "eligible": len(att_map),
+            "uploaded": uploaded,
+            "skipped": skipped,
+            "failed": failed,
+        }
+
     def sync_once(self, *, dry_run: bool = False) -> dict[str, Any]:
         started = time.perf_counter()
         tables = self.reader.read_all()
@@ -70,7 +156,7 @@ class NotableSyncEngine:
         if self.client is None:
             raise ValueError("NOTABLE_CLIENT_REQUIRED")
 
-        report: dict[str, dict[str, int]] = {}
+        report: dict[str, Any] = {}
         for sheet_name in SHEET_ORDER:
             columns = SHEET_SCHEMAS[sheet_name]
             pk_col = SHEET_PRIMARY_KEYS[sheet_name]
@@ -117,6 +203,12 @@ class NotableSyncEngine:
                 "updated": updated,
                 "unchanged": unchanged,
             }
+            if (
+                sheet_name == "简历表"
+                and hasattr(self.client, "upload_attachment")
+                and hasattr(self.reader, "read_resume_attachments")
+            ):
+                report[sheet_name]["attachments"] = self._sync_resume_attachments(sheet_id)
 
         return {
             "dry_run": False,

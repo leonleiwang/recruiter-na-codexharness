@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import time
+from pathlib import Path
 from typing import Any
 
 import requests
@@ -344,3 +345,70 @@ class McpNotableClient:
             self._assert_batch_ok("update_records", res_data)
             total += len(chunk)
         return total
+
+    def upload_attachment(
+        self,
+        file_path: Path | str,
+        file_name: str,
+        mime_type: str | None = None,
+    ) -> str:
+        """Upload a local file via prepare_attachment_upload + OSS PUT and return fileToken."""
+        path = Path(file_path)
+        data = path.read_bytes()
+        if not data:
+            raise NotableApiError("NOTABLE_ATTACHMENT_EMPTY")
+
+        clean_name = Path(str(file_name or path.name)).name.strip()
+        if not clean_name:
+            clean_name = f"{path.stem or 'resume'}.pdf"
+        elif "." not in clean_name:
+            clean_name = f"{clean_name}.pdf"
+
+        prep_args: dict[str, Any] = {
+            "baseId": self.base_id,
+            "fileName": clean_name,
+            "size": len(data),
+        }
+        clean_mime = str(mime_type or "").strip()
+        if clean_mime:
+            prep_args["mimeType"] = clean_mime
+
+        prep = self._call_tool("prepare_attachment_upload", prep_args)
+        upload_url = str(prep.get("uploadUrl") or "").strip()
+        file_token = str(prep.get("fileToken") or "").strip()
+        raw_headers = prep.get("uploadHeaders")
+        upload_headers = (
+            {str(k): str(v) for k, v in raw_headers.items()}
+            if isinstance(raw_headers, dict)
+            else {}
+        )
+        if not upload_url or not file_token:
+            raise NotableApiError("NOTABLE_ATTACHMENT_PREPARE_INVALID")
+
+        put_timeout = max(60.0, self._timeout)
+        last_err: NotableApiError | None = None
+        for attempt in range(2):
+            try:
+                resp = requests.put(
+                    upload_url,
+                    headers=upload_headers,
+                    data=data,
+                    timeout=put_timeout,
+                    allow_redirects=False,
+                )
+            except requests.RequestException as exc:
+                last_err = NotableApiError(f"NOTABLE_ATTACHMENT_PUT_NETWORK_ERROR:{type(exc).__name__}")
+                if attempt == 0:
+                    time.sleep(0.5)
+                    continue
+                raise last_err from None
+            if resp.status_code in {429, 500, 502, 503, 504}:
+                last_err = NotableApiError(f"NOTABLE_ATTACHMENT_PUT_HTTP_{resp.status_code}")
+                if attempt == 0:
+                    time.sleep(0.5)
+                    continue
+                raise last_err
+            if resp.status_code >= 400:
+                raise NotableApiError(f"NOTABLE_ATTACHMENT_PUT_HTTP_{resp.status_code}")
+            return file_token
+        raise last_err or NotableApiError("NOTABLE_ATTACHMENT_PUT_FAILED")
