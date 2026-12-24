@@ -18,11 +18,12 @@ export function startNotableSyncScheduler({
     return { enabled: false, stop() {} };
   }
 
+  const mcpUrl = String(env.DINGTALK_NOTABLE_MCP_URL || '').trim();
   const operatorId = String(env.DINGTALK_NOTABLE_OPERATOR_ID || '').trim();
   const operatorStaffId = String(env.DINGTALK_NOTABLE_OPERATOR_STAFF_ID || '').trim();
   const intakeHost = String(env.RN_INTAKE_HOST || '').trim();
-  if ((!operatorId && !operatorStaffId) || !intakeHost) {
-    logger.log?.('[notable-sync] disabled: missing operator or RN_INTAKE_HOST');
+  if ((!mcpUrl && !operatorId && !operatorStaffId) || !intakeHost) {
+    logger.log?.('[notable-sync] disabled: missing mcp/operator or RN_INTAKE_HOST');
     return { enabled: false, stop() {} };
   }
 

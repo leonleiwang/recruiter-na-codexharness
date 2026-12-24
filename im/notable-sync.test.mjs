@@ -101,3 +101,30 @@ test('notable sync scheduler logs failure without throwing and kills active chil
   calls[0].emit('close', 1);
   assert.ok(errors.some((m) => m.includes('DINGTALK_USER_GET_ERRCODE_60011')));
 });
+
+test('notable sync scheduler enables with DINGTALK_NOTABLE_MCP_URL without operator ids', async () => {
+  const calls = [];
+  const handle = startNotableSyncScheduler({
+    root: '/app',
+    pythonBin: 'python',
+    env: {
+      DINGTALK_NOTABLE_BASE_ID: 'base-mcp',
+      DINGTALK_NOTABLE_MCP_URL: 'https://mcp-gw.dingtalk.com/server/fake?key=fake',
+      RN_INTAKE_HOST: '127.0.0.1',
+      RN_NOTABLE_SYNC_INITIAL_DELAY_MS: '5',
+      RN_NOTABLE_SYNC_INTERVAL_SECONDS: '60',
+    },
+    spawnFn: (bin, args) => {
+      const child = makeFakeChild();
+      calls.push({ bin, args, child });
+      return child;
+    },
+    logger: { log() {}, error() {} },
+  });
+
+  assert.equal(handle.enabled, true);
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].args, ['-m', 'rn.notable_sync', '--once']);
+  handle.stop();
+});

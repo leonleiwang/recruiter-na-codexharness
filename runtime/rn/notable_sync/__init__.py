@@ -5,6 +5,7 @@ from rn.notable_sync.client import (
     NotableClient,
     resolve_union_id,
 )
+from rn.notable_sync.mcp_client import McpNotableClient
 from rn.notable_sync.reader import (
     SHEET_ORDER,
     SHEET_PRIMARY_KEYS,
@@ -17,6 +18,7 @@ from rn.notable_sync.sync import NotableSyncEngine
 __all__ = [
     "DingTalkTokenProvider",
     "IntakeReadOnlyReader",
+    "McpNotableClient",
     "NotableApiError",
     "NotableClient",
     "NotableSyncEngine",

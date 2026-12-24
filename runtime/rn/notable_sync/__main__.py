@@ -14,6 +14,7 @@ from rn.notable_sync.client import (
     NotableClient,
     resolve_union_id,
 )
+from rn.notable_sync.mcp_client import McpNotableClient
 from rn.notable_sync.reader import IntakeReadOnlyReader
 from rn.notable_sync.sync import NotableSyncEngine
 
@@ -44,8 +45,14 @@ def _build_reader() -> IntakeReadOnlyReader:
     return IntakeReadOnlyReader(factory)
 
 
-def _build_client() -> NotableClient:
+def _build_client() -> NotableClient | McpNotableClient:
     base_id = (os.environ.get("DINGTALK_NOTABLE_BASE_ID") or "").strip()
+    mcp_url = (os.environ.get("DINGTALK_NOTABLE_MCP_URL") or "").strip()
+    if mcp_url:
+        if not base_id:
+            raise NotableApiError("NOTABLE_TARGET_CONFIG_MISSING")
+        return McpNotableClient(base_id, mcp_url)
+
     operator_id = (os.environ.get("DINGTALK_NOTABLE_OPERATOR_ID") or "").strip()
     staff_id = (os.environ.get("DINGTALK_NOTABLE_OPERATOR_STAFF_ID") or "").strip()
     tokens = DingTalkTokenProvider(

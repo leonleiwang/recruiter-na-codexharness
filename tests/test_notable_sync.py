@@ -14,6 +14,7 @@ if str(ROOT / "runtime") not in sys.path:
 from rn.notable_sync import (
     SHEET_ORDER,
     SHEET_SCHEMAS,
+    McpNotableClient,
     NotableApiError,
     NotableClient,
     NotableSyncEngine,
@@ -22,6 +23,7 @@ from rn.notable_sync import (
 )
 from rn.notable_sync import __main__ as notable_main
 from rn.notable_sync import client as notable_client_mod
+from rn.notable_sync import mcp_client as notable_mcp_mod
 from rn.resume_screening.decision.policy_registry import PolicyRegistry
 
 
@@ -314,3 +316,113 @@ def test_notable_client_surfaces_safe_error_code_on_403(monkeypatch: pytest.Monk
         client.list_sheets()
     assert str(exc_info.value) == "NOTABLE_HTTP_403:Forbidden.AccessDenied"
     assert "sensitive detail" not in str(exc_info.value)
+
+
+class _FakeMcpResponse:
+    def __init__(self, status_code: int, payload: dict[str, Any], content_type: str = "application/json") -> None:
+        self.status_code = status_code
+        self._payload = payload
+        self.headers = {"content-type": content_type}
+        self.text = json.dumps(payload, ensure_ascii=False)
+
+    def json(self) -> dict[str, Any]:
+        return self._payload
+
+
+def test_mcp_create_sheet_splits_over_15_fields(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[tuple[str, dict[str, Any]]] = []
+
+    def fake_post(url: str, *, headers: dict[str, str], json: dict[str, Any], timeout: float, allow_redirects: bool):
+        tool = json["params"]["name"]
+        args = json["params"]["arguments"]
+        calls.append((tool, args))
+        if tool == "create_table":
+            return _FakeMcpResponse(200, {"jsonrpc": "2.0", "id": json["id"], "result": {"structuredContent": {"success": True, "data": {"tableId": "TBL_NEW"}}}})
+        return _FakeMcpResponse(200, {"jsonrpc": "2.0", "id": json["id"], "result": {"structuredContent": {"success": True, "data": {}}}})
+
+    monkeypatch.setattr(notable_mcp_mod.requests, "post", fake_post)
+    client = McpNotableClient("base-1", "https://mcp-gw.dingtalk.com/server/abc?key=secret-key")
+    cols = [{"name": c, "type": "text"} for c in SHEET_SCHEMAS["简历表"]]
+    assert len(cols) == 21
+    created = client.create_sheet("简历表", cols)
+    assert created == {"id": "TBL_NEW", "name": "简历表"}
+    assert [c[0] for c in calls] == ["create_table", "create_fields"]
+    assert len(calls[0][1]["fields"]) == 15
+    assert len(calls[1][1]["fields"]) == 6
+    assert calls[1][1]["tableId"] == "TBL_NEW"
+
+
+def test_mcp_records_pagination_and_field_mapping(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[tuple[str, dict[str, Any]]] = []
+
+    def fake_post(url: str, *, headers: dict[str, str], json: dict[str, Any], timeout: float, allow_redirects: bool):
+        tool = json["params"]["name"]
+        args = json["params"]["arguments"]
+        calls.append((tool, args))
+        if tool == "get_fields":
+            data = {"fields": [{"fieldId": "f1", "fieldName": "岗位ID", "type": "text"}, {"fieldId": "f2", "fieldName": "岗位名称", "type": "text"}]}
+        elif tool == "query_records":
+            if "cursor" not in args:
+                data = {"records": [{"recordId": "r1", "cells": {"f1": "1", "f2": "HR"}}], "nextCursor": "cur-2"}
+            else:
+                data = {"records": [{"recordId": "r2", "cells": {"f1": "2", "f2": "行政"}}], "nextCursor": ""}
+        else:
+            data = {}
+        return _FakeMcpResponse(200, {"jsonrpc": "2.0", "id": json["id"], "result": {"structuredContent": {"success": True, "data": data}}})
+
+    monkeypatch.setattr(notable_mcp_mod.requests, "post", fake_post)
+    client = McpNotableClient("base-1", "https://mcp-gw.dingtalk.com/server/abc?key=secret-key")
+    rows = client.list_all_records("tbl-1")
+    assert rows == [
+        {"id": "r1", "fields": {"岗位ID": "1", "岗位名称": "HR"}},
+        {"id": "r2", "fields": {"岗位ID": "2", "岗位名称": "行政"}},
+    ]
+
+    many = [{"fields": {"岗位ID": str(i), "岗位名称": f"P{i}"}} for i in range(1, 105)]
+    assert client.create_records("tbl-1", many) == 104
+    create_calls = [a for t, a in calls if t == "create_records"]
+    assert [len(c["records"]) for c in create_calls] == [100, 4]
+    assert create_calls[0]["records"][0] == {"cells": {"f1": "1", "f2": "P1"}}
+
+    assert client.update_records("tbl-1", [{"id": "r1", "fields": {"岗位ID": "1", "岗位名称": "HRBP"}}]) == 1
+    upd_call = [a for t, a in calls if t == "update_records"][0]
+    assert upd_call["records"] == [{"recordId": "r1", "cells": {"f1": "1", "f2": "HRBP"}}]
+
+
+def test_mcp_tool_error_never_leaks_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake_post(url: str, **kwargs: Any):
+        return _FakeMcpResponse(
+            200,
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "result": {
+                    "isError": False,
+                    "structuredContent": {
+                        "success": False,
+                        "code": "NO_PERMISSION",
+                        "message": "denied",
+                    },
+                },
+            },
+        )
+
+    monkeypatch.setattr(notable_mcp_mod.requests, "post", fake_post)
+    client = McpNotableClient("base-1", "https://mcp-gw.dingtalk.com/server/abc?key=super-secret-key")
+    with pytest.raises(NotableApiError) as exc_info:
+        client.list_sheets()
+    msg = str(exc_info.value)
+    assert msg == "NOTABLE_MCP_TOOL_ERROR:get_base:NO_PERMISSION"
+    assert "super-secret-key" not in msg
+
+
+def test_build_client_prefers_mcp_without_dingtalk_app_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DINGTALK_CLIENT_ID", raising=False)
+    monkeypatch.delenv("DINGTALK_CLIENT_SECRET", raising=False)
+    monkeypatch.delenv("DINGTALK_NOTABLE_OPERATOR_ID", raising=False)
+    monkeypatch.delenv("DINGTALK_NOTABLE_OPERATOR_STAFF_ID", raising=False)
+    monkeypatch.setenv("DINGTALK_NOTABLE_BASE_ID", "base-mcp")
+    monkeypatch.setenv("DINGTALK_NOTABLE_MCP_URL", "https://mcp-gw.dingtalk.com/server/abc?key=k")
+    client = notable_main._build_client()
+    assert isinstance(client, McpNotableClient)
+    assert client.base_id == "base-mcp"

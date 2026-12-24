@@ -1,0 +1,318 @@
+"""DingTalk AI 表格 (Notable) Streamable HTTP MCP client.
+
+Uses personal/API-key MCP endpoints (no unionId/operatorId required).
+Never logs or embeds MCP URLs, API keys, or candidate record payloads in errors.
+"""
+from __future__ import annotations
+
+import json
+import time
+from typing import Any
+
+import requests
+
+from rn.notable_sync.client import NotableApiError, _safe_error_code
+
+_MAX_FIELDS_PER_CALL = 15
+
+
+class McpNotableClient:
+    """Drop-in replacement for NotableClient backed by DingTalk Notable MCP."""
+
+    def __init__(
+        self,
+        base_id: str,
+        mcp_url: str,
+        *,
+        timeout_seconds: float = 30.0,
+    ) -> None:
+        self.base_id = str(base_id or "").strip()
+        self._mcp_url = str(mcp_url or "").strip()
+        self._timeout = float(timeout_seconds)
+        if not self.base_id or not self._mcp_url:
+            raise NotableApiError("NOTABLE_MCP_CONFIG_MISSING")
+        self._seq = 0
+        self._name_to_id: dict[str, dict[str, str]] = {}
+        self._id_to_name: dict[str, dict[str, str]] = {}
+
+    def _parse_rpc_payload(self, resp: requests.Response) -> dict[str, Any]:
+        content_type = (resp.headers.get("content-type") or "").lower()
+        text = resp.text or ""
+        if "text/event-stream" in content_type:
+            for line in text.splitlines():
+                if line.startswith("data:"):
+                    raw = line[5:].strip()
+                    if raw:
+                        parsed = json.loads(raw)
+                        if isinstance(parsed, dict):
+                            return parsed
+            raise ValueError("empty sse payload")
+        parsed = resp.json()
+        if not isinstance(parsed, dict):
+            raise ValueError("non-object json payload")
+        return parsed
+
+    def _call_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        self._seq += 1
+        req_id = self._seq
+        headers = {
+            "Content-Type": "application/json",
+            "Accept": "application/json, text/event-stream",
+        }
+        body = {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "method": "tools/call",
+            "params": {"name": name, "arguments": arguments},
+        }
+        backoffs = (0.5, 1.5)
+        last_err: NotableApiError | None = None
+        payload: dict[str, Any] | None = None
+        for attempt in range(len(backoffs) + 1):
+            try:
+                resp = requests.post(
+                    self._mcp_url,
+                    headers=headers,
+                    json=body,
+                    timeout=self._timeout,
+                    allow_redirects=False,
+                )
+            except requests.RequestException as exc:
+                last_err = NotableApiError(f"NOTABLE_MCP_NETWORK_ERROR:{type(exc).__name__}")
+                if attempt < len(backoffs):
+                    time.sleep(backoffs[attempt])
+                    continue
+                raise last_err from None
+            if resp.status_code in {429, 500, 502, 503, 504}:
+                last_err = NotableApiError(f"NOTABLE_MCP_HTTP_{resp.status_code}")
+                if attempt < len(backoffs):
+                    time.sleep(backoffs[attempt])
+                    continue
+                raise last_err
+            if resp.status_code >= 400:
+                raise NotableApiError(f"NOTABLE_MCP_HTTP_{resp.status_code}")
+            try:
+                payload = self._parse_rpc_payload(resp)
+            except ValueError:
+                raise NotableApiError("NOTABLE_MCP_INVALID_JSON") from None
+            break
+
+        if payload is None:
+            raise last_err or NotableApiError("NOTABLE_MCP_UNKNOWN_ERROR")
+
+        if "error" in payload and payload["error"] is not None:
+            err_obj = payload["error"]
+            err_code = _safe_error_code(err_obj.get("code") if isinstance(err_obj, dict) else err_obj)
+            raise NotableApiError(f"NOTABLE_MCP_RPC_ERROR_{err_code or 'UNKNOWN'}")
+
+        result = payload.get("result")
+        if not isinstance(result, dict):
+            return {}
+
+        sc = result.get("structuredContent")
+        if not isinstance(sc, dict):
+            sc = {}
+            content = result.get("content")
+            if isinstance(content, list) and content:
+                first = content[0]
+                if isinstance(first, dict) and isinstance(first.get("text"), str):
+                    try:
+                        parsed_text = json.loads(first["text"])
+                        if isinstance(parsed_text, dict):
+                            sc = parsed_text
+                    except ValueError:
+                        sc = {}
+
+        if result.get("isError") or sc.get("success") is False:
+            code = _safe_error_code(sc.get("code") or sc.get("errorCode"))
+            suffix = f":{code}" if code else ""
+            raise NotableApiError(f"NOTABLE_MCP_TOOL_ERROR:{name}{suffix}")
+
+        data = sc.get("data")
+        return data if isinstance(data, dict) else sc
+
+    def _clear_field_cache(self, sheet_id: str) -> None:
+        self._name_to_id.pop(sheet_id, None)
+        self._id_to_name.pop(sheet_id, None)
+
+    def _ensure_field_maps(self, sheet_id: str) -> tuple[dict[str, str], dict[str, str]]:
+        if sheet_id not in self._name_to_id or sheet_id not in self._id_to_name:
+            self.list_fields(sheet_id)
+        return self._name_to_id.get(sheet_id, {}), self._id_to_name.get(sheet_id, {})
+
+    def list_sheets(self) -> list[dict[str, Any]]:
+        data = self._call_tool("get_base", {"baseId": self.base_id})
+        tables = data.get("tables") or []
+        return [
+            {
+                "id": str(t.get("tableId") or "").strip(),
+                "name": str(t.get("tableName") or "").strip(),
+            }
+            for t in tables
+            if isinstance(t, dict)
+        ]
+
+    def create_sheet(self, name: str, fields: list[dict[str, Any]]) -> dict[str, Any]:
+        converted = [
+            {
+                "fieldName": str(f.get("fieldName") or f.get("name") or "").strip(),
+                "type": str(f.get("type") or "text").strip(),
+            }
+            for f in fields
+            if str(f.get("fieldName") or f.get("name") or "").strip()
+        ]
+        first_chunk = converted[:_MAX_FIELDS_PER_CALL]
+        data = self._call_tool(
+            "create_table",
+            {
+                "baseId": self.base_id,
+                "tableName": name,
+                "fields": first_chunk,
+            },
+        )
+        table_obj = data.get("table") if isinstance(data.get("table"), dict) else {}
+        table_id = str(data.get("tableId") or table_obj.get("tableId") or "").strip()
+        if not table_id:
+            for sheet in self.list_sheets():
+                if sheet.get("name") == name and sheet.get("id"):
+                    table_id = sheet["id"]
+                    break
+        if not table_id:
+            raise NotableApiError(f"NOTABLE_MCP_TABLE_ID_MISSING:{_safe_error_code(name) or 'table'}")
+
+        remaining = converted[_MAX_FIELDS_PER_CALL:]
+        for idx in range(0, len(remaining), _MAX_FIELDS_PER_CALL):
+            chunk = remaining[idx: idx + _MAX_FIELDS_PER_CALL]
+            self._call_tool(
+                "create_fields",
+                {
+                    "baseId": self.base_id,
+                    "tableId": table_id,
+                    "fields": chunk,
+                },
+            )
+
+        self._clear_field_cache(table_id)
+        return {"id": table_id, "name": name}
+
+    def list_fields(self, sheet_id: str) -> list[dict[str, Any]]:
+        data = self._call_tool(
+            "get_fields",
+            {"baseId": self.base_id, "tableId": sheet_id},
+        )
+        raw_fields = data.get("fields") or []
+        name_to_id: dict[str, str] = {}
+        id_to_name: dict[str, str] = {}
+        out: list[dict[str, Any]] = []
+        for f in raw_fields:
+            if not isinstance(f, dict):
+                continue
+            fid = str(f.get("fieldId") or "").strip()
+            fname = str(f.get("fieldName") or "").strip()
+            ftype = str(f.get("type") or "text").strip()
+            if fid and fname:
+                name_to_id[fname] = fid
+                id_to_name[fid] = fname
+            out.append({"id": fid, "name": fname, "type": ftype})
+        self._name_to_id[sheet_id] = name_to_id
+        self._id_to_name[sheet_id] = id_to_name
+        return out
+
+    def create_field(self, sheet_id: str, name: str, field_type: str = "text") -> dict[str, Any]:
+        self._call_tool(
+            "create_fields",
+            {
+                "baseId": self.base_id,
+                "tableId": sheet_id,
+                "fields": [{"fieldName": name, "type": field_type}],
+            },
+        )
+        self._clear_field_cache(sheet_id)
+        return {"name": name, "type": field_type}
+
+    def list_all_records(self, sheet_id: str, *, max_results: int = 100) -> list[dict[str, Any]]:
+        _, id_to_name = self._ensure_field_maps(sheet_id)
+        out: list[dict[str, Any]] = []
+        cursor: str | None = None
+        limit = max(1, min(100, int(max_results)))
+        while True:
+            args: dict[str, Any] = {
+                "baseId": self.base_id,
+                "tableId": sheet_id,
+                "limit": limit,
+            }
+            if cursor:
+                args["cursor"] = cursor
+            data = self._call_tool("query_records", args)
+            rows = data.get("records") or []
+            for rec in rows:
+                if not isinstance(rec, dict):
+                    continue
+                rid = str(rec.get("recordId") or "").strip()
+                cells = rec.get("cells") or {}
+                fields = {
+                    id_to_name[fid]: val
+                    for fid, val in cells.items()
+                    if fid in id_to_name
+                } if isinstance(cells, dict) else {}
+                out.append({"id": rid, "fields": fields})
+            next_cursor = str(data.get("nextCursor") or "").strip()
+            if not next_cursor or next_cursor.startswith("error-v1:"):
+                break
+            cursor = next_cursor
+        return out
+
+    def create_records(self, sheet_id: str, records: list[dict[str, Any]], *, batch_size: int = 100) -> int:
+        name_to_id, _ = self._ensure_field_maps(sheet_id)
+        total = 0
+        step = max(1, min(100, int(batch_size)))
+        for idx in range(0, len(records), step):
+            chunk = records[idx: idx + step]
+            payload_chunk = [
+                {
+                    "cells": {
+                        name_to_id[k]: v
+                        for k, v in (item.get("fields") or {}).items()
+                        if k in name_to_id
+                    }
+                }
+                for item in chunk
+            ]
+            self._call_tool(
+                "create_records",
+                {
+                    "baseId": self.base_id,
+                    "tableId": sheet_id,
+                    "records": payload_chunk,
+                },
+            )
+            total += len(chunk)
+        return total
+
+    def update_records(self, sheet_id: str, records: list[dict[str, Any]], *, batch_size: int = 100) -> int:
+        name_to_id, _ = self._ensure_field_maps(sheet_id)
+        total = 0
+        step = max(1, min(100, int(batch_size)))
+        for idx in range(0, len(records), step):
+            chunk = records[idx: idx + step]
+            payload_chunk = [
+                {
+                    "recordId": str(item.get("id") or "").strip(),
+                    "cells": {
+                        name_to_id[k]: v
+                        for k, v in (item.get("fields") or {}).items()
+                        if k in name_to_id
+                    },
+                }
+                for item in chunk
+            ]
+            self._call_tool(
+                "update_records",
+                {
+                    "baseId": self.base_id,
+                    "tableId": sheet_id,
+                    "records": payload_chunk,
+                },
+            )
+            total += len(chunk)
+        return total
