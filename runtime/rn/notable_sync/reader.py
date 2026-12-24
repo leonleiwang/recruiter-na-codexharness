@@ -311,8 +311,9 @@ class IntakeReadOnlyReader:
                 resumes = list(cur.fetchall())
 
                 cur.execute(
-                    "SELECT id, position_id, candidate_id, resume_id, submitted_at "
-                    "FROM applications WHERE status='RECORDED' ORDER BY id"
+                    "SELECT a.id, a.position_id, r.candidate_id, a.resume_id, a.submitted_at "
+                    "FROM applications a JOIN candidate_resume r ON r.id=a.resume_id "
+                    "WHERE a.status='RECORDED' ORDER BY a.id"
                 )
                 applications = list(cur.fetchall())
         finally:
