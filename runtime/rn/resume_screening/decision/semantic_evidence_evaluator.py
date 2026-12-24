@@ -190,8 +190,8 @@ class SemanticEvidenceEvaluator:
 
     def _build_payload(self, model: str, job_contract: dict[str, Any], resume_facts: dict[str, Any]) -> dict[str, Any]:
         if self.api_mode == "chat":
-            return {"model": model, "messages": _build_chat_messages(job_contract, resume_facts)}
-        return {"model": model, "input": _build_prompt(job_contract, resume_facts)}
+            return {"model": model, "messages": _build_chat_messages(job_contract, resume_facts), "temperature": 0}
+        return {"model": model, "input": _build_prompt(job_contract, resume_facts), "temperature": 0}
 
     def _try_evaluate_with_model(
         self, model: str, url: str, headers: dict[str, str], job_contract: dict[str, Any], resume_facts: dict[str, Any],

@@ -104,10 +104,10 @@ class HiringIntentAnalyzer:
         headers = {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"}
         if self.api_mode == "chat":
             url = base if base.endswith("/chat/completions") else base + "/chat/completions"
-            payload = {"model": self.model, "messages": [{"role": "user", "content": prompt}]}
+            payload = {"model": self.model, "messages": [{"role": "user", "content": prompt}], "temperature": 0}
         else:
             url = base if base.endswith("/responses") else base + "/responses"
-            payload = {"model": self.model, "input": prompt}
+            payload = {"model": self.model, "input": prompt, "temperature": 0}
         try:
             if self.pilot:
                 def invoke(model: str, timeout: float) -> dict[str, Any]:

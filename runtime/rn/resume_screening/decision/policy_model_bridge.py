@@ -143,7 +143,7 @@ class FallbackStructuredModel:
             transport = _OpenAICompatTransport(base_url, api_key=api_key)
 
         models = [
-            BailianStructuredModel(transport.post, model_id=name, retries=0)
+            BailianStructuredModel(transport.post, model_id=name, retries=0, temperature=0.0)
             for name in model_names
         ]
         return cls(models)
