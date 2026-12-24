@@ -18,26 +18,21 @@ SHEET_SCHEMAS: dict[str, tuple[str, ...]] = {
     "岗位表": (
         "岗位ID",
         "岗位名称",
-        "别名",
         "状态",
         "有效投递人数",
-        "是否已配置Policy",
         "最近投递时间",
-        "更新时间",
     ),
     "候选人表": (
         "候选人ID",
         "姓名",
         "手机号",
         "邮箱",
-        "身份状态",
         "投递岗位汇总",
         "简历份数",
         "学历",
         "学校",
         "工作年限",
         "现居地",
-        "首次入库时间",
         "最近活跃时间",
     ),
     "简历表": (
@@ -45,10 +40,8 @@ SHEET_SCHEMAS: dict[str, tuple[str, ...]] = {
         "候选人ID",
         "姓名",
         "手机号",
-        "邮箱",
         "投递岗位",
         "投递时间",
-        "解析质量",
         "学历",
         "学校",
         "专业",
@@ -61,7 +54,6 @@ SHEET_SCHEMAS: dict[str, tuple[str, ...]] = {
         "期望薪资",
         "技能标签",
         "工作/项目精简摘要",
-        "解析时间",
     ),
 }
 
@@ -195,19 +187,14 @@ def project_tables(
     for p in positions:
         pid = int(p["id"])
         name = _s(p.get("position_name"))
-        aliases = [str(a).strip() for a in _loads_list(p.get("aliases")) if str(a).strip()]
-        has_policy = any(_normalize_title(n) in policy_titles for n in (name, *aliases) if n)
         p_apps = apps_by_pos.get(pid) or []
         latest_sub = max((_fmt_time(a.get("submitted_at")) for a in p_apps), default="")
         pos_rows.append({
             "岗位ID": str(pid),
             "岗位名称": name,
-            "别名": "、".join(aliases),
             "状态": _s(p.get("status")),
             "有效投递人数": str(len({int(a["candidate_id"]) for a in p_apps})),
-            "是否已配置Policy": "已配置" if has_policy else "未配置",
             "最近投递时间": latest_sub,
-            "更新时间": _fmt_time(p.get("updated_at")),
         })
 
     cand_rows: list[dict[str, str]] = []
@@ -225,14 +212,12 @@ def project_tables(
             "姓名": _display_name(c.get("name") or latest_r.get("name"), cid),
             "手机号": _s(c.get("phone") or latest_r.get("phone")),
             "邮箱": _s(c.get("email") or latest_r.get("email")),
-            "身份状态": _s(c.get("identity_status")),
             "投递岗位汇总": "、".join(pos_names),
             "简历份数": str(resume_count_by_cand.get(cid, 0)),
             "学历": _s(latest_r.get("degree")),
             "学校": _s(latest_r.get("college")),
             "工作年限": _s(latest_r.get("work_year")),
             "现居地": _s(latest_r.get("current_city")),
-            "首次入库时间": _fmt_time(c.get("first_seen_at")),
             "最近活跃时间": _fmt_time(c.get("last_seen_at")),
         })
 
@@ -248,10 +233,8 @@ def project_tables(
             "候选人ID": str(cid),
             "姓名": _display_name(r.get("name"), cid),
             "手机号": _s(r.get("phone")),
-            "邮箱": _s(r.get("email")),
             "投递岗位": pos_name,
             "投递时间": _fmt_time(app.get("submitted_at")),
-            "解析质量": _s(r.get("quality_status")),
             "学历": _s(r.get("degree")),
             "学校": _s(r.get("college")),
             "专业": _s(r.get("major")),
@@ -264,7 +247,6 @@ def project_tables(
             "期望薪资": _s(r.get("expected_salary")),
             "技能标签": _format_skills(r.get("skills_objs")),
             "工作/项目精简摘要": _summarize_experiences(r.get("job_exp_objs"), r.get("proj_exp_objs")),
-            "解析时间": _fmt_time(r.get("resume_parse_time")),
         })
 
     return {

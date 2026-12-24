@@ -159,24 +159,36 @@ def _sample_tables() -> dict[str, list[dict[str, str]]]:
     )
 
 
-def test_project_tables_anonymous_name_policy_flag_and_bounded_summary():
+def test_project_tables_anonymous_name_hr_columns_and_bounded_summary():
     tables = _sample_tables()
     assert tuple(tables.keys()) == SHEET_ORDER
+    assert len(SHEET_SCHEMAS["岗位表"]) == 5
+    assert len(SHEET_SCHEMAS["候选人表"]) == 11
+    assert len(SHEET_SCHEMAS["简历表"]) == 18
 
     pos_by_id = {r["岗位ID"]: r for r in tables["岗位表"]}
-    assert pos_by_id["1"]["是否已配置Policy"] == "已配置"
+    assert set(pos_by_id["1"].keys()) == set(SHEET_SCHEMAS["岗位表"])
     assert pos_by_id["1"]["有效投递人数"] == "2"
-    assert pos_by_id["2"]["是否已配置Policy"] == "未配置"
+    assert "别名" not in pos_by_id["1"]
+    assert "是否已配置Policy" not in pos_by_id["1"]
+    assert "更新时间" not in pos_by_id["1"]
 
     cand_by_id = {r["候选人ID"]: r for r in tables["候选人表"]}
+    assert set(cand_by_id["101"].keys()) == set(SHEET_SCHEMAS["候选人表"])
     assert cand_by_id["105"]["姓名"] == "匿名候选人（#105）"
     assert cand_by_id["101"]["手机号"] == "13800138001"
     assert cand_by_id["101"]["投递岗位汇总"] == "HRSSC专员"
+    assert "身份状态" not in cand_by_id["101"]
+    assert "首次入库时间" not in cand_by_id["101"]
 
     res_by_id = {r["简历ID"]: r for r in tables["简历表"]}
+    assert set(res_by_id["201"].keys()) == set(SHEET_SCHEMAS["简历表"])
     assert res_by_id["205"]["姓名"] == "匿名候选人（#105）"
     assert res_by_id["201"]["技能标签"] == "社保公积金、SAP"
     assert len(res_by_id["201"]["工作/项目精简摘要"]) <= 400
+    assert "邮箱" not in res_by_id["201"]
+    assert "解析质量" not in res_by_id["201"]
+    assert "解析时间" not in res_by_id["201"]
 
 
 def test_sync_bootstrap_idempotent_and_overwrites_manual_edits():
@@ -218,7 +230,7 @@ def test_sync_creates_missing_column_and_dry_run_skips_api():
 def test_sync_batches_over_100_records():
     client = FakeNotableClient()
     many_positions = [
-        {"岗位ID": str(i), "岗位名称": f"岗位{i}", "别名": "", "状态": "ACTIVE", "有效投递人数": "0", "是否已配置Policy": "未配置", "最近投递时间": "", "更新时间": ""}
+        {"岗位ID": str(i), "岗位名称": f"岗位{i}", "状态": "ACTIVE", "有效投递人数": "0", "最近投递时间": ""}
         for i in range(1, 136)
     ]
     tables = {"岗位表": many_positions, "候选人表": [], "简历表": []}
@@ -343,12 +355,12 @@ def test_mcp_create_sheet_splits_over_15_fields(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(notable_mcp_mod.requests, "post", fake_post)
     client = McpNotableClient("base-1", "https://mcp-gw.dingtalk.com/server/abc?key=secret-key")
     cols = [{"name": c, "type": "text"} for c in SHEET_SCHEMAS["简历表"]]
-    assert len(cols) == 21
+    assert len(cols) == 18
     created = client.create_sheet("简历表", cols)
     assert created == {"id": "TBL_NEW", "name": "简历表"}
     assert [c[0] for c in calls] == ["create_table", "create_fields"]
     assert len(calls[0][1]["fields"]) == 15
-    assert len(calls[1][1]["fields"]) == 6
+    assert len(calls[1][1]["fields"]) == 3
     assert calls[1][1]["tableId"] == "TBL_NEW"
 
 
