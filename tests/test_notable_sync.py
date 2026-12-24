@@ -438,3 +438,74 @@ def test_build_client_prefers_mcp_without_dingtalk_app_credentials(monkeypatch: 
     client = notable_main._build_client()
     assert isinstance(client, McpNotableClient)
     assert client.base_id == "base-mcp"
+
+
+def test_mcp_rejects_v2_status_error_and_batch_partial_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake_status_err(url: str, **kwargs: Any):
+        return _FakeMcpResponse(
+            200,
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "result": {
+                    "isError": False,
+                    "structuredContent": {
+                        "status": "error",
+                        "error": {"code": "RATE_LIMITED"},
+                        "data": {},
+                    },
+                },
+            },
+        )
+
+    monkeypatch.setattr(notable_mcp_mod.requests, "post", fake_status_err)
+    client = McpNotableClient("base-1", "https://mcp-gw.dingtalk.com/server/abc?key=secret-k")
+    with pytest.raises(NotableApiError) as exc_info:
+        client.list_sheets()
+    assert str(exc_info.value) == "NOTABLE_MCP_TOOL_ERROR:get_base:RATE_LIMITED"
+    assert "secret-k" not in str(exc_info.value)
+
+    def fake_partial_fields(url: str, **kwargs: Any):
+        return _FakeMcpResponse(
+            200,
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "result": {
+                    "isError": False,
+                    "structuredContent": {
+                        "status": "success",
+                        "error": {},
+                        "data": {"failedCount": 1, "batchStatus": "partial"},
+                    },
+                },
+            },
+        )
+
+    monkeypatch.setattr(notable_mcp_mod.requests, "post", fake_partial_fields)
+    with pytest.raises(NotableApiError) as exc_info2:
+        client.create_field("tbl-1", "技能标签")
+    assert str(exc_info2.value) == "NOTABLE_MCP_BATCH_FAILED:create_fields:failed=1:partial"
+
+    def fake_create_mismatch(url: str, **kwargs: Any):
+        tool = kwargs["json"]["params"]["name"]
+        if tool == "get_fields":
+            data = {"fields": [{"fieldId": "f1", "fieldName": "岗位ID", "type": "text"}]}
+        else:
+            data = {"newRecordIds": ["only-one"]}
+        return _FakeMcpResponse(
+            200,
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "result": {
+                    "isError": False,
+                    "structuredContent": {"status": "success", "error": {}, "data": data},
+                },
+            },
+        )
+
+    monkeypatch.setattr(notable_mcp_mod.requests, "post", fake_create_mismatch)
+    with pytest.raises(NotableApiError) as exc_info3:
+        client.create_records("tbl-1", [{"fields": {"岗位ID": "1"}}, {"fields": {"岗位ID": "2"}}])
+    assert str(exc_info3.value) == "NOTABLE_MCP_CREATE_COUNT_MISMATCH:expected=2:actual=1"

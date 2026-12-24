@@ -123,13 +123,32 @@ class McpNotableClient:
                     except ValueError:
                         sc = {}
 
-        if result.get("isError") or sc.get("success") is False:
-            code = _safe_error_code(sc.get("code") or sc.get("errorCode"))
+        status_val = str(sc.get("status") or "").strip().lower()
+        err_val = sc.get("error")
+        has_error_obj = bool(err_val) if not isinstance(err_val, (int, float)) else False
+        if (
+            result.get("isError")
+            or sc.get("success") is False
+            or (status_val and status_val not in {"success", "ok"})
+            or has_error_obj
+        ):
+            raw_code = sc.get("code") or sc.get("errorCode")
+            if not raw_code and isinstance(err_val, dict):
+                raw_code = err_val.get("code") or err_val.get("errorCode")
+            code = _safe_error_code(raw_code)
             suffix = f":{code}" if code else ""
             raise NotableApiError(f"NOTABLE_MCP_TOOL_ERROR:{name}{suffix}")
 
         data = sc.get("data")
         return data if isinstance(data, dict) else sc
+
+    def _assert_batch_ok(self, tool_name: str, data: dict[str, Any]) -> None:
+        batch_status = str(data.get("batchStatus") or "").strip().lower()
+        failed_count = int(data.get("failedCount") or 0)
+        if failed_count > 0 or (batch_status and batch_status not in {"success", "ok"}):
+            raise NotableApiError(
+                f"NOTABLE_MCP_BATCH_FAILED:{tool_name}:failed={failed_count}:{_safe_error_code(batch_status) or 'error'}"
+            )
 
     def _clear_field_cache(self, sheet_id: str) -> None:
         self._name_to_id.pop(sheet_id, None)
@@ -183,7 +202,7 @@ class McpNotableClient:
         remaining = converted[_MAX_FIELDS_PER_CALL:]
         for idx in range(0, len(remaining), _MAX_FIELDS_PER_CALL):
             chunk = remaining[idx: idx + _MAX_FIELDS_PER_CALL]
-            self._call_tool(
+            res_data = self._call_tool(
                 "create_fields",
                 {
                     "baseId": self.base_id,
@@ -191,6 +210,7 @@ class McpNotableClient:
                     "fields": chunk,
                 },
             )
+            self._assert_batch_ok("create_fields", res_data)
 
         self._clear_field_cache(table_id)
         return {"id": table_id, "name": name}
@@ -219,7 +239,7 @@ class McpNotableClient:
         return out
 
     def create_field(self, sheet_id: str, name: str, field_type: str = "text") -> dict[str, Any]:
-        self._call_tool(
+        res_data = self._call_tool(
             "create_fields",
             {
                 "baseId": self.base_id,
@@ -227,6 +247,7 @@ class McpNotableClient:
                 "fields": [{"fieldName": name, "type": field_type}],
             },
         )
+        self._assert_batch_ok("create_fields", res_data)
         self._clear_field_cache(sheet_id)
         return {"name": name, "type": field_type}
 
@@ -278,7 +299,7 @@ class McpNotableClient:
                 }
                 for item in chunk
             ]
-            self._call_tool(
+            res_data = self._call_tool(
                 "create_records",
                 {
                     "baseId": self.base_id,
@@ -286,6 +307,12 @@ class McpNotableClient:
                     "records": payload_chunk,
                 },
             )
+            self._assert_batch_ok("create_records", res_data)
+            new_ids = res_data.get("newRecordIds")
+            if isinstance(new_ids, list) and len(new_ids) != len(chunk):
+                raise NotableApiError(
+                    f"NOTABLE_MCP_CREATE_COUNT_MISMATCH:expected={len(chunk)}:actual={len(new_ids)}"
+                )
             total += len(chunk)
         return total
 
@@ -306,7 +333,7 @@ class McpNotableClient:
                 }
                 for item in chunk
             ]
-            self._call_tool(
+            res_data = self._call_tool(
                 "update_records",
                 {
                     "baseId": self.base_id,
@@ -314,5 +341,6 @@ class McpNotableClient:
                     "records": payload_chunk,
                 },
             )
+            self._assert_batch_ok("update_records", res_data)
             total += len(chunk)
         return total
