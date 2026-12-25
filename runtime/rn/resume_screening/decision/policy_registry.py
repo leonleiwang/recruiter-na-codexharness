@@ -138,6 +138,7 @@ class PolicyRoute:
     source_jd_summary: str = ""
     blocking_issues_count: int = 0
     pending_draft_id: str = ""
+    review_notes: str = ""
 
     @property
     def is_active(self) -> bool:
@@ -167,6 +168,7 @@ class PolicyRoute:
             source_jd_summary=str(raw.get("source_jd_summary") or "").strip(),
             blocking_issues_count=max(0, blocking_count),
             pending_draft_id=str(raw.get("pending_draft_id") or "").strip(),
+            review_notes=str(raw.get("review_notes") or "").strip(),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -192,6 +194,8 @@ class PolicyRoute:
             doc["blocking_issues_count"] = self.blocking_issues_count
         if self.pending_draft_id:
             doc["pending_draft_id"] = self.pending_draft_id
+        if self.review_notes:
+            doc["review_notes"] = self.review_notes
         return doc
 
 

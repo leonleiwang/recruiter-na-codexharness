@@ -451,9 +451,22 @@ class PolicyLifecycleService:
         *,
         registry: PolicyRegistry | None = None,
         notable_pusher: Callable[[set[str]], dict[str, Any]] | None = None,
+        reviewer_fn: Callable[..., dict[str, Any]] | None = None,
     ) -> None:
         self.registry = registry or PolicyRegistry()
         self._notable_pusher = notable_pusher
+        self._reviewer_fn = reviewer_fn
+
+    def _save_semantic_review_audit(self, policy_id: str, label: str, payload: dict[str, Any]) -> None:
+        try:
+            target = self.registry.store_root / policy_id / "semantic_reviews" / f"{label}.json"
+            serializable = {
+                k: v for k, v in payload.items()
+                if k not in {"final_draft", "final_validation"}
+            }
+            _atomic_write_json(target, serializable, allow_overwrite=True)
+        except Exception:
+            pass
 
     def _push_notable(self, policy_ids: set[str]) -> dict[str, Any]:
         if not policy_ids:
@@ -641,12 +654,55 @@ class PolicyLifecycleService:
         draft = built["draft"]
         jd_ir = built["jd_ir"]
         validation = built["validation"]
+
+        # Optional lightweight semantic Reviewer + 1-round controlled local auto-repair.
+        import os
+
+        reviewer_enabled = (os.environ.get("RECRUITER_POLICY_REVIEWER_ENABLED") or "true").strip().lower() not in {
+            "false", "0", "off", "no",
+        }
+        semantic_review: dict[str, Any] | None = None
+        review_notes = ""
+        semantic_blocking: list[dict[str, Any]] = []
+        if reviewer_enabled and (self._reviewer_fn is not None or callable(getattr(single, "generate", None))):
+            if self._reviewer_fn is not None:
+                semantic_review = self._reviewer_fn(
+                    draft, jd_ir, validation, model=single, owner_staff_id=owner_staff_id,
+                )
+            else:
+                from rn.policy_reviewer import run_review_and_controlled_repair
+
+                semantic_review = run_review_and_controlled_repair(
+                    draft, jd_ir, validation, model=single, owner_staff_id=owner_staff_id,
+                )
+            if isinstance(semantic_review, dict):
+                draft = semantic_review.get("final_draft") or draft
+                validation = semantic_review.get("final_validation") or validation
+                review_notes = str(semantic_review.get("summary_text") or "").strip()
+                semantic_blocking = [
+                    i for i in (semantic_review.get("remaining_blocking_issues") or [])
+                    if isinstance(i, Mapping)
+                ]
+
         blocking_issues = [
             i for i in (draft.get("issues") or [])
             if isinstance(i, Mapping) and i.get("severity") == "blocking"
         ]
+        all_blocking_count = len(blocking_issues) + len(semantic_blocking)
 
-        if not blocking_issues or force_publish:
+        def _semantic_summary() -> dict[str, Any] | None:
+            if not isinstance(semantic_review, dict):
+                return None
+            return {
+                "outcome": semantic_review.get("outcome"),
+                "repair_rounds": semantic_review.get("repair_rounds", 0),
+                "repaired_count": len(semantic_review.get("diff") or []),
+                "diff": list(semantic_review.get("diff") or []),
+                "remaining_issues": list(semantic_review.get("remaining_issues") or []),
+                "summary_text": review_notes,
+            }
+
+        if all_blocking_count == 0 or force_publish:
             review = self._build_review_decision(
                 draft,
                 jd_ir,
@@ -664,6 +720,8 @@ class PolicyLifecycleService:
                 validation=validation,
                 review_kind="business_approval",
             )
+            if isinstance(semantic_review, dict):
+                self._save_semantic_review_audit(policy_id, f"v{int(snapshot['version']):04d}", semantic_review)
             human_view = build_policy_human_view(snapshot, jd_text=text)
             route_status = "active" if force_publish else "auto_active_pending_review"
             merged_titles = _merge_titles(existing.titles if existing else (), title, aliases)
@@ -682,11 +740,12 @@ class PolicyLifecycleService:
                 source_jd_summary=human_view["jd_summary_text"],
                 blocking_issues_count=0,
                 pending_draft_id="",
+                review_notes=review_notes,
             )
             self._upsert_route(new_route)
             ensure_review_export(self.registry.store_root, policy_id, version=int(snapshot["version"]))
             sync_res = self._push_notable({policy_id})
-            return {
+            out_pub: dict[str, Any] = {
                 "status": "PUBLISHED",
                 "policy_id": policy_id,
                 "version": int(snapshot["version"]),
@@ -697,6 +756,10 @@ class PolicyLifecycleService:
                 "human_view": human_view,
                 "notable_sync": sync_res,
             }
+            sr = _semantic_summary()
+            if sr is not None:
+                out_pub["semantic_review"] = sr
+            return out_pub
 
         # Has blocking issues: save pending bundle without freezing/activating.
         bundle = {
@@ -707,6 +770,8 @@ class PolicyLifecycleService:
             "created_by": str(owner_staff_id or "").strip(),
             "created_at": now,
         }
+        if isinstance(semantic_review, dict):
+            self._save_semantic_review_audit(policy_id, f"pending-{draft['draft_id']}", semantic_review)
         self._save_pending_bundle(policy_id, draft["draft_id"], bundle)
         ensure_review_export(self.registry.store_root, policy_id, pending_bundle=bundle)
         human_view = build_policy_human_view(draft, jd_text=text)
@@ -726,8 +791,9 @@ class PolicyLifecycleService:
                 uploaded_by=str(owner_staff_id or existing.uploaded_by).strip(),
                 updated_at=now,
                 source_jd_summary=existing.source_jd_summary or human_view["jd_summary_text"],
-                blocking_issues_count=len(blocking_issues),
+                blocking_issues_count=all_blocking_count,
                 pending_draft_id=draft["draft_id"],
+                review_notes=review_notes,
             )
         else:
             new_route = PolicyRoute(
@@ -742,22 +808,35 @@ class PolicyLifecycleService:
                 uploaded_by=str(owner_staff_id or "").strip(),
                 updated_at=now,
                 source_jd_summary=human_view["jd_summary_text"],
-                blocking_issues_count=len(blocking_issues),
+                blocking_issues_count=all_blocking_count,
                 pending_draft_id=draft["draft_id"],
+                review_notes=review_notes,
             )
         self._upsert_route(new_route)
         sync_res = self._push_notable({policy_id})
-        return {
+        combined_blocking = list(human_view["blocking_issues"]) + [
+            {
+                "issue_id": str(i.get("issue_id") or ""),
+                "kind": str(i.get("category") or ""),
+                "message": str(i.get("reason") or ""),
+            }
+            for i in semantic_blocking
+        ]
+        out_pend: dict[str, Any] = {
             "status": "PENDING_BLOCKING_REVIEW",
             "policy_id": policy_id,
             "draft_id": draft["draft_id"],
             "position_title": title,
             "route_status": new_route.status,
             "notable_status": STATUS_TO_NOTABLE.get(new_route.status, new_route.status),
-            "blocking_issues": human_view["blocking_issues"],
+            "blocking_issues": combined_blocking,
             "human_view": human_view,
             "notable_sync": sync_res,
         }
+        sr = _semantic_summary()
+        if sr is not None:
+            out_pend["semantic_review"] = sr
+        return out_pend
 
     def publish_pending_policy(
         self,
@@ -1264,6 +1343,7 @@ class PolicyLifecycleService:
             source_jd_summary=route.source_jd_summary,
             blocking_issues_count=route.blocking_issues_count,
             pending_draft_id=route.pending_draft_id,
+            review_notes=route.review_notes,
         )
         self._upsert_route(updated_route)
         sync_res = self._push_notable({policy_id}) if push_notable else {"skipped": True}

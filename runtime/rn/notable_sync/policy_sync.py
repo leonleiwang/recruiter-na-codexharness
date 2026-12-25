@@ -183,6 +183,13 @@ class PolicyNotableSyncEngine:
                 "jd_summary_text": route.source_jd_summary or "无",
             }
 
+        if route.review_notes:
+            base_alert = str(human_view.get("issues_alert_text") or "").strip()
+            if not base_alert or base_alert == "无":
+                human_view["issues_alert_text"] = route.review_notes
+            elif route.review_notes not in base_alert:
+                human_view["issues_alert_text"] = f"{base_alert}\n{route.review_notes}"
+
         version_label = f"v{route.version}" if route.version is not None else "待发布"
         if route.pending_draft_id and route.version is not None:
             version_label = f"v{route.version}（新草稿待审）"
@@ -334,6 +341,7 @@ class PolicyNotableSyncEngine:
                         source_jd_summary=route.source_jd_summary,
                         blocking_issues_count=route.blocking_issues_count,
                         pending_draft_id=route.pending_draft_id,
+                        review_notes=route.review_notes,
                     )
                     pulled_updates += 1
                     registry_dirty = True
