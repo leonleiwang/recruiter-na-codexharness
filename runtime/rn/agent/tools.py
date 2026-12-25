@@ -1688,7 +1688,7 @@ class RecruiterToolKit:
         self.requests.focus_for_owner(owner, updated["request_id"])
         side_effects["request_id"] = updated["request_id"]
         side_effects["state"] = updated["status"]
-        return {
+        out: dict[str, Any] = {
             "request_id": updated["request_id"],
             "status": updated["status"],
             "position_title": updated.get("position_title") or title,
@@ -1697,6 +1697,9 @@ class RecruiterToolKit:
             "issue_count": len(built["issues"]),
             "note": "这是本次工单专属的临时 Policy（未修改正式库）。请用人话向 HR 展示硬门槛/重点评估项/加分项，确认或微调后再调用 start_screening。",
         }
+        if isinstance(built.get("semantic_review"), dict):
+            out["semantic_review"] = built["semantic_review"]
+        return out
 
     def _adjust_temp_policy(
         self,

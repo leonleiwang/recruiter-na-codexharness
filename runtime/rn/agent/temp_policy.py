@@ -147,6 +147,31 @@ def build_temp_policy_from_jd(
         config=cfg,
     )
     draft = built["draft"]
+
+    import os
+
+    reviewer_enabled = (os.environ.get("RECRUITER_POLICY_REVIEWER_ENABLED") or "true").strip().lower() not in {
+        "false", "0", "off", "no",
+    }
+    semantic_review: dict[str, Any] | None = None
+    if (
+        reviewer_enabled
+        and callable(getattr(single, "generate", None))
+        and isinstance(built.get("jd_ir"), dict)
+        and isinstance(built.get("validation"), dict)
+    ):
+        from rn.policy_reviewer import run_review_and_controlled_repair
+
+        semantic_review = run_review_and_controlled_repair(
+            draft,
+            built["jd_ir"],
+            built["validation"],
+            model=single,
+            owner_staff_id=owner_staff_id,
+        )
+        if isinstance(semantic_review, dict):
+            draft = semantic_review.get("final_draft") or draft
+
     description = draft.get("proposed_description")
     reviewed_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     reviewer = f"session_temp:{str(owner_staff_id or 'hr').strip()}"
@@ -185,11 +210,20 @@ def build_temp_policy_from_jd(
         },
     }
     snapshot["snapshot_sha256"] = compute_snapshot_hash(snapshot)
-    return {
+    result: dict[str, Any] = {
         "snapshot": snapshot,
         "issues": list(draft.get("issues") or []),
         "summary": sanitize_policy_summary(snapshot),
     }
+    if isinstance(semantic_review, dict):
+        result["semantic_review"] = {
+            "outcome": semantic_review.get("outcome"),
+            "repair_rounds": semantic_review.get("repair_rounds", 0),
+            "repaired_count": len(semantic_review.get("diff") or []),
+            "summary_text": str(semantic_review.get("summary_text") or "").strip(),
+            "remaining_issues": list(semantic_review.get("remaining_issues") or []),
+        }
+    return result
 
 
 def _find_criterion(criteria: list[dict[str, Any]], target: str) -> dict[str, Any] | None:

@@ -3,11 +3,19 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 from dataclasses import dataclass, field
 from typing import Any
 
 import requests
+
+DEFAULT_AGENT_MODEL = "deepseek-v4.1-flash-1017"
+DEFAULT_AGENT_FALLBACK_MODELS: tuple[str, ...] = ("qwen3.8-flash",)
+
+
+def _split_models(raw: str) -> list[str]:
+    return [x.strip() for x in str(raw or "").split(",") if x.strip()]
 
 
 class AgentLLMError(RuntimeError):
@@ -79,6 +87,7 @@ class AgentLLMClient:
     api_key: str
     timeout_seconds: float = 45.0
     temperature: float = 0.2
+    fallback_models: tuple[str, ...] = ()
 
     @classmethod
     def from_env(cls) -> AgentLLMClient:
@@ -100,8 +109,18 @@ class AgentLLMClient:
         model = (
             os.environ.get("RECRUITER_AGENT_MODEL")
             or os.environ.get("RECRUITER_LLM_MODEL")
-            or "deepseek-v4.1-flash-1017"
+            or DEFAULT_AGENT_MODEL
         ).strip()
+        raw_fallbacks = (
+            os.environ.get("RECRUITER_AGENT_FALLBACK_MODELS")
+            or os.environ.get("RECRUITER_DECISION_FALLBACK_MODELS")
+            or ""
+        )
+        fb_candidates = _split_models(raw_fallbacks) or list(DEFAULT_AGENT_FALLBACK_MODELS)
+        dedup_fallbacks: list[str] = []
+        for name in fb_candidates:
+            if name and name != model and name not in dedup_fallbacks:
+                dedup_fallbacks.append(name)
         try:
             timeout = max(5.0, float(os.environ.get("RECRUITER_AGENT_TIMEOUT_SECONDS", "45")))
         except (TypeError, ValueError):
@@ -111,6 +130,7 @@ class AgentLLMClient:
             model=model,
             api_key=api_key,
             timeout_seconds=timeout,
+            fallback_models=tuple(dedup_fallbacks),
         )
 
     def chat(
@@ -121,8 +141,33 @@ class AgentLLMClient:
         if not self.endpoint_url or not self.model or not self.api_key:
             raise AgentLLMError("AGENT_LLM_CONFIG_MISSING")
 
+        ordered_models: list[str] = []
+        for name in [self.model, *self.fallback_models]:
+            if name and name not in ordered_models:
+                ordered_models.append(name)
+
+        last_error: Exception | None = None
+        for idx, model_name in enumerate(ordered_models):
+            try:
+                return self._chat_once(model_name, messages, tools)
+            except Exception as exc:
+                last_error = exc
+                if idx + 1 < len(ordered_models):
+                    print(
+                        f"[agent-llm-fallback] failed_model={model_name} next_model={ordered_models[idx + 1]} err={exc}",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+        raise last_error or AgentLLMError("AGENT_LLM_UNKNOWN_FAILURE")
+
+    def _chat_once(
+        self,
+        model_name: str,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]] | None = None,
+    ) -> AgentModelResponse:
         payload: dict[str, Any] = {
-            "model": self.model,
+            "model": model_name,
             "messages": messages,
             "temperature": self.temperature,
         }

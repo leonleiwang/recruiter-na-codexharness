@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -10,6 +11,9 @@ import requests
 
 from match.llm.bailian import BailianStructuredModel, BailianTransport
 from match.policy_evidence.contracts import PolicyEvidenceError
+
+DEFAULT_PRIMARY_LLM_MODEL = "deepseek-v4.1-flash-1017"
+DEFAULT_FALLBACK_LLM_MODELS: tuple[str, ...] = ("qwen3.8-flash",)
 
 
 def _split_models(raw: str) -> list[str]:
@@ -94,13 +98,20 @@ class FallbackStructuredModel:
 
     def generate(self, task: str, payload: dict[str, Any], schema: dict[str, Any], *, timeout_seconds: float) -> dict[str, Any]:
         last_exc: Exception | None = None
-        for model in self._models:
+        for idx, model in enumerate(self._models):
             try:
                 result = model.generate(task, payload, schema, timeout_seconds=timeout_seconds)
                 self.model_id = model.model_id
                 return result
             except Exception as exc:
                 last_exc = exc
+                if idx + 1 < len(self._models):
+                    next_model = self._models[idx + 1].model_id
+                    print(
+                        f"[llm-fallback] failed_model={model.model_id} next_model={next_model} err={type(exc).__name__}",
+                        file=sys.stderr,
+                        flush=True,
+                    )
         assert last_exc is not None
         raise last_exc
 
@@ -127,9 +138,10 @@ class FallbackStructuredModel:
         primary = (
             os.environ.get("RECRUITER_DECISION_MODEL")
             or os.environ.get("RECRUITER_LLM_MODEL")
-            or "deepseek-v4.1-flash-1017"
+            or DEFAULT_PRIMARY_LLM_MODEL
         ).strip()
-        fallbacks = _split_models(os.environ.get("RECRUITER_DECISION_FALLBACK_MODELS") or "")
+        raw_fallbacks = _split_models(os.environ.get("RECRUITER_DECISION_FALLBACK_MODELS") or "")
+        fallbacks = raw_fallbacks if raw_fallbacks else list(DEFAULT_FALLBACK_LLM_MODELS)
         max_models = _env_int("RECRUITER_DECISION_MAX_MODELS", 2)
         ordered: list[str] = []
         for name in [primary, *fallbacks]:

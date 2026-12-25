@@ -351,3 +351,76 @@ def test_ungrounded_quote_and_missing_req_block_without_autorepair(tmp_path: Pat
     sid = next(s["id"] for s in client.list_sheets() if s["name"] == POLICY_SHEET_NAME)
     alert_cell = client.records[sid][0]["fields"]["待关注/阻塞提醒"]
     assert "【AI审校-阻塞】" in alert_cell
+
+
+def test_temp_policy_runs_reviewer_and_applies_repaired_draft(monkeypatch):
+    if "pymysql" not in sys.modules:
+        import types
+
+        fake_pymysql = types.ModuleType("pymysql")
+        fake_pymysql.cursors = types.SimpleNamespace(DictCursor=object)
+        monkeypatch.setitem(sys.modules, "pymysql", fake_pymysql)
+
+    from rn.agent.temp_policy import build_temp_policy_from_jd
+
+    draft, jd_ir, validation = _load_clean_bundle()
+    hard_cid = draft["proposed_hard_filter_ids"][0]
+    jd_text = draft["sources"][0]["content"]
+    quote = jd_text.splitlines()[1].strip() or jd_text[:20]
+
+    def _fake_build(jd_text, *, role_id, role_name, policy_id, model=None, config=None):
+        d = copy.deepcopy(draft)
+        v = copy.deepcopy(validation)
+        d["policy_id"] = policy_id
+        d["role_id"] = role_id
+        d["role_name"] = role_name
+        d["draft_sha256"] = compute_draft_hash(d)
+        v["draft_sha256"] = d["draft_sha256"]
+        return {"draft": d, "jd_ir": jd_ir, "validation": v}
+
+    monkeypatch.setattr("rn.agent.temp_policy.build_policy_v2_draft", _fake_build)
+    model = _SeqModel([
+        {
+            "overall_assessment": "误设硬门槛",
+            "issues": [{
+                "category": "THRESHOLD_MISMATCH",
+                "severity": "MAJOR",
+                "criterion_id": hard_cid,
+                "criterion_name": "硬门槛项",
+                "field": "is_hard_filter",
+                "jd_quote": quote,
+                "observed_policy_text": "is_hard_filter=true",
+                "reason": "无需设为硬门槛",
+                "suggested_fix": "改为false",
+            }],
+        },
+        {
+            "operations": [{
+                "operation": "DISABLE_HARD_FILTER",
+                "issue_ids": ["REV-001"],
+                "criterion_id": hard_cid,
+                "field": "is_hard_filter",
+                "expected_old_text": "true",
+                "new_text": "false",
+                "expected_old_list": None,
+                "new_list": None,
+                "reason": "取消误设硬门槛",
+            }],
+        },
+        {
+            "issue_resolutions": [{"issue_id": "REV-001", "resolution_status": "RESOLVED", "reason": "已修正"}],
+            "new_issues": [],
+        },
+    ])
+
+    built = build_temp_policy_from_jd(
+        jd_text,
+        position_title="临时测试岗",
+        owner_staff_id="hr-1",
+        model=model,
+    )
+    assert built["semantic_review"]["outcome"] == "PASSED_AFTER_REPAIR"
+    assert built["semantic_review"]["repair_rounds"] == 1
+    assert built["semantic_review"]["repaired_count"] == 1
+    assert hard_cid not in built["snapshot"]["hard_filter_ids"]
+

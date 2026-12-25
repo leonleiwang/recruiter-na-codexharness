@@ -115,13 +115,18 @@ def _workflow_handle(argv: list[str]) -> dict[str, Any]:
     delivery = SelectedResumeDeliveryService(resume_repo, intake_source=intake_source, strict_legacy=True)
     from rn.resume_downloads import from_env as downloads_from_env
     policy_registry = PolicyRegistry()
+    legacy_evaluator = (
+        DecisionEvidenceEvaluator.from_env(args.owner)
+        if os.environ.get("RECRUITER_SCREENING_ENGINE", "").strip() == "v5_legacy"
+        else None
+    )
     screening_service = HiringDecisionScreeningService(
         resume_repo=resume_repo,
         intake_source=intake_source,
         profile_repo=profile_repo,
         jd_repo=jd_repo,
         policy_registry=policy_registry,
-        evaluator=DecisionEvidenceEvaluator.from_env(args.owner),
+        evaluator=legacy_evaluator,
     )
     workflow = RecruiterAgentWorkflow(
         request_repo=request_repo,

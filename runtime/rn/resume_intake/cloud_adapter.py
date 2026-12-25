@@ -3,6 +3,10 @@ import hashlib
 import os
 
 from match.llm.bailian import BailianStructuredModel, BailianTransport
+from rn.resume_screening.decision.policy_model_bridge import (
+    DEFAULT_FALLBACK_LLM_MODELS,
+    FallbackStructuredModel,
+)
 from .db.facts import canonical
 from .mineru_api import MinerUClient, MinerUText
 from .source_auth import verify_boss_dkim
@@ -18,7 +22,21 @@ def factory(env=None):
         raise ValueError("STRUCTURED_MODEL_REQUIRED")
     parser_model = env.get("RN_MINERU_MODEL", "vlm")
     transport = BailianTransport(env.get("MATCH_BAILIAN_BASE_URL", ""), api_key=env.get("DASHSCOPE_API_KEY", ""))
-    model = BailianStructuredModel(transport.post, model_id, retries=1, temperature=0.0)
+    raw_fallbacks = [
+        x.strip()
+        for x in str(env.get("RN_INTAKE_STRUCTURED_FALLBACK_MODELS", "") or "").split(",")
+        if x.strip()
+    ] or list(DEFAULT_FALLBACK_LLM_MODELS)
+    ordered_models: list[str] = []
+    for name in [model_id, *raw_fallbacks]:
+        if name and name not in ordered_models:
+            ordered_models.append(name)
+    if len(ordered_models) > 1:
+        model = FallbackStructuredModel(
+            [BailianStructuredModel(transport.post, name, retries=1, temperature=0.0) for name in ordered_models]
+        )
+    else:
+        model = BailianStructuredModel(transport.post, model_id, retries=1, temperature=0.0)
     client = MinerUClient(env.get("RN_MINERU_API_TOKEN", ""), model=parser_model)
     extractor = MinerUText(client)
     version = hashlib.sha256(
