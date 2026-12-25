@@ -162,13 +162,15 @@ def _sample_tables() -> dict[str, list[dict[str, str]]]:
 def test_project_tables_anonymous_name_hr_columns_and_bounded_summary():
     tables = _sample_tables()
     assert tuple(tables.keys()) == SHEET_ORDER
-    assert len(SHEET_SCHEMAS["岗位表"]) == 5
+    assert len(SHEET_SCHEMAS["岗位表"]) == 6
     assert len(SHEET_SCHEMAS["候选人表"]) == 11
     assert len(SHEET_SCHEMAS["简历表"]) == 18
 
     pos_by_id = {r["岗位ID"]: r for r in tables["岗位表"]}
     assert set(pos_by_id["1"].keys()) == set(SHEET_SCHEMAS["岗位表"])
     assert pos_by_id["1"]["有效投递人数"] == "2"
+    assert pos_by_id["1"]["Policy状态"] == "已生效(POL-HRSSC-SPEC v1)"
+    assert pos_by_id["2"]["Policy状态"] == "未配置"
     assert "别名" not in pos_by_id["1"]
     assert "是否已配置Policy" not in pos_by_id["1"]
     assert "更新时间" not in pos_by_id["1"]

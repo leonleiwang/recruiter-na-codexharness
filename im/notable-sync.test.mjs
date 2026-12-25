@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import path from 'node:path';
-import { startNotableSyncScheduler } from './notable-sync.mjs';
+import { startNotableSyncScheduler, startPolicySyncScheduler } from './notable-sync.mjs';
 
 function makeFakeChild() {
   const child = new EventEmitter();
@@ -127,4 +127,55 @@ test('notable sync scheduler enables with DINGTALK_NOTABLE_MCP_URL without opera
   assert.equal(calls.length, 1);
   assert.deepEqual(calls[0].args, ['-m', 'rn.notable_sync', '--once']);
   handle.stop();
+});
+
+test('policy sync scheduler enables without RN_INTAKE_HOST and spawns --policy-only --once', async () => {
+  const calls = [];
+  const logs = [];
+  const handle = startPolicySyncScheduler({
+    root: '/app',
+    pythonBin: '/app/.venv/bin/python',
+    env: {
+      DINGTALK_NOTABLE_BASE_ID: 'base-policy',
+      DINGTALK_NOTABLE_MCP_URL: 'https://mcp-gw.dingtalk.com/server/fake?key=fake',
+      RN_POLICY_SYNC_INITIAL_DELAY_MS: '5',
+      RN_POLICY_SYNC_INTERVAL_SECONDS: '30',
+    },
+    spawnFn: (bin, args, opts) => {
+      const child = makeFakeChild();
+      calls.push({ bin, args, opts, child });
+      return child;
+    },
+    logger: { log: (m) => logs.push(m), error() {} },
+  });
+
+  assert.equal(handle.enabled, true);
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].args, ['-m', 'rn.notable_sync', '--policy-only', '--once']);
+  calls[0].child.stdout.emit('data', '{"created":7}');
+  calls[0].child.emit('close', 0);
+  assert.ok(logs.some((m) => m.includes('[policy-sync] ok {"created":7}')));
+  handle.stop();
+});
+
+test('policy sync scheduler is disabled when DINGTALK_NOTABLE_BASE_ID or credentials missing', () => {
+  let spawned = 0;
+  const h1 = startPolicySyncScheduler({
+    root: '/app',
+    pythonBin: 'python',
+    env: {},
+    spawnFn: () => { spawned += 1; return makeFakeChild(); },
+    logger: { log() {}, error() {} },
+  });
+  const h2 = startPolicySyncScheduler({
+    root: '/app',
+    pythonBin: 'python',
+    env: { DINGTALK_NOTABLE_BASE_ID: 'base-only' },
+    spawnFn: () => { spawned += 1; return makeFakeChild(); },
+    logger: { log() {}, error() {} },
+  });
+  assert.equal(h1.enabled, false);
+  assert.equal(h2.enabled, false);
+  assert.equal(spawned, 0);
 });

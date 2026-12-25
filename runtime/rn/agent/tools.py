@@ -17,6 +17,13 @@ from rn.agent.temp_policy import (
     export_temp_policy,
     sanitize_policy_summary,
 )
+from rn.policy_lifecycle import (
+    STATUS_TO_NOTABLE,
+    PolicyLifecycleService,
+    build_policy_human_view,
+    is_policy_admin_allowed,
+    parse_alias_list,
+)
 from rn.hiring_requests import HiringRequestRepository
 from rn.hiring_workflow_v5 import ACTIVE_INPUT_STATUSES, STATUS_LABELS, _latest_batch
 from rn.progress import emit_progress
@@ -418,6 +425,99 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "register_policy_from_jd",
+            "description": "正式岗位 Policy 闭环：根据上传的 JD 文件提取文本或带注册意图的 JD 文本，编译并注册正式 Policy 2.0，自动同步到钉钉多维表「岗位Policy表」供 HR 轻审批/抽检。若同名或高相似岗位已存在，会先返回 CONFLICT_CONFIRM_REQUIRED 请用户确认是升级(upgrade)还是新建(create_new)。无阻塞问题时自动生效（自动生效-待抽检）；有阻塞问题时暂不生效并标红提醒。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "jd_text": {"type": "string", "description": "完整 JD 文本"},
+                    "position_title": {"type": "string", "description": "岗位名称"},
+                    "mode": {"type": "string", "enum": ["auto", "upgrade", "create_new"], "description": "auto=先检查同名/相似冲突；upgrade=升级已有 Policy 到新版本；create_new=强制新建独立 Policy"},
+                    "target_policy_id": {"type": "string", "description": "mode='upgrade' 时指定的已有 Policy ID（可选）"},
+                    "aliases": {"type": "array", "items": {"type": "string"}, "description": "可选匹配别名列表"},
+                    "default_location": {"type": "string", "description": "可选默认城市"},
+                    "force_publish": {"type": "boolean", "description": "仅当 HR 明确确认放行阻塞项并强制发布时设为 true"},
+                },
+                "required": ["jd_text"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "adjust_registered_policy",
+            "description": "对已注册的正式 Policy（或其待审阻塞草稿）进行判据微调（设为硬门槛/重点评估/加分项、移除或新增判据），自动生成新版本并同步到多维表「岗位Policy表」。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "policy_id": {"type": "string", "description": "Policy ID（可选，若提供岗位名称也可自动匹配）"},
+                    "position_title": {"type": "string", "description": "岗位名称（可选）"},
+                    "operations": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "op": {"type": "string", "enum": ["set_hard", "set_focus", "set_bonus", "remove", "add"]},
+                                "criterion": {"type": "string", "description": "判据名称或 ID"},
+                                "level": {"type": "string", "enum": ["hard", "must", "bonus"], "description": "仅 op='add' 时使用"},
+                                "definition": {"type": "string", "description": "仅 op='add' 时可选说明"},
+                            },
+                            "required": ["op", "criterion"],
+                            "additionalProperties": False,
+                        },
+                    },
+                    "reason": {"type": "string", "description": "微调原因说明"},
+                    "resolve_blocking": {"type": "boolean", "description": "若同时确认放行剩余阻塞项则设为 true"},
+                },
+                "required": ["operations"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "promote_temp_policy_to_formal",
+            "description": "将当前工单验证满意的临时 Policy 一键转正发布为正式 Policy 2.0，并同步到钉钉多维表「岗位Policy表」。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "request_id": {"type": "string", "description": "需求编号（可选）"},
+                    "position_title": {"type": "string", "description": "岗位名称（可选）"},
+                    "mode": {"type": "string", "enum": ["auto", "upgrade", "create_new"]},
+                    "target_policy_id": {"type": "string"},
+                    "aliases": {"type": "array", "items": {"type": "string"}},
+                    "default_location": {"type": "string"},
+                },
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "manage_registered_policy",
+            "description": "管理正式 Policy 状态与多维表同步：查看列表(list)、查看详情(get)、停用下线(disable)、重新启用(enable)、确认放行待审阻塞草稿(approve)、更新别名/默认城市/备注(update_meta)、立即与多维表双向同步(sync_notable)。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["list", "get", "disable", "enable", "approve", "update_meta", "sync_notable"]},
+                    "policy_id": {"type": "string"},
+                    "position_title": {"type": "string"},
+                    "aliases": {"type": "array", "items": {"type": "string"}},
+                    "default_location": {"type": "string"},
+                    "hr_note": {"type": "string"},
+                    "resolution_reason": {"type": "string"},
+                },
+                "required": ["action"],
+                "additionalProperties": False,
+            },
+        },
+    },
 ]
 
 
@@ -435,6 +535,7 @@ class RecruiterToolKit:
         download_service: Any | None = None,
         profile_repo: Any | None = None,
         policy_builder_model: Any | None = None,
+        policy_lifecycle: PolicyLifecycleService | None = None,
     ) -> None:
         self.requests = request_repo
         self.policy_registry = policy_registry
@@ -444,6 +545,7 @@ class RecruiterToolKit:
         self.downloads = download_service
         self.profiles = profile_repo
         self.policy_builder_model = policy_builder_model
+        self.policy_lifecycle = policy_lifecycle or PolicyLifecycleService(registry=self.policy_registry)
 
     def _active_positions(self) -> list[dict[str, Any]]:
         if self.intake_source is None or not hasattr(self.intake_source, "store"):
@@ -669,6 +771,10 @@ class RecruiterToolKit:
             "adjust_temp_policy": self._adjust_temp_policy,
             "export_temp_policy_for_review": self._export_temp_policy_for_review,
             "list_rejected_candidates": self._list_rejected_candidates,
+            "register_policy_from_jd": self._register_policy_from_jd,
+            "adjust_registered_policy": self._adjust_registered_policy,
+            "promote_temp_policy_to_formal": self._promote_temp_policy_to_formal,
+            "manage_registered_policy": self._manage_registered_policy,
         }
         handler = handlers.get(name)
         if handler is None:
@@ -1696,3 +1802,233 @@ class RecruiterToolKit:
             "rejected_count": len(rejected_by_id),
             "rejected_candidates": list(rejected_by_id.values()),
         }
+
+    def _get_policy_builder_model(self) -> Any | None:
+        model = self.policy_builder_model
+        if model is None and hasattr(self.screening, "_get_policy_model"):
+            model = self.screening._get_policy_model()
+        return model
+
+    def _resolve_target_policy_id(self, policy_id: str, position_title: str) -> tuple[str | None, dict[str, Any] | None]:
+        pid = str(policy_id or "").strip()
+        if pid:
+            route = self.policy_registry.find_route_by_policy_id(pid, include_inactive=True)
+            if route is None:
+                return None, {"error": "POLICY_NOT_FOUND", "policy_id": pid}
+            return route.policy_id, None
+        title = str(position_title or "").strip()
+        if not title:
+            return None, {"error": "POLICY_IDENTIFIER_REQUIRED", "message": "请提供岗位名称或 Policy ID。"}
+        matches = self.policy_registry.find_similar_routes(title, include_inactive=True)
+        if not matches:
+            return None, {"error": "POLICY_NOT_FOUND", "position_title": title}
+        exact = [r for k, r in matches if k == "exact"]
+        if len(exact) == 1:
+            return exact[0].policy_id, None
+        if len(matches) == 1:
+            return matches[0][1].policy_id, None
+        return None, {
+            "status": "AMBIGUOUS_POLICY",
+            "candidate_policies": [
+                {
+                    "policy_id": r.policy_id,
+                    "titles": list(r.titles),
+                    "version": r.version,
+                    "notable_status": STATUS_TO_NOTABLE.get(r.status, r.status),
+                }
+                for _, r in matches
+            ],
+        }
+
+    def _register_policy_from_jd(
+        self,
+        *,
+        owner: str,
+        jd_text: str,
+        position_title: str = "",
+        mode: str = "auto",
+        target_policy_id: str = "",
+        aliases: list[str] | None = None,
+        default_location: str = "",
+        force_publish: bool = False,
+        **_: Any,
+    ) -> dict[str, Any]:
+        if not is_policy_admin_allowed(owner):
+            return {"error": "POLICY_ADMIN_REQUIRED", "message": "当前账号暂无权限注册或修改正式 Policy。"}
+        model = self._get_policy_builder_model()
+        if model is None:
+            return {"error": "POLICY_MODEL_UNAVAILABLE"}
+        return self.policy_lifecycle.register_policy_from_jd(
+            jd_text,
+            position_title=position_title,
+            owner_staff_id=owner,
+            model=model,
+            mode=mode,
+            target_policy_id=target_policy_id,
+            aliases=aliases,
+            default_location=default_location,
+            force_publish=force_publish,
+        )
+
+    def _adjust_registered_policy(
+        self,
+        *,
+        owner: str,
+        operations: list[dict[str, Any]],
+        policy_id: str = "",
+        position_title: str = "",
+        reason: str = "",
+        resolve_blocking: bool = False,
+        **_: Any,
+    ) -> dict[str, Any]:
+        if not is_policy_admin_allowed(owner):
+            return {"error": "POLICY_ADMIN_REQUIRED"}
+        resolved_pid, err = self._resolve_target_policy_id(policy_id, position_title)
+        if err is not None:
+            return err
+        assert resolved_pid is not None
+        return self.policy_lifecycle.adjust_registered_policy(
+            resolved_pid,
+            operations=operations,
+            owner_staff_id=owner,
+            reason=reason,
+            resolve_blocking=resolve_blocking,
+            model=self._get_policy_builder_model(),
+        )
+
+    def _promote_temp_policy_to_formal(
+        self,
+        *,
+        owner: str,
+        request_id: str = "",
+        position_title: str = "",
+        mode: str = "auto",
+        target_policy_id: str = "",
+        aliases: list[str] | None = None,
+        default_location: str = "",
+        **_: Any,
+    ) -> dict[str, Any]:
+        if not is_policy_admin_allowed(owner):
+            return {"error": "POLICY_ADMIN_REQUIRED"}
+        req = self._resolve_target_request(owner, request_id, allow_selected=True)
+        if req is None:
+            return {"error": "NO_ACTIVE_REQUEST"}
+        payload = req.get("request") or {}
+        temp_snap = payload.get("temp_policy_snapshot")
+        if not isinstance(temp_snap, dict):
+            return {"error": "NO_TEMP_POLICY", "message": "当前工单没有临时 Policy 可转正。"}
+        model = self._get_policy_builder_model()
+        if model is None:
+            return {"error": "POLICY_MODEL_UNAVAILABLE"}
+        return self.policy_lifecycle.promote_temp_policy(
+            temp_snap,
+            jd_text=str(payload.get("jd_text") or ""),
+            position_title=position_title or str(req.get("position_title") or ""),
+            owner_staff_id=owner,
+            model=model,
+            mode=mode,
+            target_policy_id=target_policy_id,
+            aliases=aliases,
+            default_location=default_location,
+        )
+
+    def _manage_registered_policy(
+        self,
+        *,
+        owner: str,
+        action: str,
+        policy_id: str = "",
+        position_title: str = "",
+        aliases: list[str] | None = None,
+        default_location: str | None = None,
+        hr_note: str | None = None,
+        resolution_reason: str = "",
+        **_: Any,
+    ) -> dict[str, Any]:
+        act = str(action or "").strip().lower()
+        if not is_policy_admin_allowed(owner):
+            return {"error": "POLICY_ADMIN_REQUIRED"}
+
+        if act == "list":
+            self.policy_registry.reload()
+            rows = []
+            for r in self.policy_registry.routes(include_inactive=True):
+                rows.append({
+                    "policy_id": r.policy_id,
+                    "titles": list(r.titles),
+                    "version": r.version,
+                    "status": r.status,
+                    "notable_status": STATUS_TO_NOTABLE.get(r.status, r.status),
+                    "default_location": r.default_location,
+                    "blocking_issues_count": r.blocking_issues_count,
+                    "hr_note": r.hr_note,
+                })
+            return {"count": len(rows), "policies": rows}
+
+        if act == "sync_notable":
+            import os
+
+            base_id = (os.environ.get("DINGTALK_NOTABLE_BASE_ID") or "").strip()
+            if not base_id:
+                return {"status": "SKIPPED", "reason": "DINGTALK_NOTABLE_BASE_ID_MISSING"}
+            from rn.notable_sync.__main__ import _build_client
+            from rn.notable_sync.policy_sync import PolicyNotableSyncEngine
+
+            engine = PolicyNotableSyncEngine(self.policy_registry, _build_client(), lifecycle=self.policy_lifecycle)
+            return engine.sync_once(direction="both")
+
+        resolved_pid, err = self._resolve_target_policy_id(policy_id, position_title)
+        if err is not None:
+            return err
+        assert resolved_pid is not None
+        route = self.policy_registry.find_route_by_policy_id(resolved_pid, include_inactive=True)
+        assert route is not None
+
+        if act == "get":
+            human_view = None
+            if route.pending_draft_id and route.status == "pending_blocking_review":
+                bundle = self.policy_lifecycle.load_pending_bundle(resolved_pid, route.pending_draft_id)
+                if bundle:
+                    human_view = build_policy_human_view(bundle["draft"], jd_text=str(bundle.get("jd_text") or ""))
+            elif route.version is not None:
+                snap = self.policy_registry.store.load_snapshot(resolved_pid, version=route.version)
+                human_view = build_policy_human_view(snap)
+            return {
+                "policy_id": route.policy_id,
+                "titles": list(route.titles),
+                "version": route.version,
+                "status": route.status,
+                "notable_status": STATUS_TO_NOTABLE.get(route.status, route.status),
+                "default_location": route.default_location,
+                "hr_note": route.hr_note,
+                "human_view": human_view,
+            }
+
+        if act == "disable":
+            return self.policy_lifecycle.update_policy_status_or_metadata(
+                resolved_pid, status="disabled", owner_staff_id=owner,
+            )
+        if act == "enable":
+            if route.version is None:
+                return {"error": "CANNOT_ENABLE_UNPUBLISHED", "message": "该 Policy 尚有阻塞项未发布，请先使用 approve 确认放行。"}
+            return self.policy_lifecycle.update_policy_status_or_metadata(
+                resolved_pid, status="active", owner_staff_id=owner,
+            )
+        if act == "approve":
+            if route.pending_draft_id:
+                return self.policy_lifecycle.publish_pending_policy(
+                    resolved_pid, owner_staff_id=owner, resolution_reason=resolution_reason, source="dingtalk",
+                )
+            return self.policy_lifecycle.update_policy_status_or_metadata(
+                resolved_pid, status="active", owner_staff_id=owner,
+            )
+        if act == "update_meta":
+            parsed_titles = parse_alias_list(aliases) if aliases is not None else None
+            return self.policy_lifecycle.update_policy_status_or_metadata(
+                resolved_pid,
+                titles=parsed_titles,
+                default_location=default_location,
+                hr_note=hr_note,
+                owner_staff_id=owner,
+            )
+        return {"error": f"UNKNOWN_POLICY_ACTION:{act}"}

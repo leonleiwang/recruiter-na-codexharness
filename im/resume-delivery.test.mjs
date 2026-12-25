@@ -35,7 +35,10 @@ async function boot(root, result, { recognize, seen, dedupeMessages } = {}) {
     handleControlCommand: async () => false, shouldUseHiringWorkflow: () => true,
     isDingTalkVoice: envelope => envelope.messageType === 'audio',
     resolveDingTalkVoice: recognize,
+    isDingTalkDocument: () => false,
+    resolveDingTalkDocument: async () => { throw new Error('unused'); },
     startNotableSyncScheduler: () => ({ enabled: false, stop() {} }),
+    startPolicySyncScheduler: () => ({ enabled: false, stop() {} }),
     spawn(bin, args, options) {
       const child = new EventEmitter();
       child.stdout = new EventEmitter(); child.stderr = new EventEmitter();

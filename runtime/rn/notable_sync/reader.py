@@ -20,6 +20,7 @@ SHEET_SCHEMAS: dict[str, tuple[str, ...]] = {
         "岗位ID",
         "岗位名称",
         "状态",
+        "Policy状态",
         "有效投递人数",
         "最近投递时间",
     ),
@@ -150,6 +151,38 @@ def _policy_titles_set(registry: PolicyRegistry | None) -> set[str]:
     return titles
 
 
+def _format_position_policy_status(
+    position_name: str,
+    aliases: Any,
+    registry: PolicyRegistry | None,
+) -> str:
+    if registry is None:
+        return "未配置"
+    candidates: set[str] = set()
+    norm_name = _normalize_title(position_name)
+    if norm_name:
+        candidates.add(norm_name)
+    for alias in _loads_list(aliases):
+        norm_a = _normalize_title(alias)
+        if norm_a:
+            candidates.add(norm_a)
+    if not candidates:
+        return "未配置"
+    for route in registry.routes(include_inactive=True):
+        if candidates.intersection(route.titles):
+            ver = f" v{route.version}" if route.version is not None else ""
+            if route.status == "active":
+                return f"已生效({route.policy_id}{ver})"
+            if route.status == "auto_active_pending_review":
+                return f"自动生效-待抽检({route.policy_id}{ver})"
+            if route.status == "pending_blocking_review":
+                return f"待确认-有阻塞({route.policy_id})"
+            if route.status == "disabled":
+                return f"已停用({route.policy_id}{ver})"
+            return f"已配置({route.policy_id}{ver})"
+    return "未配置"
+
+
 def project_tables(
     positions: list[dict[str, Any]],
     candidates: list[dict[str, Any]],
@@ -159,7 +192,6 @@ def project_tables(
     policy_registry: PolicyRegistry | None = None,
 ) -> dict[str, list[dict[str, str]]]:
     """Deterministically transform raw MySQL SELECT rows into the 3 Notable sheets."""
-    policy_titles = _policy_titles_set(policy_registry)
     pos_name_by_id = {int(p["id"]): _s(p.get("position_name")) for p in positions}
 
     apps_by_pos: dict[int, list[dict[str, Any]]] = {}
@@ -194,6 +226,7 @@ def project_tables(
             "岗位ID": str(pid),
             "岗位名称": name,
             "状态": _s(p.get("status")),
+            "Policy状态": _format_position_policy_status(name, p.get("aliases"), policy_registry),
             "有效投递人数": str(len({int(a["candidate_id"]) for a in p_apps})),
             "最近投递时间": latest_sub,
         })

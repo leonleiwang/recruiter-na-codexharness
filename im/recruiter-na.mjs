@@ -15,7 +15,8 @@ import {
 import { handleControlCommand, shouldUseHiringWorkflow } from './router.mjs';
 import { recordTrustedTenant } from './resume-tenant.mjs';
 import { isDingTalkVoice, resolveDingTalkVoice } from './voice-asr.mjs';
-import { startNotableSyncScheduler } from './notable-sync.mjs';
+import { isDingTalkDocument, resolveDingTalkDocument } from './file-intake.mjs';
+import { startNotableSyncScheduler, startPolicySyncScheduler } from './notable-sync.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -43,20 +44,22 @@ function safeProgressFile(messageId) {
   return path.join(dir, `${Date.now()}-${id}.jsonl`);
 }
 
-function workflowArgs(envelope, useStdin) {
+function workflowArgs(envelope, useStdin, attachment) {
   return [
     hostTool, 'workflow', 'handle',
     '--owner', String(envelope.senderId || ''),
     '--conversation-id', String(envelope.targetId || ''),
     ...(useStdin ? ['--text-stdin'] : ['--text', String(envelope.text || '')]),
+    ...(attachment?.filePath ? ['--attachment-path', String(attachment.filePath)] : []),
+    ...(attachment?.originalFilename ? ['--attachment-name', String(attachment.originalFilename)] : []),
   ];
 }
 
-function hostWorkflow(envelope, progress, { useStdin = false } = {}) {
+function hostWorkflow(envelope, progress, { useStdin = false, attachment = null } = {}) {
   const progressFile = safeProgressFile(envelope.messageId);
   fs.writeFileSync(progressFile, '', 'utf8');
   return new Promise((resolve) => {
-    const child = spawn(venvPython, workflowArgs(envelope, useStdin), {
+    const child = spawn(venvPython, workflowArgs(envelope, useStdin, attachment), {
       cwd: root,
       env: {
         ...process.env,
@@ -171,6 +174,30 @@ await channel.start(async (envelope, responder) => {
       return;
     }
   }
+  let attachment = null;
+  if (!voice && isDingTalkDocument(envelope)) {
+    try {
+      attachment = await resolveDingTalkDocument(envelope, {
+        accessToken: () => channel.accessToken(),
+        downloadDir: path.join(root, 'workspace', '.im-uploads'),
+      });
+      if (!String(envelope.text || '').trim()) {
+        envelope = {
+          ...envelope,
+          text: `请解析我上传的 JD 文件「${attachment.originalFilename}」并注册岗位 Policy`,
+        };
+      }
+      console.log(`[file-intake] downloaded name=${attachment.originalFilename} type=${attachment.messageType}`);
+    } catch {
+      console.error('[file-intake] document download unavailable');
+      try {
+        await responder.reply?.('这条文件/图片未能成功下载解析，请重新发送 DOCX/PDF/TXT 或直接粘贴 JD 文本。');
+      } catch {
+        console.error('[file-intake] fallback reply unavailable');
+      }
+      return;
+    }
+  }
   if (await handleControlCommand(envelope, responder)) return;
 
   if (shouldUseHiringWorkflow(envelope.text)) {
@@ -178,7 +205,7 @@ await channel.start(async (envelope, responder) => {
     let cardStarted = false;
     try {
       if (progress?.start) cardStarted = Boolean(await progress.start({ stage: 'HIRING_WORKFLOW', text: '正在处理你的招聘需求…' }));
-      const result = await hostWorkflow(envelope, progress, { useStdin: voice });
+      const result = await hostWorkflow(envelope, progress, { useStdin: voice, attachment });
       if (result.error) {
         // 内部错误只进 journalctl，不回给用人经理（避免泄露后端实现细节）。
         console.error(`[workflow] msg=${mid} error=${voice ? 'voice workflow error' : result.error}`);
@@ -222,6 +249,10 @@ await channel.start(async (envelope, responder) => {
       else await responder.reply?.('抱歉，处理招聘需求时出现问题，请稍后重试。');
       console.error(`[workflow] failed msg=${mid}: ${voice ? 'voice workflow error' : (error.stack || error)}`);
       return;
+    } finally {
+      if (attachment?.filePath) {
+        try { fs.unlinkSync(attachment.filePath); } catch {}
+      }
     }
   }
 
@@ -238,8 +269,9 @@ await channel.start(async (envelope, responder) => {
 console.log(`Recruiter-Na v5.0.2 DingTalk bridge started; source=v0.2.4; pid=${process.pid}; root=${root}; dedupe=${dedupeDir}; progress=${progressDir}`);
 
 const notableSync = startNotableSyncScheduler({ root, pythonBin: venvPython });
+const policySync = startPolicySyncScheduler({ root, pythonBin: venvPython });
 
-const stop = () => { try { notableSync.stop(); channel.stop(); } finally { process.exit(0); } };
+const stop = () => { try { policySync.stop(); notableSync.stop(); channel.stop(); } finally { process.exit(0); } };
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
 process.on('unhandledRejection', error => { console.error(error); process.exit(1); });

@@ -72,12 +72,49 @@ def _build_client() -> NotableClient | McpNotableClient:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="One-way sync recruiterdev MySQL -> DingTalk Notable")
+    parser = argparse.ArgumentParser(description="Sync recruiterdev MySQL and Policy 2.0 <-> DingTalk Notable")
     mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--dry-run", action="store_true", help="Read MySQL and print counts/columns only (no DingTalk calls)")
+    mode.add_argument("--dry-run", action="store_true", help="Read sources and print counts/columns only (no DingTalk calls)")
     mode.add_argument("--once", action="store_true", help="Run a single sync cycle and exit")
     mode.add_argument("--watch", action="store_true", help="Run periodically (default every 3600s)")
+    parser.add_argument("--policy-only", action="store_true", help="Sync only 岗位Policy表 (no MySQL connection required)")
     args = parser.parse_args(argv)
+
+    if args.policy_only:
+        from rn.notable_sync.policy_sync import PolicyNotableSyncEngine
+        from rn.resume_screening.decision.policy_registry import PolicyRegistry
+
+        registry = PolicyRegistry()
+        if args.dry_run:
+            summary = PolicyNotableSyncEngine(registry).sync_once(direction="both", dry_run=True)
+            print(json.dumps(summary, ensure_ascii=False))
+            return 0
+        try:
+            engine = PolicyNotableSyncEngine(registry, _build_client())
+            if args.once:
+                summary = engine.sync_once(direction="both", dry_run=False)
+                print(json.dumps(summary, ensure_ascii=False))
+                return 0
+        except Exception as exc:
+            print(f"[policy-sync] error={type(exc).__name__}:{exc}", file=sys.stderr, flush=True)
+            return 1
+
+        raw_interval = (os.environ.get("RN_POLICY_SYNC_INTERVAL_SECONDS") or "").strip()
+        try:
+            interval = max(30, int(raw_interval)) if raw_interval else 120
+        except ValueError:
+            interval = 120
+        stop = Event()
+        signal.signal(signal.SIGINT, lambda _s, _f: stop.set())
+        signal.signal(signal.SIGTERM, lambda _s, _f: stop.set())
+        while not stop.is_set():
+            try:
+                summary = engine.sync_once(direction="both", dry_run=False)
+                print(json.dumps(summary, ensure_ascii=False), flush=True)
+            except Exception as exc:
+                print(f"[policy-sync] error={type(exc).__name__}:{exc}", file=sys.stderr, flush=True)
+            stop.wait(interval)
+        return 0
 
     reader = _build_reader()
     if args.dry_run:
@@ -86,9 +123,21 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     try:
-        engine = NotableSyncEngine(reader, _build_client())
+        from rn.notable_sync.policy_sync import PolicyNotableSyncEngine
+        from rn.resume_screening.decision.policy_registry import PolicyRegistry
+
+        client = _build_client()
+        policy_engine = PolicyNotableSyncEngine(PolicyRegistry(), client)
+        engine = NotableSyncEngine(reader, client)
         if args.once:
+            policy_summary = None
+            try:
+                policy_summary = policy_engine.sync_once(direction="both", dry_run=False)
+            except Exception as exc:
+                print(f"[policy-sync] error={type(exc).__name__}:{exc}", file=sys.stderr, flush=True)
             summary = engine.sync_once(dry_run=False)
+            if policy_summary is not None:
+                summary["policy_sync"] = policy_summary
             print(json.dumps(summary, ensure_ascii=False))
             return 0
     except Exception as exc:
@@ -111,7 +160,14 @@ def main(argv: list[str] | None = None) -> int:
 
     while not stop.is_set():
         try:
+            policy_summary = None
+            try:
+                policy_summary = policy_engine.sync_once(direction="both", dry_run=False)
+            except Exception as exc:
+                print(f"[policy-sync] error={type(exc).__name__}:{exc}", file=sys.stderr, flush=True)
             summary = engine.sync_once(dry_run=False)
+            if policy_summary is not None:
+                summary["policy_sync"] = policy_summary
             print(json.dumps(summary, ensure_ascii=False), flush=True)
         except Exception as exc:
             print(f"[notable-sync] error={type(exc).__name__}:{exc}", file=sys.stderr, flush=True)

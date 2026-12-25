@@ -71,12 +71,31 @@ def _workflow_handle(argv: list[str]) -> dict[str, Any]:
     content.add_argument("--text")
     content.add_argument("--text-stdin", action="store_true")
     parser.add_argument("--conversation-id", default="")
+    parser.add_argument("--attachment-path", default="")
+    parser.add_argument("--attachment-name", default="")
     args, _ = parser.parse_known_args(argv)
     text = args.text
     if args.text_stdin:
         text = sys.stdin.read(8193)
         if len(text) > 8192:
             raise ValueError("WORKFLOW_TEXT_TOO_LONG")
+    if args.attachment_path:
+        from rn.policy_lifecycle import extract_jd_from_file
+
+        att_name = str(args.attachment_name or Path(args.attachment_path).name).strip()
+        try:
+            extracted = extract_jd_from_file(args.attachment_path, original_filename=att_name)
+        except Exception as exc:
+            return {
+                "handled": True,
+                "message": f"未能从文件「{att_name or '附件'}」提取有效 JD 文本：{exc}",
+            }
+        header = str(text or "").strip() or "请根据上传的 JD 文件注册岗位 Policy"
+        text = (
+            f"{header}\n\n"
+            f"[上传JD文件：{att_name}｜推断岗位名：{extracted['inferred_title']}]\n"
+            f"{extracted['text'][:40000]}"
+        )
     profile_repo = ProfileRepository()
     jd_repo = JDRepository()
     resume_repo = ResumeRepository()
