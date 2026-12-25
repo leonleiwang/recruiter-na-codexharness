@@ -346,3 +346,35 @@ def test_production_mode_auto_seeds_writable_workspace_policies(tmp_path: Path, 
     assert len(routes) == 7
     assert reg.store.load_snapshot("POL-HRSSC-SPEC", version=1)["policy_id"] == "POL-HRSSC-SPEC"
 
+    # Simulate HR editing a v1 route on production before a bundled v2 deploy arrives.
+    old_routes = []
+    for r in routes:
+        if r.policy_id == "POL-HRSSC-SPEC":
+            old_routes.append(PolicyRoute(
+                policy_id=r.policy_id,
+                version=1,
+                profile_ids=r.profile_ids,
+                titles=("HRSSC专员", "HR自定义别名"),
+                retrieval_queries=r.retrieval_queries,
+                default_location="上海",
+                status="disabled",
+                hr_note="HR手工备注",
+                uploaded_by="hr-prod",
+            ))
+        else:
+            old_routes.append(r)
+    reg.save_routes(old_routes)
+
+    # Re-initializing PolicyRegistry in production merges bundled newer versions
+    # while strictly preserving HR-owned metadata.
+    reg2 = PolicyRegistry()
+    merged = reg2.find_route_by_policy_id("POL-HRSSC-SPEC")
+    assert merged is not None
+    assert merged.version == 2
+    assert merged.status == "disabled"
+    assert merged.titles == ("HRSSC专员", "HR自定义别名")
+    assert merged.default_location == "上海"
+    assert merged.hr_note == "HR手工备注"
+    assert merged.uploaded_by == "hr-prod"
+
+

@@ -169,7 +169,7 @@ def test_project_tables_anonymous_name_hr_columns_and_bounded_summary():
     pos_by_id = {r["岗位ID"]: r for r in tables["岗位表"]}
     assert set(pos_by_id["1"].keys()) == set(SHEET_SCHEMAS["岗位表"])
     assert pos_by_id["1"]["有效投递人数"] == "2"
-    assert pos_by_id["1"]["Policy状态"] == "已生效(POL-HRSSC-SPEC v1)"
+    assert pos_by_id["1"]["Policy状态"] == "已生效(POL-HRSSC-SPEC v2)"
     assert pos_by_id["2"]["Policy状态"] == "未配置"
     assert "别名" not in pos_by_id["1"]
     assert "是否已配置Policy" not in pos_by_id["1"]

@@ -1,0 +1,98 @@
+{
+  "schema_version": "match-policy-review/2.0",
+  "policy_id": "POL-INSPECTION-FRESH",
+  "draft_id": "DRF-3B4CEDE7D9F8",
+  "draft_sha256": "87c720b3f68ff36f18ba2f68aa71ee324d59c6998f1d3e1816f498a640c5292b",
+  "evidence_guidelines_ref": {
+    "version": "match-evidence-guidelines/1.0",
+    "sha256": "ab0bf0adac91abdc72a96ce5348ed8dc68e867994e341566cec498b402ec3d50"
+  },
+  "jd_ir_ref": {
+    "ir_id": "IR-7E56E5AAF5F5",
+    "ir_sha256": "1069356c74f4657fb2c20c711ef9247c76b8cbf64ad7f6973f2a7bd0d8b15cb9"
+  },
+  "validation_sha256": "333ef194cb0cbbaed3ffdbc62590d2f0b4706038950efc187286226a907ebec5",
+  "review_kind": "business_approval",
+  "reviewed_by": "hr_policy_v2_approved",
+  "reviewed_at": "2026-12-25T07:05:03Z",
+  "business_authorization_ref": "user-approved-7roles-v2-upgrade:2026-12-25T07:05:03Z",
+  "confirmed": true,
+  "confirm_all": true,
+  "decisions": [
+    {
+      "criterion_id": "CRT-5DB82D15093C",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-D1139EC88CAE",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-2C44EBFF627B",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-4632463056D6",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-2A9A53C29286",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-FA2F5B59A5B5",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-0EAAFAB17315",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-56F34A10605A",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-779DE6C54231",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-294A2621F0A1",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-E51B06FAD2E3",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-3652D5B995C6",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-80CFF799F04C",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-142B03A8475A",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-C6AD6ECF7B06",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-8FEF423F577C",
+      "action": "pending"
+    }
+  ],
+  "group_decisions": [],
+  "section_decisions": {
+    "description": "pending",
+    "business_challenge": "pending",
+    "hard_filter_ids": "pending",
+    "red_line_ids": "pending"
+  },
+  "exclusion_decisions": [],
+  "revision_reason": null,
+  "changes": {},
+  "issue_resolutions": []
+}

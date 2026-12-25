@@ -1,0 +1,33 @@
+{
+  "policy_id": "POL-INSPECTION-EXP",
+  "version": 2,
+  "base_version": 1,
+  "outcome": "PASSED_AFTER_REPAIR",
+  "repaired_at": "2026-12-25T07:05:03Z",
+  "diff": [
+    {
+      "criterion_id": "CRT-8E6178E6B8C3",
+      "criterion_name": "检验资格证",
+      "field": "evidence_standard.contradiction_rule",
+      "old_value": "仅当简历明确写出资格证已过期、暂停、吊销或明确无报考/持证条件时才构成反证；未提及不构成反证。",
+      "new_value": "仅当简历明确写出资格证已过期、暂停、吊销，或非应届候选人明确无持证且无报考条件时才构成反证；应届生已报名待考不构成反证；未提及不构成反证。",
+      "issue_ids": [
+        "REV-001"
+      ],
+      "reason": "按授权问题 REV-001，细化反证边界以区分应届与非应届，避免将应届已报名待考误判为反证。"
+    },
+    {
+      "criterion_id": "CRT-7BADBFCF67C5",
+      "criterion_name": "检验科经验",
+      "field": "evidence_standard.partial_rule",
+      "old_value": "简历出现部分相关经历或线索，但范围、时长或独立承担程度未完全满足要求，需进一步核实。",
+      "new_value": "相关检验工作经历不足 1 年，或机构类型/职责范围部分匹配但无法确认满足“医院检验科/ICL/第三方医学检验所”要求时，按部分满足处理并人工核实；不得直接判为反证。",
+      "issue_ids": [
+        "REV-002"
+      ],
+      "reason": "按授权问题 REV-002，明确年限型硬门槛的部分满足边界，避免将不足 1 年或机构类型部分匹配直接判为反证。"
+    }
+  ],
+  "remaining_issues": [],
+  "summary_text": "【AI已自动修正 2 处，建议抽检】检验资格证（evidence_standard.contradiction_rule）；检验科经验（evidence_standard.partial_rule）"
+}

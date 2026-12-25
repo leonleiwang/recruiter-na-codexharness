@@ -1,0 +1,22 @@
+{
+  "policy_id": "POL-HRSSC-SPEC",
+  "version": 2,
+  "base_version": 1,
+  "outcome": "PASSED_AFTER_REPAIR",
+  "repaired_at": "2026-12-25T07:05:03Z",
+  "diff": [
+    {
+      "criterion_id": "CRT-02FBCFDB521D",
+      "criterion_name": "日常SSC服务项目交付能力",
+      "field": "evidence_standard.contradiction_rule",
+      "old_value": "原文明确表明候选人无SSC服务项目交付经历，或自述的相关经验与3年以上要求明显不符且无其他可核实经历的，视为不满足。",
+      "new_value": "原文明确表明候选人无任何SSC服务项目交付经历的，视为不满足。",
+      "issue_ids": [
+        "REV-001"
+      ],
+      "reason": "原 JD 仅要求3年以上SSC交付经验，未规定自述年限不足即构成反证；将“自述年限与3年以上明显不符且无其他可核实经历”作为反证违反 unknown≠fail 默认规则，并与 partial_rule 中“相关年限自述不足3年视为部分满足”矛盾。收窄为仅“明确无任何SSC服务项目交付经历”作为反证，年限不足归入 partial_rule，缺失按 unknown 处理。"
+    }
+  ],
+  "remaining_issues": [],
+  "summary_text": "【AI已自动修正 1 处，建议抽检】日常SSC服务项目交付能力（evidence_standard.contradiction_rule）"
+}

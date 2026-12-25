@@ -1,0 +1,2090 @@
+{
+  "draft": {
+    "schema_version": "match-policy-draft/2.0",
+    "target_schema_version": "match-policy/2.0",
+    "draft_id": "DRF-3B4CEDE7D9F8",
+    "policy_id": "POL-INSPECTION-FRESH",
+    "base_version": 1,
+    "role_id": "ROLE-INSPECTION-FRESH",
+    "role_name": "检验技术员（应届）",
+    "profile_id": "PROFILE-91603AA55F6E",
+    "department": "实验室部",
+    "sources": [
+      {
+        "source_id": "SRC-JD-8CDDAF17555B",
+        "kind": "jd",
+        "content": "学历硬性要求：大专及以上，医学检验/医学检验技术/临床医学/生物技术等相关专业\n资格证硬性要求：应届生具备检验士/师报考资格即可进入推荐；尚未报名、未持证不因此否决，报考资格需核实\n工作地点硬性要求：接受在杭州工作\n禁止情形：纯科研实验室经验，无临床检验实操经历\n禁止情形：检验资格证书已过期/暂停/吊销\n规范操作与执行能力（必须）：严格按标准操作规程执行技术操作，确保每一步操作规范、可追溯、质量可控\n快速学习能力（必须）：快速理解并掌握新的操作流程、仪器使用和检测项目，能在短时间内通过带教达到独立上手水平\n沟通表达能力（必须）：准确传达信息，理解他人诉求，建立良好的交流氛围\n团队合作能力（必须）：有效沟通分工，担责互信，将团队成败置于个人利益前\n专业理论知识（必须）：掌握基础检验学、免疫学、生物化学等理论知识，能将理论与实际操作结合理解各项目原理\n检验科经验（优先）：有医院检验科或第三方实验室实习/见习经历，接触过标本接收、上机检测或质控操作等基础环节为加分项；无经验者可通过公司带教体系从零培养，不作为否决条件。\n专业背景与项目经验（优先）：医学检验技术或相关专业背景（大专及以上即满足硬性要求，本科及以上为加分），具备专业课程实验或项目经历，理论上具备检验士/师职称报考资格\n抗压（必须）：在体检季等高峰期间样本量激增、连续加班的情况下保持操作稳定性和结果准确性\n细心（必须）：在多项目并行操作中严格核对标本信息与条码一致性，对异常结果保持敏感\n积极主动（优先）：不被动等待指令，主动发现流程中的效率瓶颈并提出改进建议\n持续学习（必须）：主动复盘操作差错与异常案例，通过自我管理方式持续补充理论与技能，不依赖被动带教",
+        "content_sha256": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+        "source_path": "jd.text"
+      },
+      {
+        "source_id": "SRC-PF-954768BB5D19",
+        "kind": "profile",
+        "content": "负责常规标本（涵盖临检、免疫、分子等多学科）的接收、检测、结果审核与报告发布，执行室内质控与室间质评，承担要素管理及新员工带教工作，确保检测结果准确、及时交付。\n多学科多项目并行：需同时掌握不同方法学的检测项目，各项目操作流程和判读标准存在差异，要求快速切换和综合判断能力。\n大样本量高时效压力：体检季等高峰期间日样本量激增，需在保证质量的前提下高效完成检测和报告发布。\n白夜班交替协作：一审和二审之间、白班和夜班之间的交接依赖口头沟通和手工记录，信息同步不到位可能导致结果误发。\n异常识别与独立处置：质控失控、结果异常、临床投诉等情况要求技术员具备独立分析和初步处置能力。",
+        "content_sha256": "6382242655ae929da9de49ec24d5a4501ab0e2f10b69b9f58b4f557002fec79c",
+        "source_path": "profile.text"
+      }
+    ],
+    "state": "pending_review",
+    "evidence_guidelines_ref": {
+      "version": "match-evidence-guidelines/1.0",
+      "sha256": "ab0bf0adac91abdc72a96ce5348ed8dc68e867994e341566cec498b402ec3d50"
+    },
+    "build_provenance": {
+      "provider": "offline",
+      "model_id": "deterministic-v1-migrator",
+      "model_version": "1.0",
+      "prompt_version": "policy-v2-draft-build/1.4",
+      "source_bundle_sha256": "ef9958e3860df820630027c2be71af45a122e3a2d60d8495260e48a674b64d3c",
+      "jd_ir_ref": {
+        "ir_id": "IR-7E56E5AAF5F5",
+        "ir_sha256": "1069356c74f4657fb2c20c711ef9247c76b8cbf64ad7f6973f2a7bd0d8b15cb9"
+      },
+      "extraction": {
+        "provider": "offline",
+        "model_id": "deterministic-v1-migrator",
+        "model_version": "1.0",
+        "prompt_version": "jd-ir-extract/1.2",
+        "prompt_sha256": "cd0b7730867156896dad20f4e97aa2b7f52b209fa4eec304489fbfc57307a376",
+        "config_sha256": "cc16e9cddc6138ab96d831a9453037322201cc87581ff018282d65ec962b8658",
+        "response_sha256": "6fea3a4e22eb7ac5275a57727786eb6c9a4cd9d16a98c83f429afd733fdfa2fe",
+        "temperature": null,
+        "thinking_mode": null,
+        "repair": null
+      },
+      "construction": {
+        "provider": "offline",
+        "model_id": "deterministic-v1-migrator",
+        "model_version": "1.0",
+        "prompt_version": "policy-v2-draft-build/1.4",
+        "prompt_sha256": "7888bdcdf78c85078563d699c3d2a98fc108f49028a83dee6736d4ccae3d7d65",
+        "config_sha256": "5beaa84c8ca3d4bec0bee95c7402041a1827d27d62decc8e5418c13138ea6d55",
+        "response_sha256": "0efe9c7a1fcc97954cc4eb525f0766f7e30696e03266d3b5ef8cd7b9a6c85fc4",
+        "temperature": null,
+        "thinking_mode": null
+      },
+      "default_rules_version": "policy-defaults/2.0",
+      "criterion_basis": [
+        {
+          "criterion_id": "CRT-5DB82D15093C",
+          "requirement_ids": [
+            "REQ-F78A02AB279A"
+          ],
+          "requirement_kind": "education",
+          "explicit_level": "must",
+          "explicit_hard": true,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_hard"
+        },
+        {
+          "criterion_id": "CRT-D1139EC88CAE",
+          "requirement_ids": [
+            "REQ-52516389CDA6"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": true,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_hard"
+        },
+        {
+          "criterion_id": "CRT-2C44EBFF627B",
+          "requirement_ids": [
+            "REQ-33746A67FD91"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": true,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_hard"
+        },
+        {
+          "criterion_id": "CRT-4632463056D6",
+          "requirement_ids": [
+            "REQ-92CD496806DB"
+          ],
+          "requirement_kind": "prohibition",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 108,
+            "end": 131,
+            "quote": "禁止情形：纯科研实验室经验，无临床检验实操经历"
+          },
+          "prohibited_fact": "纯科研实验室经验，无临床检验实操经历",
+          "basis": "prohibition"
+        },
+        {
+          "criterion_id": "CRT-2A9A53C29286",
+          "requirement_ids": [
+            "REQ-C4355BE4FE5A"
+          ],
+          "requirement_kind": "prohibition",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 132,
+            "end": 152,
+            "quote": "禁止情形：检验资格证书已过期/暂停/吊销"
+          },
+          "prohibited_fact": "检验资格证书已过期/暂停/吊销",
+          "basis": "prohibition"
+        },
+        {
+          "criterion_id": "CRT-FA2F5B59A5B5",
+          "requirement_ids": [
+            "REQ-64CB899D2DA6"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-0EAAFAB17315",
+          "requirement_ids": [
+            "REQ-346CE482A157"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-56F34A10605A",
+          "requirement_ids": [
+            "REQ-DA18AABE3631"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-779DE6C54231",
+          "requirement_ids": [
+            "REQ-679406733CA0"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-294A2621F0A1",
+          "requirement_ids": [
+            "REQ-DE889F502F20"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-E51B06FAD2E3",
+          "requirement_ids": [
+            "REQ-FEA8A0700A7A"
+          ],
+          "requirement_kind": "work_experience",
+          "explicit_level": "preferred",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_preference"
+        },
+        {
+          "criterion_id": "CRT-3652D5B995C6",
+          "requirement_ids": [
+            "REQ-42AB67FAA86E"
+          ],
+          "requirement_kind": "work_experience",
+          "explicit_level": "preferred",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_preference"
+        },
+        {
+          "criterion_id": "CRT-80CFF799F04C",
+          "requirement_ids": [
+            "REQ-BA3379A52210"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-142B03A8475A",
+          "requirement_ids": [
+            "REQ-909F65B88CA0"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-C6AD6ECF7B06",
+          "requirement_ids": [
+            "REQ-E23F83419958"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "preferred",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_preference"
+        },
+        {
+          "criterion_id": "CRT-8FEF423F577C",
+          "requirement_ids": [
+            "REQ-2E7C869BE438"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        }
+      ],
+      "group_basis": [],
+      "background_refs": {
+        "description": [
+          {
+            "source_id": "SRC-PF-954768BB5D19",
+            "source_hash": "6382242655ae929da9de49ec24d5a4501ab0e2f10b69b9f58b4f557002fec79c",
+            "start": 0,
+            "end": 80,
+            "quote": "负责常规标本（涵盖临检、免疫、分子等多学科）的接收、检测、结果审核与报告发布，执行室内质控与室间质评，承担要素管理及新员工带教工作，确保检测结果准确、及时交付。"
+          }
+        ],
+        "business_challenge": [
+          [
+            {
+              "source_id": "SRC-PF-954768BB5D19",
+              "source_hash": "6382242655ae929da9de49ec24d5a4501ab0e2f10b69b9f58b4f557002fec79c",
+              "start": 81,
+              "end": 137,
+              "quote": "多学科多项目并行：需同时掌握不同方法学的检测项目，各项目操作流程和判读标准存在差异，要求快速切换和综合判断能力。"
+            }
+          ],
+          [
+            {
+              "source_id": "SRC-PF-954768BB5D19",
+              "source_hash": "6382242655ae929da9de49ec24d5a4501ab0e2f10b69b9f58b4f557002fec79c",
+              "start": 138,
+              "end": 185,
+              "quote": "大样本量高时效压力：体检季等高峰期间日样本量激增，需在保证质量的前提下高效完成检测和报告发布。"
+            }
+          ],
+          [
+            {
+              "source_id": "SRC-PF-954768BB5D19",
+              "source_hash": "6382242655ae929da9de49ec24d5a4501ab0e2f10b69b9f58b4f557002fec79c",
+              "start": 186,
+              "end": 240,
+              "quote": "白夜班交替协作：一审和二审之间、白班和夜班之间的交接依赖口头沟通和手工记录，信息同步不到位可能导致结果误发。"
+            }
+          ],
+          [
+            {
+              "source_id": "SRC-PF-954768BB5D19",
+              "source_hash": "6382242655ae929da9de49ec24d5a4501ab0e2f10b69b9f58b4f557002fec79c",
+              "start": 241,
+              "end": 287,
+              "quote": "异常识别与独立处置：质控失控、结果异常、临床投诉等情况要求技术员具备独立分析和初步处置能力。"
+            }
+          ]
+        ]
+      },
+      "ir_issue_resolutions": [],
+      "revision_history": [
+        {
+          "draft_sha256": "418cb243116576f3fd16f49724a887bb844b17848614e3b426f03470f16e413e",
+          "reviewed_by": "dingtalk:policy_reviewer_v2",
+          "reviewed_at": "2026-12-25T07:05:03Z",
+          "reason": "AI 审校受控局部自动修正：检验资格证.evidence_standard.contradiction_rule",
+          "draft_id": "DRF-B2D07BFEB3A0"
+        }
+      ]
+    },
+    "proposed_criteria": [
+      {
+        "criterion_id": "CRT-5DB82D15093C",
+        "name": "学历要求",
+        "definition": "大专及以上，医学检验/医学检验技术/临床医学/生物技术等相关专业",
+        "dimension": "qualification",
+        "level": "must",
+        "verification_methods": [
+          "resume"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "大专及以上，医学检验/医学检验技术/临床医学/生物技术等相关专业"
+          ],
+          "partial_rule": "简历提及学历或专业方向但未写明完整信息，需人工核实。",
+          "contradiction_rule": "仅当简历明确写出不符合大专及以上或明显不相关专业时才构成反证；未提及不构成反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 0,
+            "end": 39,
+            "quote": "学历硬性要求：大专及以上，医学检验/医学检验技术/临床医学/生物技术等相关专业"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-D1139EC88CAE",
+        "name": "检验资格证",
+        "definition": "应届生具备检验士/师报考资格即可进入推荐；尚未报名、未持证不因此否决，报考资格需核实",
+        "dimension": "qualification",
+        "level": "must",
+        "verification_methods": [
+          "resume"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "应届生具备检验士/师报考资格即可进入推荐；尚未报名、未持证不因此否决，报考资格需核实"
+          ],
+          "partial_rule": "简历提及相关医学检验学习或报考意向，但未明确持证或报名状态，需人工核实。",
+          "contradiction_rule": "仅当简历明确写出检验资格证书已过期、暂停或吊销时才构成反证；尚未报名、未持证、未提及均不构成反证，报考资格需人工核实。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 40,
+            "end": 69,
+            "quote": "资格证硬性要求：应届生具备检验士/师报考资格即可进入推荐；"
+          },
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 69,
+            "end": 90,
+            "quote": "尚未报名、未持证不因此否决，报考资格需核实"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-2C44EBFF627B",
+        "name": "工作地点",
+        "definition": "工作地点：杭州",
+        "dimension": "other",
+        "level": "must",
+        "verification_methods": [
+          "resume"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "候选人现居地、期望工作城市为杭州或明确接受杭州工作"
+          ],
+          "partial_rule": "简历未写明当前城市或期望城市，或仅提及周边城市但未拒绝目标地点，需确认到岗意愿。",
+          "contradiction_rule": "仅当简历明确表示不接受在杭州工作时才构成反证；异地或未提及不构成反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 91,
+            "end": 107,
+            "quote": "工作地点硬性要求：接受在杭州工作"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-4632463056D6",
+        "name": "红线1",
+        "definition": "纯科研实验室经验，无临床检验实操经历",
+        "dimension": "qualification",
+        "level": "must",
+        "verification_methods": [
+          "resume"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "简历存在明确事实表明：纯科研实验室经验，无临床检验实操经历"
+          ],
+          "partial_rule": "简历存在相关线索但无法确认是否属于禁止情形，需人工核实。",
+          "contradiction_rule": "仅当简历明确证明不存在该禁止情形时构成反证；未提及不构成反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 108,
+            "end": 131,
+            "quote": "禁止情形：纯科研实验室经验，无临床检验实操经历"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-2A9A53C29286",
+        "name": "红线2",
+        "definition": "检验资格证书已过期/暂停/吊销",
+        "dimension": "qualification",
+        "level": "must",
+        "verification_methods": [
+          "resume"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "简历存在明确事实表明：检验资格证书已过期/暂停/吊销"
+          ],
+          "partial_rule": "简历存在相关线索但无法确认是否属于禁止情形，需人工核实。",
+          "contradiction_rule": "仅当简历明确证明不存在该禁止情形时构成反证；未提及不构成反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 132,
+            "end": 152,
+            "quote": "禁止情形：检验资格证书已过期/暂停/吊销"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-FA2F5B59A5B5",
+        "name": "规范操作与执行能力",
+        "definition": "严格按标准操作规程执行技术操作，确保每一步操作规范、可追溯、质量可控",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "resume"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "严格按标准操作规程执行技术操作，确保每一步操作规范、可追溯、质量可控",
+            "取证线索：提及SOP/操作规程/标准化操作/操作规范；实验室/检验科工作经历"
+          ],
+          "partial_rule": "简历出现部分相关经历或线索，但范围、时长或独立承担程度未完全满足要求，需进一步核实。",
+          "contradiction_rule": "仅当简历存在明确相反事实时构成反证；未提及不构成反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 153,
+            "end": 201,
+            "quote": "规范操作与执行能力（必须）：严格按标准操作规程执行技术操作，确保每一步操作规范、可追溯、质量可控"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-0EAAFAB17315",
+        "name": "快速学习能力",
+        "definition": "快速理解并掌握新的操作流程、仪器使用和检测项目，能在短时间内通过带教达到独立上手水平",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "快速理解并掌握新的操作流程、仪器使用和检测项目，能在短时间内通过带教达到独立上手水平",
+            "取证线索：提及新人期快速上手/多项目学习/自写操作清单/举一反三"
+          ],
+          "partial_rule": "简历出现部分相关经历或线索，但范围、时长或独立承担程度未完全满足要求，需进一步核实。",
+          "contradiction_rule": "仅当简历存在明确相反事实时构成反证；未提及不构成反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 202,
+            "end": 255,
+            "quote": "快速学习能力（必须）：快速理解并掌握新的操作流程、仪器使用和检测项目，能在短时间内通过带教达到独立上手水平"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-56F34A10605A",
+        "name": "沟通表达能力",
+        "definition": "准确传达信息，理解他人诉求，建立良好的交流氛围",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "准确传达信息，理解他人诉求，建立良好的交流氛围",
+            "取证线索：提及交接沟通/临床沟通/跨部门协作/异常信息传递"
+          ],
+          "partial_rule": "简历出现部分相关经历或线索，但范围、时长或独立承担程度未完全满足要求，需进一步核实。",
+          "contradiction_rule": "仅当简历存在明确相反事实时构成反证；未提及不构成反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 256,
+            "end": 290,
+            "quote": "沟通表达能力（必须）：准确传达信息，理解他人诉求，建立良好的交流氛围"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-779DE6C54231",
+        "name": "团队合作能力",
+        "definition": "有效沟通分工，担责互信，将团队成败置于个人利益前",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "有效沟通分工，担责互信，将团队成败置于个人利益前",
+            "取证线索：提及排班协作/帮助同事/高峰期协调/团队配合"
+          ],
+          "partial_rule": "简历出现部分相关经历或线索，但范围、时长或独立承担程度未完全满足要求，需进一步核实。",
+          "contradiction_rule": "仅当简历存在明确相反事实时构成反证；未提及不构成反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 291,
+            "end": 326,
+            "quote": "团队合作能力（必须）：有效沟通分工，担责互信，将团队成败置于个人利益前"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-294A2621F0A1",
+        "name": "专业理论知识",
+        "definition": "掌握基础检验学、免疫学、生物化学等理论知识，能将理论与实际操作结合理解各项目原理",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "掌握基础检验学、免疫学、生物化学等理论知识，能将理论与实际操作结合理解各项目原理",
+            "取证线索：提及检验学/免疫学/生物化学等课程成绩、专业理论、项目原理、实验原理；仅凭学历专业不得推断已掌握"
+          ],
+          "partial_rule": "简历出现部分相关经历或线索，但范围、时长或独立承担程度未完全满足要求，需进一步核实。",
+          "contradiction_rule": "仅当简历存在明确相反事实时构成反证；未提及不构成反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 327,
+            "end": 378,
+            "quote": "专业理论知识（必须）：掌握基础检验学、免疫学、生物化学等理论知识，能将理论与实际操作结合理解各项目原理"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-E51B06FAD2E3",
+        "name": "检验科经验",
+        "definition": "有医院检验科或第三方实验室实习/见习经历，接触过标本接收、上机检测或质控操作等基础环节为加分项；无经验者可通过公司带教体系从零培养，不作为否决条件。",
+        "dimension": "experience",
+        "level": "preferred",
+        "verification_methods": [
+          "resume"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "有医院检验科或第三方实验室实习/见习经历，接触过标本接收、上机检测或质控操作等基础环节为加分项；无经验者可通过公司带教体系从零培养，不作为否决条件。",
+            "取证线索：提及检验科/实验室实习或见习、标本接收、上机检测、质控操作；没有实习经历不构成不满足。"
+          ],
+          "partial_rule": "简历出现部分相关经历或线索，但范围、时长或独立承担程度未完全满足要求，需进一步核实。",
+          "contradiction_rule": "仅当简历存在明确相反事实时构成反证；未提及不构成反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 379,
+            "end": 437,
+            "quote": "检验科经验（优先）：有医院检验科或第三方实验室实习/见习经历，接触过标本接收、上机检测或质控操作等基础环节为加分项；"
+          },
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 437,
+            "end": 463,
+            "quote": "无经验者可通过公司带教体系从零培养，不作为否决条件。"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-3652D5B995C6",
+        "name": "专业背景与项目经验",
+        "definition": "医学检验技术或相关专业背景（大专及以上即满足硬性要求，本科及以上为加分），具备专业课程实验或项目经历，理论上具备检验士/师职称报考资格",
+        "dimension": "experience",
+        "level": "preferred",
+        "verification_methods": [
+          "resume"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "医学检验技术或相关专业背景（大专及以上即满足硬性要求，本科及以上为加分），具备专业课程实验或项目经历，理论上具备检验士/师职称报考资格",
+            "取证线索：提及医学检验技术/临床医学/生物技术等专业、专业课程实验、毕业项目、课题；学历硬性要求与职称报考资格由 hard_filters 判定，本条只做加分"
+          ],
+          "partial_rule": "简历出现部分相关经历或线索，但范围、时长或独立承担程度未完全满足要求，需进一步核实。",
+          "contradiction_rule": "仅当简历存在明确相反事实时构成反证；未提及不构成反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 464,
+            "end": 545,
+            "quote": "专业背景与项目经验（优先）：医学检验技术或相关专业背景（大专及以上即满足硬性要求，本科及以上为加分），具备专业课程实验或项目经历，理论上具备检验士/师职称报考资格"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-80CFF799F04C",
+        "name": "抗压",
+        "definition": "在体检季等高峰期间样本量激增、连续加班的情况下保持操作稳定性和结果准确性",
+        "dimension": "trait",
+        "level": "must",
+        "verification_methods": [
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "在体检季等高峰期间样本量激增、连续加班的情况下保持操作稳定性和结果准确性",
+            "取证线索：提及急诊/高峰期/大批量标本/TAT压力/加班/高强度工作"
+          ],
+          "partial_rule": "简历出现部分相关经历或线索，但范围、时长或独立承担程度未完全满足要求，需进一步核实。",
+          "contradiction_rule": "仅当简历存在明确相反事实时构成反证；未提及不构成反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 546,
+            "end": 589,
+            "quote": "抗压（必须）：在体检季等高峰期间样本量激增、连续加班的情况下保持操作稳定性和结果准确性"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-142B03A8475A",
+        "name": "细心",
+        "definition": "在多项目并行操作中严格核对标本信息与条码一致性，对异常结果保持敏感",
+        "dimension": "trait",
+        "level": "must",
+        "verification_methods": [
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "在多项目并行操作中严格核对标本信息与条码一致性，对异常结果保持敏感",
+            "取证线索：提及核对/复核/审核/质控/异常识别/标本信息核对"
+          ],
+          "partial_rule": "简历出现部分相关经历或线索，但范围、时长或独立承担程度未完全满足要求，需进一步核实。",
+          "contradiction_rule": "仅当简历存在明确相反事实时构成反证；未提及不构成反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 590,
+            "end": 630,
+            "quote": "细心（必须）：在多项目并行操作中严格核对标本信息与条码一致性，对异常结果保持敏感"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-C6AD6ECF7B06",
+        "name": "积极主动",
+        "definition": "不被动等待指令，主动发现流程中的效率瓶颈并提出改进建议",
+        "dimension": "trait",
+        "level": "preferred",
+        "verification_methods": [
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "不被动等待指令，主动发现流程中的效率瓶颈并提出改进建议",
+            "取证线索：提及改进建议/流程优化/主动承担/额外职责/自学新项目"
+          ],
+          "partial_rule": "简历出现部分相关经历或线索，但范围、时长或独立承担程度未完全满足要求，需进一步核实。",
+          "contradiction_rule": "仅当简历存在明确相反事实时构成反证；未提及不构成反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 631,
+            "end": 667,
+            "quote": "积极主动（优先）：不被动等待指令，主动发现流程中的效率瓶颈并提出改进建议"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-8FEF423F577C",
+        "name": "持续学习",
+        "definition": "主动复盘操作差错与异常案例，通过自我管理方式持续补充理论与技能，不依赖被动带教",
+        "dimension": "trait",
+        "level": "must",
+        "verification_methods": [
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "主动复盘操作差错与异常案例，通过自我管理方式持续补充理论与技能，不依赖被动带教",
+            "取证线索：提及自学/复盘/总结经验/主动学习新项目/记录操作要点/举一反三"
+          ],
+          "partial_rule": "简历出现部分相关经历或线索，但范围、时长或独立承担程度未完全满足要求，需进一步核实。",
+          "contradiction_rule": "仅当简历存在明确相反事实时构成反证；未提及不构成反证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 668,
+            "end": 716,
+            "quote": "持续学习（必须）：主动复盘操作差错与异常案例，通过自我管理方式持续补充理论与技能，不依赖被动带教"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      }
+    ],
+    "proposed_description": {
+      "text": "负责常规标本（涵盖临检、免疫、分子等多学科）的接收、检测、结果审核与报告发布，执行室内质控与室间质评，承担要素管理及新员工带教工作，确保检测结果准确、及时交付。",
+      "source_refs": [
+        {
+          "source_id": "SRC-PF-954768BB5D19",
+          "source_hash": "6382242655ae929da9de49ec24d5a4501ab0e2f10b69b9f58b4f557002fec79c",
+          "start": 0,
+          "end": 80,
+          "quote": "负责常规标本（涵盖临检、免疫、分子等多学科）的接收、检测、结果审核与报告发布，执行室内质控与室间质评，承担要素管理及新员工带教工作，确保检测结果准确、及时交付。"
+        }
+      ],
+      "requirement_ids": [
+        "REQ-C0FEF9F5D23D"
+      ]
+    },
+    "proposed_business_challenge": [
+      {
+        "text": "多学科多项目并行：需同时掌握不同方法学的检测项目，各项目操作流程和判读标准存在差异，要求快速切换和综合判断能力。",
+        "source_refs": [
+          {
+            "source_id": "SRC-PF-954768BB5D19",
+            "source_hash": "6382242655ae929da9de49ec24d5a4501ab0e2f10b69b9f58b4f557002fec79c",
+            "start": 81,
+            "end": 137,
+            "quote": "多学科多项目并行：需同时掌握不同方法学的检测项目，各项目操作流程和判读标准存在差异，要求快速切换和综合判断能力。"
+          }
+        ],
+        "requirement_ids": [
+          "REQ-C2BC92869324"
+        ]
+      },
+      {
+        "text": "大样本量高时效压力：体检季等高峰期间日样本量激增，需在保证质量的前提下高效完成检测和报告发布。",
+        "source_refs": [
+          {
+            "source_id": "SRC-PF-954768BB5D19",
+            "source_hash": "6382242655ae929da9de49ec24d5a4501ab0e2f10b69b9f58b4f557002fec79c",
+            "start": 138,
+            "end": 185,
+            "quote": "大样本量高时效压力：体检季等高峰期间日样本量激增，需在保证质量的前提下高效完成检测和报告发布。"
+          }
+        ],
+        "requirement_ids": [
+          "REQ-4A81CCBF285C"
+        ]
+      },
+      {
+        "text": "白夜班交替协作：一审和二审之间、白班和夜班之间的交接依赖口头沟通和手工记录，信息同步不到位可能导致结果误发。",
+        "source_refs": [
+          {
+            "source_id": "SRC-PF-954768BB5D19",
+            "source_hash": "6382242655ae929da9de49ec24d5a4501ab0e2f10b69b9f58b4f557002fec79c",
+            "start": 186,
+            "end": 240,
+            "quote": "白夜班交替协作：一审和二审之间、白班和夜班之间的交接依赖口头沟通和手工记录，信息同步不到位可能导致结果误发。"
+          }
+        ],
+        "requirement_ids": [
+          "REQ-B8C3690E630D"
+        ]
+      },
+      {
+        "text": "异常识别与独立处置：质控失控、结果异常、临床投诉等情况要求技术员具备独立分析和初步处置能力。",
+        "source_refs": [
+          {
+            "source_id": "SRC-PF-954768BB5D19",
+            "source_hash": "6382242655ae929da9de49ec24d5a4501ab0e2f10b69b9f58b4f557002fec79c",
+            "start": 241,
+            "end": 287,
+            "quote": "异常识别与独立处置：质控失控、结果异常、临床投诉等情况要求技术员具备独立分析和初步处置能力。"
+          }
+        ],
+        "requirement_ids": [
+          "REQ-E620A1F8B814"
+        ]
+      }
+    ],
+    "proposed_groups": [],
+    "proposed_hard_filter_ids": [
+      "CRT-5DB82D15093C",
+      "CRT-D1139EC88CAE",
+      "CRT-2C44EBFF627B"
+    ],
+    "proposed_red_line_ids": [
+      "CRT-4632463056D6",
+      "CRT-2A9A53C29286"
+    ],
+    "proposed_exclusions": [],
+    "issues": [],
+    "draft_sha256": "87c720b3f68ff36f18ba2f68aa71ee324d59c6998f1d3e1816f498a640c5292b"
+  },
+  "jd_ir": {
+    "schema_version": "match-jd-ir/1.0",
+    "source_manifest": [
+      {
+        "source_id": "SRC-JD-8CDDAF17555B",
+        "kind": "jd",
+        "content_sha256": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d"
+      },
+      {
+        "source_id": "SRC-PF-954768BB5D19",
+        "kind": "profile",
+        "content_sha256": "6382242655ae929da9de49ec24d5a4501ab0e2f10b69b9f58b4f557002fec79c"
+      }
+    ],
+    "requirements": [
+      {
+        "clause_type": "requirement",
+        "subject": null,
+        "predicate": null,
+        "object": null,
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-F78A02AB279A",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 0,
+            "end": 39,
+            "quote": "学历硬性要求：大专及以上，医学检验/医学检验技术/临床医学/生物技术等相关专业"
+          }
+        ],
+        "source_text": "学历硬性要求：大专及以上，医学检验/医学检验技术/临床医学/生物技术等相关专业",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": null,
+        "predicate": null,
+        "object": null,
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-52516389CDA6",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 40,
+            "end": 69,
+            "quote": "资格证硬性要求：应届生具备检验士/师报考资格即可进入推荐；"
+          },
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 69,
+            "end": 90,
+            "quote": "尚未报名、未持证不因此否决，报考资格需核实"
+          }
+        ],
+        "source_text": "资格证硬性要求：应届生具备检验士/师报考资格即可进入推荐；\n尚未报名、未持证不因此否决，报考资格需核实",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": null,
+        "predicate": null,
+        "object": null,
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-33746A67FD91",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 91,
+            "end": 107,
+            "quote": "工作地点硬性要求：接受在杭州工作"
+          }
+        ],
+        "source_text": "工作地点硬性要求：接受在杭州工作",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "prohibition",
+        "subject": null,
+        "predicate": null,
+        "object": null,
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "negative",
+        "residual_information": [],
+        "requirement_id": "REQ-92CD496806DB",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 108,
+            "end": 131,
+            "quote": "禁止情形：纯科研实验室经验，无临床检验实操经历"
+          }
+        ],
+        "source_text": "禁止情形：纯科研实验室经验，无临床检验实操经历",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "prohibition",
+        "subject": null,
+        "predicate": null,
+        "object": null,
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "negative",
+        "residual_information": [],
+        "requirement_id": "REQ-C4355BE4FE5A",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 132,
+            "end": 152,
+            "quote": "禁止情形：检验资格证书已过期/暂停/吊销"
+          }
+        ],
+        "source_text": "禁止情形：检验资格证书已过期/暂停/吊销",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": null,
+        "predicate": null,
+        "object": null,
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-64CB899D2DA6",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 153,
+            "end": 201,
+            "quote": "规范操作与执行能力（必须）：严格按标准操作规程执行技术操作，确保每一步操作规范、可追溯、质量可控"
+          }
+        ],
+        "source_text": "规范操作与执行能力（必须）：严格按标准操作规程执行技术操作，确保每一步操作规范、可追溯、质量可控",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": null,
+        "predicate": null,
+        "object": null,
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-346CE482A157",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 202,
+            "end": 255,
+            "quote": "快速学习能力（必须）：快速理解并掌握新的操作流程、仪器使用和检测项目，能在短时间内通过带教达到独立上手水平"
+          }
+        ],
+        "source_text": "快速学习能力（必须）：快速理解并掌握新的操作流程、仪器使用和检测项目，能在短时间内通过带教达到独立上手水平",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": null,
+        "predicate": null,
+        "object": null,
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-DA18AABE3631",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 256,
+            "end": 290,
+            "quote": "沟通表达能力（必须）：准确传达信息，理解他人诉求，建立良好的交流氛围"
+          }
+        ],
+        "source_text": "沟通表达能力（必须）：准确传达信息，理解他人诉求，建立良好的交流氛围",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": null,
+        "predicate": null,
+        "object": null,
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-679406733CA0",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 291,
+            "end": 326,
+            "quote": "团队合作能力（必须）：有效沟通分工，担责互信，将团队成败置于个人利益前"
+          }
+        ],
+        "source_text": "团队合作能力（必须）：有效沟通分工，担责互信，将团队成败置于个人利益前",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": null,
+        "predicate": null,
+        "object": null,
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-DE889F502F20",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 327,
+            "end": 378,
+            "quote": "专业理论知识（必须）：掌握基础检验学、免疫学、生物化学等理论知识，能将理论与实际操作结合理解各项目原理"
+          }
+        ],
+        "source_text": "专业理论知识（必须）：掌握基础检验学、免疫学、生物化学等理论知识，能将理论与实际操作结合理解各项目原理",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "preference",
+        "subject": null,
+        "predicate": null,
+        "object": null,
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "preferred",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-FEA8A0700A7A",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 379,
+            "end": 437,
+            "quote": "检验科经验（优先）：有医院检验科或第三方实验室实习/见习经历，接触过标本接收、上机检测或质控操作等基础环节为加分项；"
+          },
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 437,
+            "end": 463,
+            "quote": "无经验者可通过公司带教体系从零培养，不作为否决条件。"
+          }
+        ],
+        "source_text": "检验科经验（优先）：有医院检验科或第三方实验室实习/见习经历，接触过标本接收、上机检测或质控操作等基础环节为加分项；\n无经验者可通过公司带教体系从零培养，不作为否决条件。",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "preference",
+        "subject": null,
+        "predicate": null,
+        "object": null,
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "preferred",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-42AB67FAA86E",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 464,
+            "end": 545,
+            "quote": "专业背景与项目经验（优先）：医学检验技术或相关专业背景（大专及以上即满足硬性要求，本科及以上为加分），具备专业课程实验或项目经历，理论上具备检验士/师职称报考资格"
+          }
+        ],
+        "source_text": "专业背景与项目经验（优先）：医学检验技术或相关专业背景（大专及以上即满足硬性要求，本科及以上为加分），具备专业课程实验或项目经历，理论上具备检验士/师职称报考资格",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": null,
+        "predicate": null,
+        "object": null,
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-BA3379A52210",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 546,
+            "end": 589,
+            "quote": "抗压（必须）：在体检季等高峰期间样本量激增、连续加班的情况下保持操作稳定性和结果准确性"
+          }
+        ],
+        "source_text": "抗压（必须）：在体检季等高峰期间样本量激增、连续加班的情况下保持操作稳定性和结果准确性",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": null,
+        "predicate": null,
+        "object": null,
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-909F65B88CA0",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 590,
+            "end": 630,
+            "quote": "细心（必须）：在多项目并行操作中严格核对标本信息与条码一致性，对异常结果保持敏感"
+          }
+        ],
+        "source_text": "细心（必须）：在多项目并行操作中严格核对标本信息与条码一致性，对异常结果保持敏感",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "preference",
+        "subject": null,
+        "predicate": null,
+        "object": null,
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "preferred",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-E23F83419958",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 631,
+            "end": 667,
+            "quote": "积极主动（优先）：不被动等待指令，主动发现流程中的效率瓶颈并提出改进建议"
+          }
+        ],
+        "source_text": "积极主动（优先）：不被动等待指令，主动发现流程中的效率瓶颈并提出改进建议",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": null,
+        "predicate": null,
+        "object": null,
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-2E7C869BE438",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-8CDDAF17555B",
+            "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+            "start": 668,
+            "end": 716,
+            "quote": "持续学习（必须）：主动复盘操作差错与异常案例，通过自我管理方式持续补充理论与技能，不依赖被动带教"
+          }
+        ],
+        "source_text": "持续学习（必须）：主动复盘操作差错与异常案例，通过自我管理方式持续补充理论与技能，不依赖被动带教",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "background",
+        "subject": null,
+        "predicate": null,
+        "object": null,
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-C0FEF9F5D23D",
+        "source_refs": [
+          {
+            "source_id": "SRC-PF-954768BB5D19",
+            "source_hash": "6382242655ae929da9de49ec24d5a4501ab0e2f10b69b9f58b4f557002fec79c",
+            "start": 0,
+            "end": 80,
+            "quote": "负责常规标本（涵盖临检、免疫、分子等多学科）的接收、检测、结果审核与报告发布，执行室内质控与室间质评，承担要素管理及新员工带教工作，确保检测结果准确、及时交付。"
+          }
+        ],
+        "source_text": "负责常规标本（涵盖临检、免疫、分子等多学科）的接收、检测、结果审核与报告发布，执行室内质控与室间质评，承担要素管理及新员工带教工作，确保检测结果准确、及时交付。",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "background",
+        "subject": null,
+        "predicate": null,
+        "object": null,
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-C2BC92869324",
+        "source_refs": [
+          {
+            "source_id": "SRC-PF-954768BB5D19",
+            "source_hash": "6382242655ae929da9de49ec24d5a4501ab0e2f10b69b9f58b4f557002fec79c",
+            "start": 81,
+            "end": 137,
+            "quote": "多学科多项目并行：需同时掌握不同方法学的检测项目，各项目操作流程和判读标准存在差异，要求快速切换和综合判断能力。"
+          }
+        ],
+        "source_text": "多学科多项目并行：需同时掌握不同方法学的检测项目，各项目操作流程和判读标准存在差异，要求快速切换和综合判断能力。",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "background",
+        "subject": null,
+        "predicate": null,
+        "object": null,
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-4A81CCBF285C",
+        "source_refs": [
+          {
+            "source_id": "SRC-PF-954768BB5D19",
+            "source_hash": "6382242655ae929da9de49ec24d5a4501ab0e2f10b69b9f58b4f557002fec79c",
+            "start": 138,
+            "end": 185,
+            "quote": "大样本量高时效压力：体检季等高峰期间日样本量激增，需在保证质量的前提下高效完成检测和报告发布。"
+          }
+        ],
+        "source_text": "大样本量高时效压力：体检季等高峰期间日样本量激增，需在保证质量的前提下高效完成检测和报告发布。",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "background",
+        "subject": null,
+        "predicate": null,
+        "object": null,
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-B8C3690E630D",
+        "source_refs": [
+          {
+            "source_id": "SRC-PF-954768BB5D19",
+            "source_hash": "6382242655ae929da9de49ec24d5a4501ab0e2f10b69b9f58b4f557002fec79c",
+            "start": 186,
+            "end": 240,
+            "quote": "白夜班交替协作：一审和二审之间、白班和夜班之间的交接依赖口头沟通和手工记录，信息同步不到位可能导致结果误发。"
+          }
+        ],
+        "source_text": "白夜班交替协作：一审和二审之间、白班和夜班之间的交接依赖口头沟通和手工记录，信息同步不到位可能导致结果误发。",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "background",
+        "subject": null,
+        "predicate": null,
+        "object": null,
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-E620A1F8B814",
+        "source_refs": [
+          {
+            "source_id": "SRC-PF-954768BB5D19",
+            "source_hash": "6382242655ae929da9de49ec24d5a4501ab0e2f10b69b9f58b4f557002fec79c",
+            "start": 241,
+            "end": 287,
+            "quote": "异常识别与独立处置：质控失控、结果异常、临床投诉等情况要求技术员具备独立分析和初步处置能力。"
+          }
+        ],
+        "source_text": "异常识别与独立处置：质控失控、结果异常、临床投诉等情况要求技术员具备独立分析和初步处置能力。",
+        "logic_refs": [],
+        "issue_ids": []
+      }
+    ],
+    "logic_groups": [],
+    "coverage": [
+      {
+        "clause_id": "CL-3787095DBF79",
+        "source_ref": {
+          "source_id": "SRC-JD-8CDDAF17555B",
+          "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+          "start": 0,
+          "end": 39,
+          "quote": "学历硬性要求：大专及以上，医学检验/医学检验技术/临床医学/生物技术等相关专业"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-F78A02AB279A"
+        ],
+        "reason": "由 v1 核验政策条款映射"
+      },
+      {
+        "clause_id": "CL-90F4B33629EE",
+        "source_ref": {
+          "source_id": "SRC-JD-8CDDAF17555B",
+          "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+          "start": 40,
+          "end": 69,
+          "quote": "资格证硬性要求：应届生具备检验士/师报考资格即可进入推荐；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-52516389CDA6"
+        ],
+        "reason": "由 v1 核验政策条款映射"
+      },
+      {
+        "clause_id": "CL-74FBC9FE860C",
+        "source_ref": {
+          "source_id": "SRC-JD-8CDDAF17555B",
+          "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+          "start": 69,
+          "end": 90,
+          "quote": "尚未报名、未持证不因此否决，报考资格需核实"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-52516389CDA6"
+        ],
+        "reason": "由 v1 核验政策条款映射"
+      },
+      {
+        "clause_id": "CL-A53AE67A232E",
+        "source_ref": {
+          "source_id": "SRC-JD-8CDDAF17555B",
+          "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+          "start": 91,
+          "end": 107,
+          "quote": "工作地点硬性要求：接受在杭州工作"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-33746A67FD91"
+        ],
+        "reason": "由 v1 核验政策条款映射"
+      },
+      {
+        "clause_id": "CL-52C157095437",
+        "source_ref": {
+          "source_id": "SRC-JD-8CDDAF17555B",
+          "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+          "start": 108,
+          "end": 131,
+          "quote": "禁止情形：纯科研实验室经验，无临床检验实操经历"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-92CD496806DB"
+        ],
+        "reason": "由 v1 核验政策条款映射"
+      },
+      {
+        "clause_id": "CL-C3BD84EB83FB",
+        "source_ref": {
+          "source_id": "SRC-JD-8CDDAF17555B",
+          "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+          "start": 132,
+          "end": 152,
+          "quote": "禁止情形：检验资格证书已过期/暂停/吊销"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-C4355BE4FE5A"
+        ],
+        "reason": "由 v1 核验政策条款映射"
+      },
+      {
+        "clause_id": "CL-5755066AF272",
+        "source_ref": {
+          "source_id": "SRC-JD-8CDDAF17555B",
+          "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+          "start": 153,
+          "end": 201,
+          "quote": "规范操作与执行能力（必须）：严格按标准操作规程执行技术操作，确保每一步操作规范、可追溯、质量可控"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-64CB899D2DA6"
+        ],
+        "reason": "由 v1 核验政策条款映射"
+      },
+      {
+        "clause_id": "CL-1983613CE562",
+        "source_ref": {
+          "source_id": "SRC-JD-8CDDAF17555B",
+          "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+          "start": 202,
+          "end": 255,
+          "quote": "快速学习能力（必须）：快速理解并掌握新的操作流程、仪器使用和检测项目，能在短时间内通过带教达到独立上手水平"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-346CE482A157"
+        ],
+        "reason": "由 v1 核验政策条款映射"
+      },
+      {
+        "clause_id": "CL-26293CA81C71",
+        "source_ref": {
+          "source_id": "SRC-JD-8CDDAF17555B",
+          "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+          "start": 256,
+          "end": 290,
+          "quote": "沟通表达能力（必须）：准确传达信息，理解他人诉求，建立良好的交流氛围"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-DA18AABE3631"
+        ],
+        "reason": "由 v1 核验政策条款映射"
+      },
+      {
+        "clause_id": "CL-B2AEAFA41225",
+        "source_ref": {
+          "source_id": "SRC-JD-8CDDAF17555B",
+          "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+          "start": 291,
+          "end": 326,
+          "quote": "团队合作能力（必须）：有效沟通分工，担责互信，将团队成败置于个人利益前"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-679406733CA0"
+        ],
+        "reason": "由 v1 核验政策条款映射"
+      },
+      {
+        "clause_id": "CL-2C8DD6477DF8",
+        "source_ref": {
+          "source_id": "SRC-JD-8CDDAF17555B",
+          "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+          "start": 327,
+          "end": 378,
+          "quote": "专业理论知识（必须）：掌握基础检验学、免疫学、生物化学等理论知识，能将理论与实际操作结合理解各项目原理"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-DE889F502F20"
+        ],
+        "reason": "由 v1 核验政策条款映射"
+      },
+      {
+        "clause_id": "CL-1C1435F204BC",
+        "source_ref": {
+          "source_id": "SRC-JD-8CDDAF17555B",
+          "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+          "start": 379,
+          "end": 437,
+          "quote": "检验科经验（优先）：有医院检验科或第三方实验室实习/见习经历，接触过标本接收、上机检测或质控操作等基础环节为加分项；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-FEA8A0700A7A"
+        ],
+        "reason": "由 v1 核验政策条款映射"
+      },
+      {
+        "clause_id": "CL-686B3C9A9EDB",
+        "source_ref": {
+          "source_id": "SRC-JD-8CDDAF17555B",
+          "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+          "start": 437,
+          "end": 463,
+          "quote": "无经验者可通过公司带教体系从零培养，不作为否决条件。"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-FEA8A0700A7A"
+        ],
+        "reason": "由 v1 核验政策条款映射"
+      },
+      {
+        "clause_id": "CL-499A3D2A6CA7",
+        "source_ref": {
+          "source_id": "SRC-JD-8CDDAF17555B",
+          "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+          "start": 464,
+          "end": 545,
+          "quote": "专业背景与项目经验（优先）：医学检验技术或相关专业背景（大专及以上即满足硬性要求，本科及以上为加分），具备专业课程实验或项目经历，理论上具备检验士/师职称报考资格"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-42AB67FAA86E"
+        ],
+        "reason": "由 v1 核验政策条款映射"
+      },
+      {
+        "clause_id": "CL-E3D77E929717",
+        "source_ref": {
+          "source_id": "SRC-JD-8CDDAF17555B",
+          "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+          "start": 546,
+          "end": 589,
+          "quote": "抗压（必须）：在体检季等高峰期间样本量激增、连续加班的情况下保持操作稳定性和结果准确性"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-BA3379A52210"
+        ],
+        "reason": "由 v1 核验政策条款映射"
+      },
+      {
+        "clause_id": "CL-D88F8F341467",
+        "source_ref": {
+          "source_id": "SRC-JD-8CDDAF17555B",
+          "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+          "start": 590,
+          "end": 630,
+          "quote": "细心（必须）：在多项目并行操作中严格核对标本信息与条码一致性，对异常结果保持敏感"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-909F65B88CA0"
+        ],
+        "reason": "由 v1 核验政策条款映射"
+      },
+      {
+        "clause_id": "CL-E8980C51E27B",
+        "source_ref": {
+          "source_id": "SRC-JD-8CDDAF17555B",
+          "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+          "start": 631,
+          "end": 667,
+          "quote": "积极主动（优先）：不被动等待指令，主动发现流程中的效率瓶颈并提出改进建议"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-E23F83419958"
+        ],
+        "reason": "由 v1 核验政策条款映射"
+      },
+      {
+        "clause_id": "CL-F032EF71391B",
+        "source_ref": {
+          "source_id": "SRC-JD-8CDDAF17555B",
+          "source_hash": "654aad8cb92b6c613505a093fe52b55f0791f49accc4eac6b0cc4efd2741129d",
+          "start": 668,
+          "end": 716,
+          "quote": "持续学习（必须）：主动复盘操作差错与异常案例，通过自我管理方式持续补充理论与技能，不依赖被动带教"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-2E7C869BE438"
+        ],
+        "reason": "由 v1 核验政策条款映射"
+      },
+      {
+        "clause_id": "CL-422185E46C69",
+        "source_ref": {
+          "source_id": "SRC-PF-954768BB5D19",
+          "source_hash": "6382242655ae929da9de49ec24d5a4501ab0e2f10b69b9f58b4f557002fec79c",
+          "start": 0,
+          "end": 80,
+          "quote": "负责常规标本（涵盖临检、免疫、分子等多学科）的接收、检测、结果审核与报告发布，执行室内质控与室间质评，承担要素管理及新员工带教工作，确保检测结果准确、及时交付。"
+        },
+        "disposition": "background",
+        "target_ids": [
+          "REQ-C0FEF9F5D23D"
+        ],
+        "reason": "岗位概述"
+      },
+      {
+        "clause_id": "CL-A5E3A7A86848",
+        "source_ref": {
+          "source_id": "SRC-PF-954768BB5D19",
+          "source_hash": "6382242655ae929da9de49ec24d5a4501ab0e2f10b69b9f58b4f557002fec79c",
+          "start": 81,
+          "end": 137,
+          "quote": "多学科多项目并行：需同时掌握不同方法学的检测项目，各项目操作流程和判读标准存在差异，要求快速切换和综合判断能力。"
+        },
+        "disposition": "background",
+        "target_ids": [
+          "REQ-C2BC92869324"
+        ],
+        "reason": "岗位业务挑战"
+      },
+      {
+        "clause_id": "CL-F99D8DCBCFDA",
+        "source_ref": {
+          "source_id": "SRC-PF-954768BB5D19",
+          "source_hash": "6382242655ae929da9de49ec24d5a4501ab0e2f10b69b9f58b4f557002fec79c",
+          "start": 138,
+          "end": 185,
+          "quote": "大样本量高时效压力：体检季等高峰期间日样本量激增，需在保证质量的前提下高效完成检测和报告发布。"
+        },
+        "disposition": "background",
+        "target_ids": [
+          "REQ-4A81CCBF285C"
+        ],
+        "reason": "岗位业务挑战"
+      },
+      {
+        "clause_id": "CL-63DA681C7444",
+        "source_ref": {
+          "source_id": "SRC-PF-954768BB5D19",
+          "source_hash": "6382242655ae929da9de49ec24d5a4501ab0e2f10b69b9f58b4f557002fec79c",
+          "start": 186,
+          "end": 240,
+          "quote": "白夜班交替协作：一审和二审之间、白班和夜班之间的交接依赖口头沟通和手工记录，信息同步不到位可能导致结果误发。"
+        },
+        "disposition": "background",
+        "target_ids": [
+          "REQ-B8C3690E630D"
+        ],
+        "reason": "岗位业务挑战"
+      },
+      {
+        "clause_id": "CL-1162CB4862E2",
+        "source_ref": {
+          "source_id": "SRC-PF-954768BB5D19",
+          "source_hash": "6382242655ae929da9de49ec24d5a4501ab0e2f10b69b9f58b4f557002fec79c",
+          "start": 241,
+          "end": 287,
+          "quote": "异常识别与独立处置：质控失控、结果异常、临床投诉等情况要求技术员具备独立分析和初步处置能力。"
+        },
+        "disposition": "background",
+        "target_ids": [
+          "REQ-E620A1F8B814"
+        ],
+        "reason": "岗位业务挑战"
+      }
+    ],
+    "issues": [],
+    "isolated_coverage": [],
+    "validation_status": "valid",
+    "build_provenance": {
+      "provider": "offline",
+      "model_id": "deterministic-v1-migrator",
+      "model_version": "1.0",
+      "prompt_version": "jd-ir-extract/1.2",
+      "prompt_sha256": "cd0b7730867156896dad20f4e97aa2b7f52b209fa4eec304489fbfc57307a376",
+      "config_sha256": "cc16e9cddc6138ab96d831a9453037322201cc87581ff018282d65ec962b8658",
+      "source_bundle_sha256": "ef9958e3860df820630027c2be71af45a122e3a2d60d8495260e48a674b64d3c",
+      "payload_sha256": "594aae1de75d9cc149c39b948e063a206d02648c7dcd03d49f920598065396cb",
+      "response_sha256": "6fea3a4e22eb7ac5275a57727786eb6c9a4cd9d16a98c83f429afd733fdfa2fe",
+      "schema_sha256": "57e4bced7614ac8e508322807b070e948d53e2ce80033de227b253efcbcff0e6",
+      "group_corrections": [],
+      "logical_requests": 1,
+      "attempts": 1,
+      "transport_retries": 0,
+      "stages": [
+        {
+          "stage": "extract",
+          "prompt_version": "jd-ir-extract/1.2",
+          "prompt_sha256": "cd0b7730867156896dad20f4e97aa2b7f52b209fa4eec304489fbfc57307a376",
+          "config_sha256": "cc16e9cddc6138ab96d831a9453037322201cc87581ff018282d65ec962b8658",
+          "attempts": 1,
+          "provider_requests": 0,
+          "response_sha256": "6fea3a4e22eb7ac5275a57727786eb6c9a4cd9d16a98c83f429afd733fdfa2fe"
+        }
+      ],
+      "repair_diff": null
+    },
+    "ir_id": "IR-7E56E5AAF5F5",
+    "ir_sha256": "1069356c74f4657fb2c20c711ef9247c76b8cbf64ad7f6973f2a7bd0d8b15cb9"
+  },
+  "validation": {
+    "state": "pending_review",
+    "jd_ir": {
+      "status": "valid",
+      "provider": "offline",
+      "model_id": "deterministic-v1-migrator",
+      "model_version": "1.0",
+      "prompt_version": "jd-ir-extract/1.2",
+      "prompt_sha256": "cd0b7730867156896dad20f4e97aa2b7f52b209fa4eec304489fbfc57307a376",
+      "config_sha256": "cc16e9cddc6138ab96d831a9453037322201cc87581ff018282d65ec962b8658",
+      "source_bundle_sha256": "ef9958e3860df820630027c2be71af45a122e3a2d60d8495260e48a674b64d3c",
+      "payload_sha256": "594aae1de75d9cc149c39b948e063a206d02648c7dcd03d49f920598065396cb",
+      "response_sha256": "6fea3a4e22eb7ac5275a57727786eb6c9a4cd9d16a98c83f429afd733fdfa2fe",
+      "schema_sha256": "57e4bced7614ac8e508322807b070e948d53e2ce80033de227b253efcbcff0e6",
+      "group_corrections": [],
+      "logical_requests": 1,
+      "attempts": 1,
+      "transport_retries": 0,
+      "stages": [
+        {
+          "stage": "extract",
+          "prompt_version": "jd-ir-extract/1.2",
+          "prompt_sha256": "cd0b7730867156896dad20f4e97aa2b7f52b209fa4eec304489fbfc57307a376",
+          "config_sha256": "cc16e9cddc6138ab96d831a9453037322201cc87581ff018282d65ec962b8658",
+          "attempts": 1,
+          "provider_requests": 0,
+          "response_sha256": "6fea3a4e22eb7ac5275a57727786eb6c9a4cd9d16a98c83f429afd733fdfa2fe"
+        }
+      ],
+      "repair_diff": null
+    },
+    "policy_draft": {
+      "attempts": 1,
+      "provider_requests": 0,
+      "prompt_version": "policy-v2-draft-build/1.4",
+      "prompt_sha256": "7888bdcdf78c85078563d699c3d2a98fc108f49028a83dee6736d4ccae3d7d65",
+      "config_sha256": "5beaa84c8ca3d4bec0bee95c7402041a1827d27d62decc8e5418c13138ea6d55",
+      "schema_sha256": "72bb9eb3a5a5d44021dee5c8fb0f105212a2febf9f3ce14aef7cb7dca4f55170",
+      "payload_sha256": "7f13f822576bc6d529ee079c58725326f3af72dcd4382a1d8927aaddc95f0ed2",
+      "response_sha256": "0efe9c7a1fcc97954cc4eb525f0766f7e30696e03266d3b5ef8cd7b9a6c85fc4"
+    },
+    "logical_requests": 2,
+    "jd_ir_ref": {
+      "ir_id": "IR-7E56E5AAF5F5",
+      "ir_sha256": "1069356c74f4657fb2c20c711ef9247c76b8cbf64ad7f6973f2a7bd0d8b15cb9"
+    },
+    "draft_sha256": "87c720b3f68ff36f18ba2f68aa71ee324d59c6998f1d3e1816f498a640c5292b",
+    "issues_count": 0,
+    "criteria_count": 16,
+    "issue_counts": {
+      "business": 0,
+      "system": 0,
+      "guidance": 0
+    },
+    "merged_issues": [],
+    "filled_interview_evidence": [],
+    "revision_of": "418cb243116576f3fd16f49724a887bb844b17848614e3b426f03470f16e413e"
+  }
+}

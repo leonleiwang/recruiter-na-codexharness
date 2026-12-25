@@ -1,6 +1,6 @@
 {
   "policy_id": "POL-HRSSC-SPEC",
-  "latest_version": 1,
+  "latest_version": 2,
   "versions": [
     {
       "version": 1,
@@ -10,6 +10,15 @@
       "profile_id": null,
       "approved_by": "pilot-batch1-approved",
       "approved_at": "2026-12-22T08:49:33Z"
+    },
+    {
+      "version": 2,
+      "snapshot_sha256": "812d2bbd611a05e881c797d42f03e940033f55aeb83392e67c59aa4c38619c4a",
+      "role_id": "HRSSC_SPEC",
+      "role_name": "HRSSC专员",
+      "profile_id": null,
+      "approved_by": "hr_policy_v2_approved",
+      "approved_at": "2026-12-25T07:05:03Z"
     }
   ]
 }

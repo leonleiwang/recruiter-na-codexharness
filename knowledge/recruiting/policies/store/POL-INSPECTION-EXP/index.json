@@ -1,6 +1,6 @@
 {
   "policy_id": "POL-INSPECTION-EXP",
-  "latest_version": 1,
+  "latest_version": 2,
   "versions": [
     {
       "version": 1,
@@ -10,6 +10,15 @@
       "profile_id": "PROFILE-412167F2937C",
       "approved_by": "Yushilong_allprocess_v2.3",
       "approved_at": "2026-09-11T00:00:00Z"
+    },
+    {
+      "version": 2,
+      "snapshot_sha256": "75c61f888565eb966ca6eb2b9096e3fc4516acafb2119452a6e2be708c168d3f",
+      "role_id": "ROLE-INSPECTION-EXP",
+      "role_name": "检验技术员（社招）",
+      "profile_id": "PROFILE-412167F2937C",
+      "approved_by": "hr_policy_v2_approved",
+      "approved_at": "2026-12-25T07:05:03Z"
     }
   ]
 }

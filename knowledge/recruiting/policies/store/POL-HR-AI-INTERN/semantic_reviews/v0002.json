@@ -1,0 +1,37 @@
+{
+  "policy_id": "POL-HR-AI-INTERN",
+  "version": 2,
+  "base_version": 1,
+  "outcome": "PASSED_AFTER_REPAIR",
+  "repaired_at": "2026-12-25T07:05:03Z",
+  "diff": [
+    {
+      "criterion_id": "CRT-2276C006B13B",
+      "criterion_name": "无需相关工作经验",
+      "field": "is_hard_filter",
+      "old_value": true,
+      "new_value": false,
+      "issue_ids": [
+        "REV-001"
+      ],
+      "reason": "原 JD 明确写“无需相关工作经验”，属放宽性/豁免性说明，按 Policy 2.0 默认规则第 3 条不得设为硬门槛，故将 is_hard_filter 由 true 改为 false。"
+    }
+  ],
+  "remaining_issues": [
+    {
+      "issue_id": "REV-002",
+      "category": "NUMERIC_OR_LOGIC_MISMATCH",
+      "severity": "MAJOR",
+      "criterion_id": null,
+      "criterion_name": "本科及以上在读 / 信息类专业优先",
+      "field": "definition",
+      "jd_quote": "1、本科及以上在读，25/26届优先，信息管理、数据科学、计算机、人工智能、大数据等信息类相关专业优先，有相关学习意愿者可放宽；",
+      "observed_policy_text": "group_id: GRP-E907B9F2E33A, operator: \"and\", criterion_ids: [\"CRT-2556F511553F\", \"CRT-70733A24002E\"]",
+      "reason": "原 JD 中“本科及以上在读”是基本资格，而“信息类相关专业”明确标注为“优先”，且“有相关学习意愿者可放宽”。Policy 将二者放入 operator=and 的复合组，等于把优先专业条件与学历条件做硬性合取，实质把“专业优先”升格为与学历并列的必备条件，丢失了“优先/可放宽”的原义逻辑，会系统性误杀非信息类专业但有学习意愿的候选人。",
+      "suggested_fix": "将组 operator 改为 or，或把“信息类专业优先”从该 AND 组中拆出单独作为 preferred 条件，仅保留“本科及以上在读”作为该组的基本资格；并在定义中保留“有相关学习意愿者可放宽”的例外说明。",
+      "quote_grounded": true,
+      "auto_fixable": false
+    }
+  ],
+  "summary_text": "【AI已自动修正 1 处，建议抽检】无需相关工作经验（is_hard_filter）\n【AI审校-重要】本科及以上在读 / 信息类专业优先：原 JD 中“本科及以上在读”是基本资格，而“信息类相关专业”明确标注为“优先”，且“有相关学习意愿者可放宽”。Policy 将二者放入 operator=and 的复合组，等于把优先专业条件与学历…"
+}

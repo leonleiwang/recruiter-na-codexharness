@@ -3,7 +3,7 @@
   "routes": [
     {
       "policy_id": "POL-INSPECTION-FRESH",
-      "version": 1,
+      "version": 2,
       "profile_ids": [
         "PROFILE-91603AA55F6E"
       ],
@@ -16,11 +16,13 @@
         "检验科",
         "检验"
       ],
-      "default_location": "杭州"
+      "default_location": "杭州",
+      "updated_at": "2026-12-25T07:05:03Z",
+      "review_notes": "【AI已自动修正 1 处，建议抽检】检验资格证（evidence_standard.contradiction_rule）"
     },
     {
       "policy_id": "POL-INSPECTION-EXP",
-      "version": 1,
+      "version": 2,
       "profile_ids": [
         "PROFILE-412167F2937C"
       ],
@@ -34,11 +36,13 @@
         "检验科",
         "检验"
       ],
-      "default_location": "杭州"
+      "default_location": "杭州",
+      "updated_at": "2026-12-25T07:05:03Z",
+      "review_notes": "【AI已自动修正 2 处，建议抽检】检验资格证（evidence_standard.contradiction_rule）；检验科经验（evidence_standard.partial_rule）"
     },
     {
       "policy_id": "POL-HRSSC-SPEC",
-      "version": 1,
+      "version": 2,
       "profile_ids": [],
       "titles": [
         "HRSSC专员",
@@ -51,11 +55,13 @@
         "社保",
         "公积金"
       ],
-      "default_location": ""
+      "default_location": "",
+      "updated_at": "2026-12-25T07:05:03Z",
+      "review_notes": "【AI已自动修正 1 处，建议抽检】日常SSC服务项目交付能力（evidence_standard.contradiction_rule）"
     },
     {
       "policy_id": "POL-NGS-TECH-SUPERVISOR",
-      "version": 1,
+      "version": 2,
       "profile_ids": [],
       "titles": [
         "资深二代测序检验技术主管",
@@ -68,11 +74,13 @@
         "医学检验",
         "检验师"
       ],
-      "default_location": ""
+      "default_location": "",
+      "updated_at": "2026-12-25T07:05:03Z",
+      "review_notes": "【AI已自动修正 1 处，建议抽检】本科及以上医学检验专业学历（evidence_standard.contradiction_rule）\n【AI审校-重要】已具有检验师资格证或一年内可考取资质：原 JD 将检验师资格证（或一年内可考取资质）列在“任职要求”中，属于准入性资格条件，而非“优先/甚佳”类加分项。当前 Policy 将其设为 preferred 且非硬门槛，会放宽筛选口径，可能使…"
     },
     {
       "policy_id": "POL-DISCIPLINE-OPS",
-      "version": 1,
+      "version": 2,
       "profile_ids": [],
       "titles": [
         "学科运营岗",
@@ -83,11 +91,13 @@
         "医学诊断",
         "学术"
       ],
-      "default_location": ""
+      "default_location": "",
+      "updated_at": "2026-12-25T07:05:03Z",
+      "review_notes": "【AI已自动修正 2 处，建议抽检】具备1-3年医疗健康、第三方医学诊断领域学科运营或相关岗位工作经验（evidence_standard.partial_rule）；熟悉医学诊断领域学科专业知识并掌握运营项目全流程策划执行逻辑（evidence_standard.contradiction_rule）"
     },
     {
       "policy_id": "POL-INFECT-PM",
-      "version": 1,
+      "version": 2,
       "profile_ids": [],
       "titles": [
         "感染学科方向产品经理",
@@ -98,11 +108,13 @@
         "产品经理",
         "IVD"
       ],
-      "default_location": ""
+      "default_location": "",
+      "updated_at": "2026-12-25T07:05:03Z",
+      "review_notes": "【AI已自动修正 1 处，建议抽检】熟悉感染性疾病诊疗路径、临床检验流程及体外诊断产品行业规范（evidence_standard.contradiction_rule）"
     },
     {
       "policy_id": "POL-HR-AI-INTERN",
-      "version": 1,
+      "version": 2,
       "profile_ids": [],
       "titles": [
         "人力AI应用开发实习生",
@@ -114,7 +126,9 @@
         "数据库",
         "实习生"
       ],
-      "default_location": "杭州"
+      "default_location": "杭州",
+      "updated_at": "2026-12-25T07:05:03Z",
+      "review_notes": "【AI已自动修正 1 处，建议抽检】无需相关工作经验（is_hard_filter）\n【AI审校-重要】本科及以上在读 / 信息类专业优先：原 JD 中“本科及以上在读”是基本资格，而“信息类相关专业”明确标注为“优先”，且“有相关学习意愿者可放宽”。Policy 将二者放入 operator=and 的复合组，等于把优先专业条件与学历…"
     }
   ]
 }

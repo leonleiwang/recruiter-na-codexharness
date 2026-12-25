@@ -1,0 +1,106 @@
+{
+  "schema_version": "match-policy-review/2.0",
+  "policy_id": "POL-NGS-TECH-SUPERVISOR",
+  "draft_id": "DRF-26F6639CD566",
+  "draft_sha256": "0a6a5bdeb229f7c5238b4e314b0c093d9d35c2f5a8fcd529a5f63ab827250d01",
+  "evidence_guidelines_ref": {
+    "version": "match-evidence-guidelines/1.0",
+    "sha256": "ab0bf0adac91abdc72a96ce5348ed8dc68e867994e341566cec498b402ec3d50"
+  },
+  "jd_ir_ref": {
+    "ir_id": "IR-B79756D9C056",
+    "ir_sha256": "4d633d4edcd95242df222da3d9e48b2813a46073c49634faf974ef776ba5832a"
+  },
+  "validation_sha256": "1c6ce3965ff917f23a0c1fe0d6744cf8548bef3fad714ae8690328ef8d9d267a",
+  "review_kind": "business_approval",
+  "reviewed_by": "hr_policy_v2_approved",
+  "reviewed_at": "2026-12-25T07:05:03Z",
+  "business_authorization_ref": "user-approved-7roles-v2-upgrade:2026-12-25T07:05:03Z",
+  "confirmed": true,
+  "confirm_all": true,
+  "decisions": [
+    {
+      "criterion_id": "CRT-D9A2DCE4B1F1",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-6D4830BFBBA0",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-2DE53F65AE8B",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-1A8AF22D5827",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-45123A2F5ABD",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-8C66B377E9D3",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-744E92322934",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-1950A87D1F57",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-82E23F5DDBD0",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-6F00BB426E60",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-0033D4A2149D",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-445E52969C28",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-FB165281C3FA",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-34167591C649",
+      "action": "pending"
+    }
+  ],
+  "group_decisions": [
+    {
+      "group_id": "GRP-784626BC0DC7",
+      "action": "pending"
+    }
+  ],
+  "section_decisions": {
+    "description": "pending",
+    "business_challenge": "pending",
+    "hard_filter_ids": "pending",
+    "red_line_ids": "pending"
+  },
+  "exclusion_decisions": [],
+  "revision_reason": null,
+  "changes": {},
+  "issue_resolutions": [
+    {
+      "issue_id": "ISS-19EF21B6C2F4",
+      "action": "resolve",
+      "reason": "第一批钉钉实测试点确认"
+    },
+    {
+      "issue_id": "ISS-BBB6BC45410C",
+      "action": "resolve",
+      "reason": "第一批钉钉实测试点确认"
+    }
+  ]
+}

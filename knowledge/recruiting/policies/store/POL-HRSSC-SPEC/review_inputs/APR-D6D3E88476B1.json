@@ -1,0 +1,1340 @@
+{
+  "draft": {
+    "schema_version": "match-policy-draft/2.0",
+    "target_schema_version": "match-policy/2.0",
+    "draft_id": "DRF-94B97DA90C7C",
+    "policy_id": "POL-HRSSC-SPEC",
+    "base_version": 1,
+    "role_id": "HRSSC_SPEC",
+    "role_name": "HRSSC专员",
+    "profile_id": null,
+    "department": null,
+    "sources": [
+      {
+        "source_id": "SRC-JD-CE8E0FAB7263",
+        "kind": "jd",
+        "content": "岗位职责：\n1、负责日常 SSC 服务项目的交付，确保交付质量，保证交付的及时性和准确性，包括但不限于员工入转调离流程、考勤、合同管理、档案管理、各类人事证明办理、员工职称证书管理等；\n2、负责社保公积金、商业保险及相关福利，包括但不限于人事系统数据维护、基础数据收集、变动维护、社保公积金全流程；\n3、了解各类人才政策，负责统筹公司人才政策的运用；\n4、负责日常人力数据分析；\n5、负责解答日常各类人事咨询；\n6、负责梳理和优化流程，规范 SOP，确保交付合规并提升交付效率及满意度；\n7、协助完成团队其他项目性、临时性工作\n\n任职资格：\n1、3年以上日常 SSC 服务项目的交付，确保交付质量，保证交付的及时性和准确性，包括但不限于员工入转调离流程、考勤、合同管理、档案管理、各类人事证明办理、员工职称证书管理等；\n2、多省份社保公积金操作经验；\n3、严谨、细致，具备良好的团队合作精神、和表达能力、具备较强的沟通协调能力、逻辑思维及问题解决和分析能力，最好有千人体量经验",
+        "content_sha256": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+        "source_path": "jd.text"
+      }
+    ],
+    "state": "pending_review",
+    "evidence_guidelines_ref": {
+      "version": "match-evidence-guidelines/1.0",
+      "sha256": "ab0bf0adac91abdc72a96ce5348ed8dc68e867994e341566cec498b402ec3d50"
+    },
+    "build_provenance": {
+      "provider": "bailian",
+      "model_id": "deepseek-v4.1-flash-1017",
+      "model_version": null,
+      "prompt_version": "policy-v2-draft-build/1.6",
+      "source_bundle_sha256": "9b0d6f5272899b5fe5aa5c3217513139d6daae0d2a35c46b21512f4b974a436e",
+      "jd_ir_ref": {
+        "ir_id": "IR-5138BA199378",
+        "ir_sha256": "41ed888cf66d27374440520b515c06789c082af25b8e774c206e6aeabf003682"
+      },
+      "extraction": {
+        "provider": "bailian",
+        "model_id": "deepseek-v4.1-flash-1017",
+        "model_version": null,
+        "prompt_version": "jd-ir-extract/1.3",
+        "prompt_sha256": "25c991af0fc2bbcd5455cc3362ef6e6d13e07f6ed46010dc9870d5d5ac2ad037",
+        "config_sha256": "c7cbe80d7203e6c8e6864d2bba383d9652c0900e6efb24f30ee5e5e30c37c55c",
+        "response_sha256": "cc63a1002a35621f47b739758c9a3f53b16672d67779ba7c70c6d92ebcc210ca",
+        "temperature": null,
+        "thinking_mode": "off",
+        "repair": null
+      },
+      "construction": {
+        "provider": "bailian",
+        "model_id": "deepseek-v4.1-flash-1017",
+        "model_version": null,
+        "prompt_version": "policy-v2-draft-build/1.6",
+        "prompt_sha256": "f3f3cb6eba9f43e75212d4d1fc68c5ccc56b7f953d620f9e14d2da12cfac60e9",
+        "config_sha256": "66c7dfa50101510701885c4f1f4d573c44e91cb80b0bf04f072099f4997b691c",
+        "response_sha256": "df456a6041169a72430dab6753ca54111ef159cb2df6a4ca2e8888dc4f7fa873",
+        "temperature": null,
+        "thinking_mode": "off"
+      },
+      "default_rules_version": "policy-defaults/2.0",
+      "criterion_basis": [
+        {
+          "criterion_id": "CRT-02FBCFDB521D",
+          "requirement_ids": [
+            "REQ-4F38430381CB",
+            "REQ-4C9844D31E95"
+          ],
+          "requirement_kind": "work_experience",
+          "explicit_level": "must",
+          "explicit_hard": true,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_hard"
+        },
+        {
+          "criterion_id": "CRT-4F2AE2DF2B49",
+          "requirement_ids": [
+            "REQ-B796673B42AC"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "preferred",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_preference"
+        },
+        {
+          "criterion_id": "CRT-A65DFCE7B06D",
+          "requirement_ids": [
+            "REQ-A52A3F209137"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "preferred",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_preference"
+        },
+        {
+          "criterion_id": "CRT-7B43170C30CC",
+          "requirement_ids": [
+            "REQ-91CF204663D1"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "preferred",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_preference"
+        },
+        {
+          "criterion_id": "CRT-9766A1FCE911",
+          "requirement_ids": [
+            "REQ-20E2A91BB9B8"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "preferred",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_preference"
+        },
+        {
+          "criterion_id": "CRT-D3786DD0E62B",
+          "requirement_ids": [
+            "REQ-C6D0F2BF859C"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "preferred",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_preference"
+        },
+        {
+          "criterion_id": "CRT-75C3B833010A",
+          "requirement_ids": [
+            "REQ-3FE1DBE68EB3"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "preferred",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_preference"
+        },
+        {
+          "criterion_id": "CRT-40205D2D2618",
+          "requirement_ids": [
+            "REQ-95AD9518D8BD"
+          ],
+          "requirement_kind": "work_experience",
+          "explicit_level": "must",
+          "explicit_hard": true,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_hard"
+        },
+        {
+          "criterion_id": "CRT-5CBF3C5DDAAE",
+          "requirement_ids": [
+            "REQ-5B6760847176"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-AFCDF59DCD14",
+          "requirement_ids": [
+            "REQ-78771ED2D8B1"
+          ],
+          "requirement_kind": "work_experience",
+          "explicit_level": "preferred",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_preference"
+        }
+      ],
+      "group_basis": [],
+      "background_refs": {
+        "description": [],
+        "business_challenge": []
+      },
+      "ir_issue_resolutions": [],
+      "revision_history": [
+        {
+          "draft_sha256": "cabcb3da98d44c3fb27e76b644266ef3fe5314c04b11f246906a6dc07aa301ff",
+          "reviewed_by": "dingtalk:policy_reviewer_v2",
+          "reviewed_at": "2026-12-25T07:05:03Z",
+          "reason": "AI 审校受控局部自动修正：日常SSC服务项目交付能力.evidence_standard.contradiction_rule",
+          "draft_id": "DRF-87F7A0D00624"
+        }
+      ]
+    },
+    "proposed_criteria": [
+      {
+        "criterion_id": "CRT-02FBCFDB521D",
+        "name": "日常SSC服务项目交付能力",
+        "definition": "负责日常SSC服务项目的交付，确保交付质量，保证交付的及时性和准确性，覆盖员工入转调离流程、考勤、合同管理、档案管理、各类人事证明办理、员工职称证书管理等；并具备3年以上该等SSC服务项目交付经验。",
+        "dimension": "experience",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "候选人具有日常SSC服务项目交付的过往经历，且可核实的相关经验累计满3年以上",
+            "交付范围至少体现员工入转调离流程、考勤、合同管理、档案管理、人事证明办理或员工职称证书管理等SSC服务事项中的实际操作"
+          ],
+          "partial_rule": "简历仅体现部分SSC服务事项、或相关年限自述不足3年、或仅参与而非交付负责的，视为部分满足；需在面试中追问个人职责、独立完成程度与年限口径。",
+          "contradiction_rule": "原文明确表明候选人无任何SSC服务项目交付经历的，视为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 6,
+            "end": 92,
+            "quote": "1、负责日常 SSC 服务项目的交付，确保交付质量，保证交付的及时性和准确性，包括但不限于员工入转调离流程、考勤、合同管理、档案管理、各类人事证明办理、员工职称证书管理等；"
+          },
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 271,
+            "end": 359,
+            "quote": "1、3年以上日常 SSC 服务项目的交付，确保交付质量，保证交付的及时性和准确性，包括但不限于员工入转调离流程、考勤、合同管理、档案管理、各类人事证明办理、员工职称证书管理等；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-4F2AE2DF2B49",
+        "name": "社保公积金、商业保险及福利管理",
+        "definition": "负责社保公积金、商业保险及相关福利，包括但不限于人事系统数据维护、基础数据收集、变动维护、社保公积金全流程。",
+        "dimension": "capability",
+        "level": "preferred",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "候选人过往经历中涉及社保公积金及商业保险/福利的实际操作",
+            "体现人事系统数据维护、基础数据收集或变动维护等具体动作"
+          ],
+          "partial_rule": "简历仅提及福利或仅提及社保其一、或未体现全流程操作与数据维护的，视为部分满足；需面试追问实际负责范围与独立完成程度。",
+          "contradiction_rule": "原文明确表明候选人未接触社保公积金或相关福利操作工作的，视为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 93,
+            "end": 149,
+            "quote": "2、负责社保公积金、商业保险及相关福利，包括但不限于人事系统数据维护、基础数据收集、变动维护、社保公积金全流程；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-A65DFCE7B06D",
+        "name": "人才政策了解与统筹运用",
+        "definition": "了解各类人才政策，并负责统筹公司人才政策的运用。",
+        "dimension": "capability",
+        "level": "preferred",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "候选人了解人才政策并有在公司层面统筹运用人才政策的实际经历"
+          ],
+          "partial_rule": "简历仅体现对人才政策的了解或仅参与执行而未体现统筹运用的，视为部分满足；需面试追问统筹范围与具体运用成果。",
+          "contradiction_rule": "原文明确表明候选人无人才政策相关经历或不了解人才政策的，视为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 150,
+            "end": 175,
+            "quote": "3、了解各类人才政策，负责统筹公司人才政策的运用；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-7B43170C30CC",
+        "name": "日常人力数据分析",
+        "definition": "负责日常人力数据分析工作。",
+        "dimension": "capability",
+        "level": "preferred",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "候选人过往经历中实际承担过人力数据分析工作"
+          ],
+          "partial_rule": "简历仅体现数据维护或报表整理而未体现分析的，视为部分满足；需面试追问分析内容、工具与产出。",
+          "contradiction_rule": "原文明确表明候选人未从事过人力数据分析工作的，视为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 176,
+            "end": 189,
+            "quote": "4、负责日常人力数据分析；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-9766A1FCE911",
+        "name": "人事咨询解答",
+        "definition": "负责解答日常各类人事咨询。",
+        "dimension": "capability",
+        "level": "preferred",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "候选人过往经历中承担过日常人事咨询的解答工作"
+          ],
+          "partial_rule": "简历仅提及配合或协助解答人事问题而未体现独立解答的，视为部分满足；需面试追问咨询类型与处理量。",
+          "contradiction_rule": "原文明确表明候选人无人事咨询解答经历的，视为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 190,
+            "end": 205,
+            "quote": "5、负责解答日常各类人事咨询；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-D3786DD0E62B",
+        "name": "流程梳理优化与SOP规范",
+        "definition": "负责梳理和优化流程、规范SOP，确保交付合规并提升交付效率及满意度。",
+        "dimension": "capability",
+        "level": "preferred",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "候选人过往经历中主导过流程梳理优化或SOP规范的制定",
+            "体现以合规、交付效率或满意度提升为目标的结果"
+          ],
+          "partial_rule": "简历仅体现参与流程改进或仅有SOP执行而非制定优化的，视为部分满足；需面试追问主导程度与成效口径。",
+          "contradiction_rule": "原文明确表明候选人未参与流程梳理优化或SOP规范工作的，视为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 206,
+            "end": 243,
+            "quote": "6、负责梳理和优化流程，规范 SOP，确保交付合规并提升交付效率及满意度；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-75C3B833010A",
+        "name": "协助团队项目性临时性工作",
+        "definition": "协助完成团队其他项目性、临时性工作。",
+        "dimension": "other",
+        "level": "preferred",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "候选人过往经历中体现配合团队完成项目性或临时性工作的协作经历"
+          ],
+          "partial_rule": "简历仅笼统表述团队协作而未体现具体项目性或临时性工作参与的，视为部分满足；需面试追问具体事项与角色。",
+          "contradiction_rule": "原文明确表明候选人拒绝或无法配合团队临时性工作安排的，视为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 244,
+            "end": 263,
+            "quote": "7、协助完成团队其他项目性、临时性工作"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-40205D2D2618",
+        "name": "多省份社保公积金操作经验",
+        "definition": "具备多省份社保公积金操作经验。",
+        "dimension": "experience",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "候选人过往经历中实际在多个省份办理过社保公积金操作"
+          ],
+          "partial_rule": "简历仅体现单一省份社保公积金操作或仅体现多省份政策了解而未实际操作的，视为部分满足；需面试追问办理省份与操作内容。",
+          "contradiction_rule": "原文明确表明候选人仅有单省份社保公积金操作经历且无其他多省份经历的，视为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 360,
+            "end": 375,
+            "quote": "2、多省份社保公积金操作经验；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-5CBF3C5DDAAE",
+        "name": "严谨细致及团队合作、表达沟通、逻辑分析与问题解决能力",
+        "definition": "具备严谨、细致的特质，具备良好的团队合作精神、表达能力、较强的沟通协调能力、逻辑思维及问题解决和分析能力。",
+        "dimension": "trait",
+        "level": "must",
+        "verification_methods": [
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "候选人本人在面试中展现严谨细致、团队合作、表达沟通、逻辑思维及问题解决和分析能力"
+          ],
+          "partial_rule": "面试中仅部分维度有明确行为例证、其余维度缺乏例证的，视为部分满足。",
+          "contradiction_rule": "面试中明确出现与严谨细致或团队合作、沟通协调要求相反的行为例证的，视为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 376,
+            "end": 438,
+            "quote": "3、严谨、细致，具备良好的团队合作精神、和表达能力、具备较强的沟通协调能力、逻辑思维及问题解决和分析能力，最好有千人体量经验"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-AFCDF59DCD14",
+        "name": "千人体量经验（偏好）",
+        "definition": "最好有千人体量经验（偏好项，非硬性）。",
+        "dimension": "experience",
+        "level": "preferred",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "候选人过往经历中服务于约千人或以上体量的组织或项目"
+          ],
+          "partial_rule": "简历仅体现数百人体量或体量口径不清的，视为部分满足；需面试追问体量口径与服务范围。",
+          "contradiction_rule": "原文明确表明候选人过往服务体量远低于千人且无相关经历的，视为不满足该偏好项。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 429,
+            "end": 438,
+            "quote": "最好有千人体量经验"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      }
+    ],
+    "proposed_description": null,
+    "proposed_business_challenge": [],
+    "proposed_groups": [],
+    "proposed_hard_filter_ids": [
+      "CRT-02FBCFDB521D",
+      "CRT-40205D2D2618"
+    ],
+    "proposed_red_line_ids": [],
+    "proposed_exclusions": [],
+    "issues": [
+      {
+        "kind": "other_ambiguity",
+        "message": "原文“3年以上日常 SSC 服务项目的交付”未明确该年限是要求候选人具备该经验，语义上倾向于经验年限要求，但句式省略了“经验”等词；保留原文表述，不作额外推断。",
+        "issue_id": "ISS-2F9166CD5AD1",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 271,
+            "end": 359,
+            "quote": "1、3年以上日常 SSC 服务项目的交付，确保交付质量，保证交付的及时性和准确性，包括但不限于员工入转调离流程、考勤、合同管理、档案管理、各类人事证明办理、员工职称证书管理等；"
+          }
+        ],
+        "severity": "blocking",
+        "related_ids": [
+          "REQ-4C9844D31E95"
+        ]
+      },
+      {
+        "kind": "other_ambiguity",
+        "message": "“最好有千人体量经验”为偏好表述，未明确千人体量的业务对象范围；保留原文，不推断具体领域或门槛。",
+        "issue_id": "ISS-FC2F484A5668",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 429,
+            "end": 438,
+            "quote": "最好有千人体量经验"
+          }
+        ],
+        "severity": "blocking",
+        "related_ids": [
+          "REQ-78771ED2D8B1"
+        ]
+      },
+      {
+        "issue_id": "ISS-8900C8B13DFE",
+        "kind": "numeric_scope_needs_review",
+        "message": "判据定义的数值、比较符或适用范围未能与原文对应。",
+        "severity": "blocking",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 271,
+            "end": 359,
+            "quote": "1、3年以上日常 SSC 服务项目的交付，确保交付质量，保证交付的及时性和准确性，包括但不限于员工入转调离流程、考勤、合同管理、档案管理、各类人事证明办理、员工职称证书管理等；"
+          }
+        ],
+        "related_ids": [
+          "CRT-02FBCFDB521D"
+        ]
+      },
+      {
+        "issue_id": "ISS-A8B19D84CEBD",
+        "kind": "evaluation_hint",
+        "message": "“千人体量经验”为“最好有”的偏好表述，未明确体量对应的业务对象范围；按偏好项处理，不视作硬门槛，面试时可追问体量口径。",
+        "severity": "warning",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 429,
+            "end": 438,
+            "quote": "最好有千人体量经验"
+          }
+        ],
+        "related_ids": [
+          "REQ-78771ED2D8B1"
+        ]
+      }
+    ],
+    "draft_sha256": "eb9e94b8acda44c6dba052503293d86bfb196fac01ebaf9befed0988d5a17dda"
+  },
+  "jd_ir": {
+    "schema_version": "match-jd-ir/1.0",
+    "source_manifest": [
+      {
+        "source_id": "SRC-JD-CE8E0FAB7263",
+        "kind": "jd",
+        "content_sha256": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e"
+      }
+    ],
+    "requirements": [
+      {
+        "clause_type": "responsibility",
+        "subject": "岗位",
+        "predicate": "负责交付",
+        "object": "日常SSC服务项目",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "SSC服务",
+            "人力资源共享服务"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": "日常SSC服务项目的交付，包括但不限于员工入转调离流程、考勤、合同管理、档案管理、各类人事证明办理、员工职称证书管理等",
+          "other": [
+            "确保交付质量",
+            "保证交付的及时性和准确性"
+          ]
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-4F38430381CB",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 6,
+            "end": 92,
+            "quote": "1、负责日常 SSC 服务项目的交付，确保交付质量，保证交付的及时性和准确性，包括但不限于员工入转调离流程、考勤、合同管理、档案管理、各类人事证明办理、员工职称证书管理等；"
+          }
+        ],
+        "source_text": "1、负责日常 SSC 服务项目的交付，确保交付质量，保证交付的及时性和准确性，包括但不限于员工入转调离流程、考勤、合同管理、档案管理、各类人事证明办理、员工职称证书管理等；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "responsibility",
+        "subject": "岗位",
+        "predicate": "负责",
+        "object": "社保公积金、商业保险及相关福利",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "社保公积金",
+            "商业保险",
+            "员工福利",
+            "人事系统数据维护"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": "包括但不限于人事系统数据维护、基础数据收集、变动维护、社保公积金全流程",
+          "other": []
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-B796673B42AC",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 93,
+            "end": 149,
+            "quote": "2、负责社保公积金、商业保险及相关福利，包括但不限于人事系统数据维护、基础数据收集、变动维护、社保公积金全流程；"
+          }
+        ],
+        "source_text": "2、负责社保公积金、商业保险及相关福利，包括但不限于人事系统数据维护、基础数据收集、变动维护、社保公积金全流程；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "responsibility",
+        "subject": "岗位",
+        "predicate": "了解并统筹运用",
+        "object": "各类人才政策",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "人才政策"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": "统筹公司人才政策的运用",
+          "other": [
+            "了解各类人才政策"
+          ]
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-A52A3F209137",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 150,
+            "end": 175,
+            "quote": "3、了解各类人才政策，负责统筹公司人才政策的运用；"
+          }
+        ],
+        "source_text": "3、了解各类人才政策，负责统筹公司人才政策的运用；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "responsibility",
+        "subject": "岗位",
+        "predicate": "负责",
+        "object": "日常人力数据分析",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "人力数据分析"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": "日常",
+          "other": []
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-91CF204663D1",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 176,
+            "end": 189,
+            "quote": "4、负责日常人力数据分析；"
+          }
+        ],
+        "source_text": "4、负责日常人力数据分析；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "responsibility",
+        "subject": "岗位",
+        "predicate": "负责解答",
+        "object": "日常各类人事咨询",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "人事咨询"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": "日常各类人事咨询",
+          "other": []
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-20E2A91BB9B8",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 190,
+            "end": 205,
+            "quote": "5、负责解答日常各类人事咨询；"
+          }
+        ],
+        "source_text": "5、负责解答日常各类人事咨询；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "responsibility",
+        "subject": "岗位",
+        "predicate": "负责梳理和优化",
+        "object": "流程、规范 SOP",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "流程管理",
+            "SOP规范"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": "确保交付合规并提升交付效率及满意度",
+          "other": [
+            "确保交付合规",
+            "提升交付效率及满意度"
+          ]
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-C6D0F2BF859C",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 206,
+            "end": 243,
+            "quote": "6、负责梳理和优化流程，规范 SOP，确保交付合规并提升交付效率及满意度；"
+          }
+        ],
+        "source_text": "6、负责梳理和优化流程，规范 SOP，确保交付合规并提升交付效率及满意度；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "responsibility",
+        "subject": "岗位",
+        "predicate": "协助完成",
+        "object": "团队其他项目性、临时性工作",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": "团队其他项目性、临时性工作",
+          "other": [
+            "协助角色，非主导"
+          ]
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-3FE1DBE68EB3",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 244,
+            "end": 263,
+            "quote": "7、协助完成团队其他项目性、临时性工作"
+          }
+        ],
+        "source_text": "7、协助完成团队其他项目性、临时性工作",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": "候选人",
+        "predicate": "具备",
+        "object": "日常SSC服务项目的交付经验",
+        "qualifiers": {
+          "numbers": [
+            {
+              "operator": "gte",
+              "value": 3,
+              "upper_value": null,
+              "unit": "年",
+              "scope": "日常SSC服务项目的交付经验",
+              "source_ref": {
+                "source_id": "SRC-JD-CE8E0FAB7263",
+                "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+                "start": 271,
+                "end": 359,
+                "quote": "1、3年以上日常 SSC 服务项目的交付，确保交付质量，保证交付的及时性和准确性，包括但不限于员工入转调离流程、考勤、合同管理、档案管理、各类人事证明办理、员工职称证书管理等；"
+              }
+            }
+          ],
+          "domains": [
+            "SSC服务",
+            "人力资源共享服务"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": "经验包括但不限于员工入转调离流程、考勤、合同管理、档案管理、各类人事证明办理、员工职称证书管理等",
+          "other": [
+            "确保交付质量",
+            "保证交付的及时性和准确性"
+          ]
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-4C9844D31E95",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 271,
+            "end": 359,
+            "quote": "1、3年以上日常 SSC 服务项目的交付，确保交付质量，保证交付的及时性和准确性，包括但不限于员工入转调离流程、考勤、合同管理、档案管理、各类人事证明办理、员工职称证书管理等；"
+          }
+        ],
+        "source_text": "1、3年以上日常 SSC 服务项目的交付，确保交付质量，保证交付的及时性和准确性，包括但不限于员工入转调离流程、考勤、合同管理、档案管理、各类人事证明办理、员工职称证书管理等；",
+        "logic_refs": [],
+        "issue_ids": [
+          "ISS-2F9166CD5AD1"
+        ]
+      },
+      {
+        "clause_type": "requirement",
+        "subject": "候选人",
+        "predicate": "具备",
+        "object": "多省份社保公积金操作经验",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "社保公积金",
+            "多省份操作"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": "多省份",
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-95AD9518D8BD",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 360,
+            "end": 375,
+            "quote": "2、多省份社保公积金操作经验；"
+          }
+        ],
+        "source_text": "2、多省份社保公积金操作经验；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": "候选人",
+        "predicate": "具备",
+        "object": "严谨、细致的特质及团队合作精神、表达能力、沟通协调能力、逻辑思维及问题解决和分析能力",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": [
+            "严谨、细致",
+            "团队合作精神",
+            "表达能力",
+            "沟通协调能力",
+            "逻辑思维",
+            "问题解决和分析能力"
+          ]
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-5B6760847176",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 376,
+            "end": 438,
+            "quote": "3、严谨、细致，具备良好的团队合作精神、和表达能力、具备较强的沟通协调能力、逻辑思维及问题解决和分析能力，最好有千人体量经验"
+          }
+        ],
+        "source_text": "3、严谨、细致，具备良好的团队合作精神、和表达能力、具备较强的沟通协调能力、逻辑思维及问题解决和分析能力，最好有千人体量经验",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "preference",
+        "subject": "候选人",
+        "predicate": "最好有",
+        "object": "千人体量经验",
+        "qualifiers": {
+          "numbers": [
+            {
+              "operator": "eq",
+              "value": 1000,
+              "upper_value": null,
+              "unit": "人",
+              "scope": "千人体量经验",
+              "source_ref": {
+                "source_id": "SRC-JD-CE8E0FAB7263",
+                "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+                "start": 429,
+                "end": 438,
+                "quote": "最好有千人体量经验"
+              }
+            }
+          ],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": "千人体量",
+          "other": []
+        },
+        "explicit_level": "preferred",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [
+          "“最好”表述偏好程度"
+        ],
+        "requirement_id": "REQ-78771ED2D8B1",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 429,
+            "end": 438,
+            "quote": "最好有千人体量经验"
+          }
+        ],
+        "source_text": "最好有千人体量经验",
+        "logic_refs": [],
+        "issue_ids": [
+          "ISS-FC2F484A5668"
+        ]
+      }
+    ],
+    "logic_groups": [],
+    "coverage": [
+      {
+        "clause_id": "CL-88B6781EB189",
+        "source_ref": {
+          "source_id": "SRC-JD-CE8E0FAB7263",
+          "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+          "start": 6,
+          "end": 92,
+          "quote": "1、负责日常 SSC 服务项目的交付，确保交付质量，保证交付的及时性和准确性，包括但不限于员工入转调离流程、考勤、合同管理、档案管理、各类人事证明办理、员工职称证书管理等；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-4F38430381CB"
+        ],
+        "reason": "职责条款，归入岗位职责"
+      },
+      {
+        "clause_id": "CL-9130D7A4ADAB",
+        "source_ref": {
+          "source_id": "SRC-JD-CE8E0FAB7263",
+          "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+          "start": 93,
+          "end": 149,
+          "quote": "2、负责社保公积金、商业保险及相关福利，包括但不限于人事系统数据维护、基础数据收集、变动维护、社保公积金全流程；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-B796673B42AC"
+        ],
+        "reason": "职责条款，归入岗位职责"
+      },
+      {
+        "clause_id": "CL-04CC1B16CF00",
+        "source_ref": {
+          "source_id": "SRC-JD-CE8E0FAB7263",
+          "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+          "start": 150,
+          "end": 175,
+          "quote": "3、了解各类人才政策，负责统筹公司人才政策的运用；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-A52A3F209137"
+        ],
+        "reason": "职责条款，归入岗位职责"
+      },
+      {
+        "clause_id": "CL-1C864BEEF477",
+        "source_ref": {
+          "source_id": "SRC-JD-CE8E0FAB7263",
+          "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+          "start": 176,
+          "end": 189,
+          "quote": "4、负责日常人力数据分析；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-91CF204663D1"
+        ],
+        "reason": "职责条款，归入岗位职责"
+      },
+      {
+        "clause_id": "CL-43629D8C5387",
+        "source_ref": {
+          "source_id": "SRC-JD-CE8E0FAB7263",
+          "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+          "start": 190,
+          "end": 205,
+          "quote": "5、负责解答日常各类人事咨询；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-20E2A91BB9B8"
+        ],
+        "reason": "职责条款，归入岗位职责"
+      },
+      {
+        "clause_id": "CL-5279BD55227D",
+        "source_ref": {
+          "source_id": "SRC-JD-CE8E0FAB7263",
+          "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+          "start": 206,
+          "end": 243,
+          "quote": "6、负责梳理和优化流程，规范 SOP，确保交付合规并提升交付效率及满意度；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-C6D0F2BF859C"
+        ],
+        "reason": "职责条款，归入岗位职责"
+      },
+      {
+        "clause_id": "CL-CFE25BDF6D4A",
+        "source_ref": {
+          "source_id": "SRC-JD-CE8E0FAB7263",
+          "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+          "start": 244,
+          "end": 263,
+          "quote": "7、协助完成团队其他项目性、临时性工作"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-3FE1DBE68EB3"
+        ],
+        "reason": "职责条款，归入岗位职责"
+      },
+      {
+        "clause_id": "CL-7F14BF5747D0",
+        "source_ref": {
+          "source_id": "SRC-JD-CE8E0FAB7263",
+          "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+          "start": 271,
+          "end": 359,
+          "quote": "1、3年以上日常 SSC 服务项目的交付，确保交付质量，保证交付的及时性和准确性，包括但不限于员工入转调离流程、考勤、合同管理、档案管理、各类人事证明办理、员工职称证书管理等；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-4C9844D31E95"
+        ],
+        "reason": "任职要求条款，年限与经验内容合并为单一语义单元"
+      },
+      {
+        "clause_id": "CL-B5EFBCA30E60",
+        "source_ref": {
+          "source_id": "SRC-JD-CE8E0FAB7263",
+          "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+          "start": 360,
+          "end": 375,
+          "quote": "2、多省份社保公积金操作经验；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-95AD9518D8BD"
+        ],
+        "reason": "任职要求条款"
+      },
+      {
+        "clause_id": "CL-D0C3E7C28E0D",
+        "source_ref": {
+          "source_id": "SRC-JD-CE8E0FAB7263",
+          "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+          "start": 376,
+          "end": 438,
+          "quote": "3、严谨、细致，具备良好的团队合作精神、和表达能力、具备较强的沟通协调能力、逻辑思维及问题解决和分析能力，最好有千人体量经验"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-5B6760847176",
+          "REQ-78771ED2D8B1"
+        ],
+        "reason": "任职要求条款，拆分硬性特质能力与“最好”偏好经验"
+      }
+    ],
+    "issues": [
+      {
+        "kind": "other_ambiguity",
+        "message": "原文“3年以上日常 SSC 服务项目的交付”未明确该年限是要求候选人具备该经验，语义上倾向于经验年限要求，但句式省略了“经验”等词；保留原文表述，不作额外推断。",
+        "issue_id": "ISS-2F9166CD5AD1",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 271,
+            "end": 359,
+            "quote": "1、3年以上日常 SSC 服务项目的交付，确保交付质量，保证交付的及时性和准确性，包括但不限于员工入转调离流程、考勤、合同管理、档案管理、各类人事证明办理、员工职称证书管理等；"
+          }
+        ],
+        "severity": "blocking",
+        "related_ids": [
+          "REQ-4C9844D31E95"
+        ]
+      },
+      {
+        "kind": "other_ambiguity",
+        "message": "“最好有千人体量经验”为偏好表述，未明确千人体量的业务对象范围；保留原文，不推断具体领域或门槛。",
+        "issue_id": "ISS-FC2F484A5668",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-CE8E0FAB7263",
+            "source_hash": "c9ebf8d890d23d7fb3263cec23a17f5999560cd232d65926f28f8017666f6a1e",
+            "start": 429,
+            "end": 438,
+            "quote": "最好有千人体量经验"
+          }
+        ],
+        "severity": "blocking",
+        "related_ids": [
+          "REQ-78771ED2D8B1"
+        ]
+      }
+    ],
+    "isolated_coverage": [],
+    "validation_status": "manual_review_required",
+    "build_provenance": {
+      "provider": "bailian",
+      "model_id": "deepseek-v4.1-flash-1017",
+      "model_version": null,
+      "prompt_version": "jd-ir-extract/1.3",
+      "prompt_sha256": "25c991af0fc2bbcd5455cc3362ef6e6d13e07f6ed46010dc9870d5d5ac2ad037",
+      "config_sha256": "c7cbe80d7203e6c8e6864d2bba383d9652c0900e6efb24f30ee5e5e30c37c55c",
+      "source_bundle_sha256": "9b0d6f5272899b5fe5aa5c3217513139d6daae0d2a35c46b21512f4b974a436e",
+      "payload_sha256": "02078d75f18b10931c725631cb9a87fb9359454ef7bbf679d82b4c0df2477b88",
+      "response_sha256": "cc63a1002a35621f47b739758c9a3f53b16672d67779ba7c70c6d92ebcc210ca",
+      "schema_sha256": "57e4bced7614ac8e508322807b070e948d53e2ce80033de227b253efcbcff0e6",
+      "group_corrections": [],
+      "logical_requests": 1,
+      "attempts": 1,
+      "transport_retries": 0,
+      "stages": [
+        {
+          "stage": "extract",
+          "prompt_version": "jd-ir-extract/1.3",
+          "prompt_sha256": "25c991af0fc2bbcd5455cc3362ef6e6d13e07f6ed46010dc9870d5d5ac2ad037",
+          "config_sha256": "c7cbe80d7203e6c8e6864d2bba383d9652c0900e6efb24f30ee5e5e30c37c55c",
+          "attempts": 1,
+          "provider_requests": 1,
+          "response_sha256": "cc63a1002a35621f47b739758c9a3f53b16672d67779ba7c70c6d92ebcc210ca"
+        }
+      ],
+      "repair_diff": null
+    },
+    "ir_id": "IR-5138BA199378",
+    "ir_sha256": "41ed888cf66d27374440520b515c06789c082af25b8e774c206e6aeabf003682"
+  },
+  "validation": {
+    "state": "pending_review",
+    "jd_ir": {
+      "status": "manual_review_required",
+      "provider": "bailian",
+      "model_id": "deepseek-v4.1-flash-1017",
+      "model_version": null,
+      "prompt_version": "jd-ir-extract/1.3",
+      "prompt_sha256": "25c991af0fc2bbcd5455cc3362ef6e6d13e07f6ed46010dc9870d5d5ac2ad037",
+      "config_sha256": "c7cbe80d7203e6c8e6864d2bba383d9652c0900e6efb24f30ee5e5e30c37c55c",
+      "source_bundle_sha256": "9b0d6f5272899b5fe5aa5c3217513139d6daae0d2a35c46b21512f4b974a436e",
+      "payload_sha256": "02078d75f18b10931c725631cb9a87fb9359454ef7bbf679d82b4c0df2477b88",
+      "response_sha256": "cc63a1002a35621f47b739758c9a3f53b16672d67779ba7c70c6d92ebcc210ca",
+      "schema_sha256": "57e4bced7614ac8e508322807b070e948d53e2ce80033de227b253efcbcff0e6",
+      "group_corrections": [],
+      "logical_requests": 1,
+      "attempts": 1,
+      "transport_retries": 0,
+      "stages": [
+        {
+          "stage": "extract",
+          "prompt_version": "jd-ir-extract/1.3",
+          "prompt_sha256": "25c991af0fc2bbcd5455cc3362ef6e6d13e07f6ed46010dc9870d5d5ac2ad037",
+          "config_sha256": "c7cbe80d7203e6c8e6864d2bba383d9652c0900e6efb24f30ee5e5e30c37c55c",
+          "attempts": 1,
+          "provider_requests": 1,
+          "response_sha256": "cc63a1002a35621f47b739758c9a3f53b16672d67779ba7c70c6d92ebcc210ca"
+        }
+      ],
+      "repair_diff": null
+    },
+    "policy_draft": {
+      "attempts": 1,
+      "provider_requests": 1,
+      "prompt_version": "policy-v2-draft-build/1.6",
+      "prompt_sha256": "f3f3cb6eba9f43e75212d4d1fc68c5ccc56b7f953d620f9e14d2da12cfac60e9",
+      "config_sha256": "66c7dfa50101510701885c4f1f4d573c44e91cb80b0bf04f072099f4997b691c",
+      "schema_sha256": "72bb9eb3a5a5d44021dee5c8fb0f105212a2febf9f3ce14aef7cb7dca4f55170",
+      "payload_sha256": "76421b2cd0e85b890471b76eae27992a8ba97dfd7fe492602770150fe66c66ff",
+      "response_sha256": "df456a6041169a72430dab6753ca54111ef159cb2df6a4ca2e8888dc4f7fa873"
+    },
+    "logical_requests": 2,
+    "jd_ir_ref": {
+      "ir_id": "IR-5138BA199378",
+      "ir_sha256": "41ed888cf66d27374440520b515c06789c082af25b8e774c206e6aeabf003682"
+    },
+    "draft_sha256": "eb9e94b8acda44c6dba052503293d86bfb196fac01ebaf9befed0988d5a17dda",
+    "issues_count": 4,
+    "criteria_count": 10,
+    "issue_counts": {
+      "business": 3,
+      "system": 0,
+      "guidance": 1
+    },
+    "merged_issues": [],
+    "filled_interview_evidence": [],
+    "revision_of": "cabcb3da98d44c3fb27e76b644266ef3fe5314c04b11f246906a6dc07aa301ff"
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "schema_version": "match-policy-review/2.0",
+  "policy_id": "POL-HRSSC-SPEC",
+  "draft_id": "DRF-94B97DA90C7C",
+  "draft_sha256": "eb9e94b8acda44c6dba052503293d86bfb196fac01ebaf9befed0988d5a17dda",
+  "evidence_guidelines_ref": {
+    "version": "match-evidence-guidelines/1.0",
+    "sha256": "ab0bf0adac91abdc72a96ce5348ed8dc68e867994e341566cec498b402ec3d50"
+  },
+  "jd_ir_ref": {
+    "ir_id": "IR-5138BA199378",
+    "ir_sha256": "41ed888cf66d27374440520b515c06789c082af25b8e774c206e6aeabf003682"
+  },
+  "validation_sha256": "bdb14a38f575e6d6a320ab93efa5a0a7349a0265ad7af06024c1c75d7562f0bc",
+  "review_kind": "business_approval",
+  "reviewed_by": "hr_policy_v2_approved",
+  "reviewed_at": "2026-12-25T07:05:03Z",
+  "business_authorization_ref": "user-approved-7roles-v2-upgrade:2026-12-25T07:05:03Z",
+  "confirmed": true,
+  "confirm_all": true,
+  "decisions": [
+    {
+      "criterion_id": "CRT-02FBCFDB521D",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-4F2AE2DF2B49",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-A65DFCE7B06D",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-7B43170C30CC",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-9766A1FCE911",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-D3786DD0E62B",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-75C3B833010A",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-40205D2D2618",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-5CBF3C5DDAAE",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-AFCDF59DCD14",
+      "action": "pending"
+    }
+  ],
+  "group_decisions": [],
+  "section_decisions": {
+    "description": "pending",
+    "business_challenge": "pending",
+    "hard_filter_ids": "pending",
+    "red_line_ids": "pending"
+  },
+  "exclusion_decisions": [],
+  "revision_reason": null,
+  "changes": {},
+  "issue_resolutions": [
+    {
+      "issue_id": "ISS-2F9166CD5AD1",
+      "action": "resolve",
+      "reason": "第一批钉钉实测试点确认"
+    },
+    {
+      "issue_id": "ISS-FC2F484A5668",
+      "action": "resolve",
+      "reason": "第一批钉钉实测试点确认"
+    },
+    {
+      "issue_id": "ISS-8900C8B13DFE",
+      "action": "resolve",
+      "reason": "第一批钉钉实测试点确认"
+    },
+    {
+      "issue_id": "ISS-A8B19D84CEBD",
+      "action": "resolve",
+      "reason": "第一批钉钉实测试点确认"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "policy_id": "POL-NGS-TECH-SUPERVISOR",
+  "version": 2,
+  "base_version": 1,
+  "outcome": "PASSED_AFTER_REPAIR",
+  "repaired_at": "2026-12-25T07:05:03Z",
+  "diff": [
+    {
+      "criterion_id": "CRT-82E23F5DDBD0",
+      "criterion_name": "本科及以上医学检验专业学历",
+      "field": "evidence_standard.contradiction_rule",
+      "old_value": "原文明确学历低于本科且专业非医学检验，视为反证。",
+      "new_value": "原文明确学历低于本科，或明确专业非医学检验（任一不满足），视为反证。",
+      "issue_ids": [
+        "REV-001"
+      ],
+      "reason": "该判据为“本科及以上学历”且“医学检验专业”的复合硬门槛，反证逻辑应为任一条件明确不满足即可构成反证；原文误写为“且”，会导致仅学历不达标或仅专业不符的候选人无法被正确判为反证。"
+    }
+  ],
+  "remaining_issues": [
+    {
+      "issue_id": "REV-002",
+      "category": "THRESHOLD_MISMATCH",
+      "severity": "MAJOR",
+      "criterion_id": "CRT-6F00BB426E60",
+      "criterion_name": "已具有检验师资格证或一年内可考取资质",
+      "field": "is_hard_filter",
+      "jd_quote": "2、已经具有检验师资格证或者具有在一年内考取检验师资格证的资质。",
+      "observed_policy_text": "level=preferred, is_hard_filter=false",
+      "reason": "原 JD 将检验师资格证（或一年内可考取资质）列在“任职要求”中，属于准入性资格条件，而非“优先/甚佳”类加分项。当前 Policy 将其设为 preferred 且非硬门槛，会放宽筛选口径，可能使不具备该资格资质的候选人被错误放行。该条为 OR 条件（已持有 或 一年内可考取），门槛级别需与原文准入性质一致。",
+      "suggested_fix": "建议将该判据设为 must 且 is_hard_filter=true，并保留 OR 语义：已持有检验师资格证，或具备一年内考取检验师资格证的资质，任一满足即可；如 HR 确认该资格可入职后补，则需在 Policy 中明示放宽依据。",
+      "quote_grounded": true,
+      "auto_fixable": false
+    }
+  ],
+  "summary_text": "【AI已自动修正 1 处，建议抽检】本科及以上医学检验专业学历（evidence_standard.contradiction_rule）\n【AI审校-重要】已具有检验师资格证或一年内可考取资质：原 JD 将检验师资格证（或一年内可考取资质）列在“任职要求”中，属于准入性资格条件，而非“优先/甚佳”类加分项。当前 Policy 将其设为 preferred 且非硬门槛，会放宽筛选口径，可能使…"
+}

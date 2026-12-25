@@ -1,0 +1,157 @@
+{
+  "schema_version": "match-policy-review/2.0",
+  "policy_id": "POL-HR-AI-INTERN",
+  "draft_id": "DRF-B6CA577099A1",
+  "draft_sha256": "9d68288c3ad61fdfc7976ed7f4c4b7f7faf4c4405c67912c84f15dc8c9ffbb5e",
+  "evidence_guidelines_ref": {
+    "version": "match-evidence-guidelines/1.0",
+    "sha256": "ab0bf0adac91abdc72a96ce5348ed8dc68e867994e341566cec498b402ec3d50"
+  },
+  "jd_ir_ref": {
+    "ir_id": "IR-C4D90FA4E1ED",
+    "ir_sha256": "70dc680f5c97649ac5dd953ec8acc939d3dcac054b65a3ab6978069878735e7f"
+  },
+  "validation_sha256": "06dfcbfa55b06163ae439332876e77316de3f65db45d81734f01f4bd92f3346b",
+  "review_kind": "business_approval",
+  "reviewed_by": "hr_policy_v2_approved",
+  "reviewed_at": "2026-12-25T07:05:03Z",
+  "business_authorization_ref": "user-approved-7roles-v2-upgrade:2026-12-25T07:05:03Z",
+  "confirmed": true,
+  "confirm_all": true,
+  "decisions": [
+    {
+      "criterion_id": "CRT-BCDC289AAECA",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-CC564EB120A0",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-F57A550A1A89",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-392F2EF2455D",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-34132EBF4F85",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-F6C5FBCA050C",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-2556F511553F",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-70733A24002E",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-E68B37F61C6D",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-2276C006B13B",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-756BA05B5E62",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-AD97023B53A3",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-27291013FE06",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-8D0061BBF0FD",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-DD8510D9C7F0",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-84578B22AC57",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-3F31B0AB20B1",
+      "action": "pending"
+    }
+  ],
+  "group_decisions": [
+    {
+      "group_id": "GRP-E907B9F2E33A",
+      "action": "pending"
+    },
+    {
+      "group_id": "GRP-C90BC9CF1532",
+      "action": "pending"
+    }
+  ],
+  "section_decisions": {
+    "description": "pending",
+    "business_challenge": "pending",
+    "hard_filter_ids": "pending",
+    "red_line_ids": "pending"
+  },
+  "exclusion_decisions": [],
+  "revision_reason": null,
+  "changes": {},
+  "issue_resolutions": [
+    {
+      "issue_id": "ISS-8F1845CEF6E5",
+      "action": "resolve",
+      "reason": "第一批钉钉实测试点确认"
+    },
+    {
+      "issue_id": "ISS-A016655C7FB4",
+      "action": "resolve",
+      "reason": "第一批钉钉实测试点确认"
+    },
+    {
+      "issue_id": "ISS-AF5BB7CE5183",
+      "action": "resolve",
+      "reason": "第一批钉钉实测试点确认"
+    },
+    {
+      "issue_id": "ISS-7B3A93AC32DB",
+      "action": "resolve",
+      "reason": "第一批钉钉实测试点确认"
+    },
+    {
+      "issue_id": "ISS-95173E48011B",
+      "action": "resolve",
+      "reason": "第一批钉钉实测试点确认"
+    },
+    {
+      "issue_id": "ISS-32928808EA3A",
+      "action": "resolve",
+      "reason": "第一批钉钉实测试点确认"
+    },
+    {
+      "issue_id": "ISS-D021E625B162",
+      "action": "resolve",
+      "reason": "第一批钉钉实测试点确认"
+    },
+    {
+      "issue_id": "ISS-E1E4A070DCA6",
+      "action": "resolve",
+      "reason": "第一批钉钉实测试点确认"
+    },
+    {
+      "issue_id": "ISS-459617101FCF",
+      "action": "resolve",
+      "reason": "第一批钉钉实测试点确认"
+    }
+  ]
+}

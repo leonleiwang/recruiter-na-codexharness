@@ -1,6 +1,6 @@
 {
   "policy_id": "POL-NGS-TECH-SUPERVISOR",
-  "latest_version": 1,
+  "latest_version": 2,
   "versions": [
     {
       "version": 1,
@@ -10,6 +10,15 @@
       "profile_id": null,
       "approved_by": "pilot-batch1-approved",
       "approved_at": "2026-12-22T08:48:14Z"
+    },
+    {
+      "version": 2,
+      "snapshot_sha256": "ca8cc2dbd295c774f638a8af5cfe053023e973cb05545a939d516314de3c1387",
+      "role_id": "NGS_TECH_SUPERVISOR",
+      "role_name": "资深二代测序检验技术主管",
+      "profile_id": null,
+      "approved_by": "hr_policy_v2_approved",
+      "approved_at": "2026-12-25T07:05:03Z"
     }
   ]
 }
