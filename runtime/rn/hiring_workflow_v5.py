@@ -234,21 +234,56 @@ def _display_items(rows: Any, limit: int = 4) -> str:
     return "；".join(out)
 
 
-def _numbered_items(rows: Any, limit: int = 4) -> list[str]:
-    rendered = _display_items(rows, limit)
-    if not rendered:
-        return []
+def _verification_priority(row: Any) -> int:
+    reason = str(row.get("reason") or row.get("evidence") or row.get("detail") or "") if isinstance(row, dict) else str(row or "")
+    if "本次招聘补充要求" in reason:
+        return 0
+    if "禁止情形无法从简历确认" in reason:
+        return 2
+    return 1
+
+
+def _merged_interview_items(verification_rows: Any, interview_rows: Any, limit: int = 4) -> list[str]:
+    out: list[str] = []
+    covered_labels: set[str] = set()
     numerals = "①②③④"
-    return [f"{numerals[index]} {item}" for index, item in enumerate(rendered.split("；"))]
-
-
-def _interview_items(rows: Any, limit: int = 4) -> list[str]:
-    out = []
-    for row in (rows or [])[:limit]:
+    def _is_doc_check(row: Any) -> bool:
+        text = str(row.get("reason") or row.get("evidence") or row.get("detail") or "") if isinstance(row, dict) else str(row or "")
+        return "需查验相关证明材料" in text
+    ordered_verification = sorted(
+        (row for row in (verification_rows or []) if not _is_doc_check(row)),
+        key=_verification_priority,
+    )
+    for row in ordered_verification:
+        if len(out) >= limit:
+            break
+        if isinstance(row, dict):
+            item = str(row.get("item") or row.get("criterion") or "").strip()
+            reason = str(row.get("reason") or row.get("evidence") or row.get("detail") or "").strip()
+            if item and item.casefold() in covered_labels:
+                continue
+            text = f"{item}（{reason}）" if item and reason else (item or reason)
+            if item:
+                covered_labels.add(item.casefold())
+        else:
+            text = str(row).strip()
+            if text and text.casefold() in covered_labels:
+                continue
+            if text:
+                covered_labels.add(text.casefold())
+        if text:
+            marker = numerals[len(out)] if len(out) < len(numerals) else f"{len(out) + 1}."
+            out.append(f"{marker} {text}")
+    for row in (interview_rows or []):
+        if len(out) >= limit:
+            break
         label = str(row.get("item") or row.get("criterion") or "").strip() if isinstance(row, dict) else str(row).strip()
         direction = str(row.get("question_direction") or "围绕实际经历提问").strip() if isinstance(row, dict) else "围绕实际经历提问"
-        if label:
-            out.append(f"{'①②③④'[len(out)]} {direction}（{label}）")
+        if not label or label.casefold() in covered_labels:
+            continue
+        marker = numerals[len(out)] if len(out) < len(numerals) else f"{len(out) + 1}."
+        out.append(f"{marker} {direction}（{label}）")
+        covered_labels.add(label.casefold())
     return out
 
 
@@ -314,8 +349,7 @@ def _render_candidates(request: dict[str, Any], batch: list[dict[str, Any]], *, 
     lines = [f"### 👥 {request.get('position_title') or '当前岗位'}｜本批推荐 {len(batch)} 人", ""]
     for idx, item in enumerate(batch, 1):
         lines.extend((["---", ""] if idx == 1 else ["", "────────────", ""]))
-        readiness = "⚠️ 通过（需确认）" if item.get("readiness") == "needs_verification" else "✅ 可直接推荐"
-        lines.append(f"**{idx}. {item.get('name') or item.get('candidate_id')}**｜{readiness}")
+        lines.append(f"**{idx}. {item.get('name') or item.get('candidate_id')}**")
         summary = item.get("summary") or {}
         bits = [str(x) for x in [summary.get("current_position"), summary.get("degree"), (f"{summary.get('total_work_years')}年经验" if summary.get("total_work_years") not in (None, "", 0) else ""), summary.get("location")] if x]
         if bits:
@@ -335,10 +369,7 @@ def _render_candidates(request: dict[str, Any], batch: list[dict[str, Any]], *, 
         reasons = item.get("recommendation_reasons") or []
         if reasons:
             lines.append("推荐依据：" + "；".join(str(x) for x in reasons[:3]))
-        verification = _numbered_items(item.get("needs_verification"), 4)
-        if verification:
-            lines.append("**待核实：**\n" + "\n".join(verification))
-        interview = _interview_items(item.get("interview_focus"), 4)
+        interview = _merged_interview_items(item.get("needs_verification"), item.get("interview_focus"), 4)
         if interview:
             lines.append("**面试重点：**\n" + "\n".join(interview))
         link = (download_links or {}).get(str(item.get("candidate_id") or ""))

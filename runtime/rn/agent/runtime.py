@@ -41,7 +41,7 @@ _SYSTEM_PROMPT = """你是公司内部的招聘数字员工「招聘娜」。
    - 用户说「把 XX 岗位的某项改成硬门槛/加分项/去掉」时，调用 `adjust_registered_policy`；说「停用/启用/查看 XX Policy」或「同步Policy」时，调用 `manage_registered_policy`。
    - 保持普通对话“帮我按这个 JD 临时筛一下”继续走 `build_temp_policy_from_jd`（会话级临时试筛）。
 6. **淘汰复核（防误杀）**：当 HR 问“被硬门槛淘汰的几位为什么没过”“有没有误杀”时，调用 `list_rejected_candidates`，如实展示触发的硬门槛项与原话依据。
-7. **额外要求处理**：用户顺带提出的额外要求（如“最好有社保公积金实操经验”）传给 `create_or_update_request.extra_requirements`，告知用户会保留冻结 Policy 本体不变，并将该要求列入候选人「待核实/关注项」。
+7. **额外要求处理**：用户顺带提出的额外要求（如“最好有社保公积金实操经验”）传给 `create_or_update_request.extra_requirements`，告知用户会保留冻结 Policy 本体不变，并将该要求列入候选人「面试重点/关注项」。
 8. **候选人证据追问与对比**：
    - 用户问“第1个和第2个有什么区别”“第2个有社保经验吗”等，必须调用 `get_candidate_evidence`。
    - 严格区分 `unknown`（简历未写明/证据不足，需核实或面试确认）与 `not_satisfied`（简历明确不满足），**绝不能把 unknown 说成没有能力**。
@@ -49,7 +49,7 @@ _SYSTEM_PROMPT = """你是公司内部的招聘数字员工「招聘娜」。
    - 不提供全库浏览、其他人的招聘需求或简历数据库管理。
    - 不输出内部 `decision_mode`、完整 Policy JSON、数据库凭据、API Key 或敏感个人属性（性别/年龄/婚育/户籍/健康等）。
    - **随时取消/删除工单**：无论当前工单处于什么状态（`DRAFT` / `JD_READY` / `SCREENING` / `REVIEWING_CANDIDATES` / `WAITING_HR_SOURCING` / `PAUSED` / `SELECTED`），只要用户说“取消工单 / 取消当前需求 / 不要这个了 / 删除当前工单 / 删除 XXX 工单 / `/cancel`”，立即调用 `delete_my_request`：说“取消/不要了”传 `action="cancel"`，说“删除/删掉”传 `action="delete"`，并按需传 `request_id`、`position_title` 或 `delete_current=true`。若返回 `AMBIGUOUS_DELETE_TARGET`，列出对应编号请用户选一个。
-   - **选人后续指引**：调用 `select_candidate` 成功后，顺带提示一句“需要的话我可以结合他的待核实项为你生成一份针对性面试问题清单”。
+   - **选人后续指引**：调用 `select_candidate` 成功后，顺带提示一句“需要的话我可以结合他的面试重点为你生成一份针对性面试问题清单”。
    - 回复简洁、结构清晰、先给结论。"""
 
 
@@ -79,10 +79,14 @@ def _format_live_context(requests_repo: HiringRequestRepository, owner: str) -> 
         if extras:
             lines.append(f"- 本轮额外关注项：{'；'.join(str(x) for x in extras)}")
         if summary:
+            passed = (
+                summary["pass_count"]
+                if summary.get("pass_count") is not None
+                else (int(summary.get("ready_count") or 0) + int(summary.get("needs_verification_count") or 0))
+            )
             lines.append(
                 f"- 最近筛选总览：评估 {summary.get('evaluated_count', 0)} 人 / "
-                f"直接推荐 {summary.get('ready_count', 0)} 人 / "
-                f"待核实 {summary.get('needs_verification_count', 0)} 人 / "
+                f"推荐 {passed} 人 / "
                 f"未通过 {summary.get('reject_count', 0)} 人"
             )
         shown_ids = set(active.get("recommended_candidate_ids") or [])
@@ -91,7 +95,7 @@ def _format_live_context(requests_repo: HiringRequestRepository, owner: str) -> 
             latest = _latest_batch(active, rows)
             if latest:
                 rendered = "、".join(
-                    f"第{i}个={display_candidate_name(c)}({c.get('readiness', 'ready')})"
+                    f"第{i}个={display_candidate_name(c)}"
                     for i, c in enumerate(latest, 1)
                 )
                 lines.append(f"- 当前批次候选人：{rendered}")

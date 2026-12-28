@@ -44,31 +44,60 @@ def display_candidate_name(item: dict[str, Any]) -> str:
     return "匿名候选人"
 
 
-def _slim_verification_items(rows: Any, limit: int = 3) -> tuple[list[str], set[str]]:
+def _is_legacy_doc_check_note(row: Any) -> bool:
+    if isinstance(row, dict):
+        reason = str(row.get("reason") or row.get("evidence") or row.get("detail") or "")
+    else:
+        reason = str(row or "")
+    return "需查验相关证明材料" in reason
+
+
+def _verification_priority(row: Any) -> int:
+    if isinstance(row, dict):
+        reason = str(row.get("reason") or row.get("evidence") or row.get("detail") or "")
+    else:
+        reason = str(row or "")
+    if "本次招聘补充要求" in reason:
+        return 0
+    if "禁止情形无法从简历确认" in reason:
+        return 2
+    return 1
+
+
+def _merge_interview_focus(
+    verification_rows: Any,
+    interview_rows: Any,
+    limit: int = 3,
+) -> list[str]:
     out: list[str] = []
     covered_labels: set[str] = set()
     numerals = "①②③④⑤"
-    for row in (rows or []):
+    ordered_verification = sorted(
+        (row for row in (verification_rows or []) if not _is_legacy_doc_check_note(row)),
+        key=_verification_priority,
+    )
+    for row in ordered_verification:
         if len(out) >= limit:
             break
         if isinstance(row, dict):
             item = clean_display_text(row.get("item") or row.get("criterion") or "")
             reason = clean_display_text(row.get("reason") or row.get("evidence") or row.get("detail") or "")
+            if item and item.casefold() in covered_labels:
+                continue
             raw = f"{item}（{reason}）" if item and reason else (item or reason)
             if item:
                 covered_labels.add(item.casefold())
         else:
             raw = clean_display_text(row)
+            if raw and raw.casefold() in covered_labels:
+                continue
+            if raw:
+                covered_labels.add(raw.casefold())
         clipped = _clip(raw, 55)
         if clipped:
-            out.append(f"{numerals[len(out)]} {clipped}")
-    return out, covered_labels
-
-
-def _slim_interview_items(rows: Any, covered_labels: set[str], limit: int = 2) -> list[str]:
-    out: list[str] = []
-    numerals = "①②③④⑤"
-    for row in (rows or []):
+            marker = numerals[len(out)] if len(out) < len(numerals) else f"{len(out) + 1}."
+            out.append(f"{marker} {clipped}")
+    for row in (interview_rows or []):
         if len(out) >= limit:
             break
         if isinstance(row, dict):
@@ -80,21 +109,24 @@ def _slim_interview_items(rows: Any, covered_labels: set[str], limit: int = 2) -
         if not label or label.casefold() in covered_labels:
             continue
         short_dir = _clip(direction, 40)
-        out.append(f"{numerals[len(out)]} {label}（{short_dir}）")
+        marker = numerals[len(out)] if len(out) < len(numerals) else f"{len(out) + 1}."
+        out.append(f"{marker} {label}（{short_dir}）")
         covered_labels.add(label.casefold())
     return out
 
 
 def render_screening_overview(position_title: str, summary: dict[str, Any]) -> str:
     evaluated = int(summary.get("evaluated_count") or 0)
-    ready = int(summary.get("ready_count") or 0)
-    needs_verify = int(summary.get("needs_verification_count") or 0)
+    passed = (
+        int(summary["pass_count"])
+        if summary.get("pass_count") is not None
+        else (int(summary.get("ready_count") or 0) + int(summary.get("needs_verification_count") or 0))
+    )
     rejected = int(summary.get("reject_count") or 0)
     failed = int(summary.get("technical_failure_count") or 0)
     title = clean_display_text(position_title or "当前岗位")
     parts = [
-        f"✅ 直接推荐 **{ready}** 人",
-        f"⚠️ 待核实推荐 **{needs_verify}** 人",
+        f"✅ 推荐 **{passed}** 人",
         f"❌ 硬门槛未通过 **{rejected}** 人",
     ]
     if failed > 0:
@@ -144,8 +176,7 @@ def render_candidate_batch(
     lines = [f"### 👥 {position_title}｜本批推荐 {len(batch)} 人", ""]
     for idx, item in enumerate(batch, 1):
         lines.extend(["---", ""] if idx == 1 else ["", "────────────", ""])
-        readiness = "⚠️ 通过（需确认）" if item.get("readiness") == "needs_verification" else "✅ 可直接推荐"
-        lines.append(f"**{idx}. {display_candidate_name(item)}**｜{readiness}")
+        lines.append(f"**{idx}. {display_candidate_name(item)}**")
         cand_summary = item.get("summary") or {}
         bits = [
             clean_display_text(x)
@@ -184,10 +215,11 @@ def render_candidate_batch(
         reasons = [_clip(x, 60) for x in (item.get("recommendation_reasons") or [])[:3] if clean_display_text(x)]
         if reasons:
             lines.append("**推荐依据：** " + "；".join(reasons))
-        verification, covered = _slim_verification_items(item.get("needs_verification"), limit=3)
-        if verification:
-            lines.append("**待核实：**\n" + "\n".join(verification))
-        interview = _slim_interview_items(item.get("interview_focus"), covered, limit=2)
+        interview = _merge_interview_focus(
+            item.get("needs_verification"),
+            item.get("interview_focus"),
+            limit=3,
+        )
         if interview:
             lines.append("**面试重点：**\n" + "\n".join(interview))
         link = (download_links or {}).get(str(item.get("candidate_id") or ""))

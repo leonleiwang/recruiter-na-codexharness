@@ -275,13 +275,7 @@ def decide_from_policy_report(
                 else:
                     hard_items.append({"criterion_id": cid, "name": name, "status": "unknown", "reason": "备选组内存在其他可满足条件", "evidence": quote})
             elif _is_confirmed_satisfied(row):
-                if channel_status.get("document") == "pending":
-                    note = {"item": name, "reason": "简历已满足，需查验相关证明材料"}
-                    needs_verification.append(note)
-                    routine_verification_notes.append(note)
-                    hard_items.append({"criterion_id": cid, "name": name, "status": "pass", "reason": "待核验证明材料", "evidence": quote})
-                else:
-                    hard_items.append({"criterion_id": cid, "name": name, "status": "pass", "reason": "", "evidence": quote})
+                hard_items.append({"criterion_id": cid, "name": name, "status": "pass", "reason": "", "evidence": quote})
             elif in_or_group and or_group_satisfied.get(str(gid), False):
                 hard_items.append({"criterion_id": cid, "name": name, "status": "pass", "reason": "备选组内已满足其他条件", "evidence": quote})
             else:
@@ -335,10 +329,6 @@ def decide_from_policy_report(
                 note = {"item": name, "reason": reason or f"{name}需人工/电话确认"}
                 needs_verification.append(note)
                 substantive_needs_verification.append(note)
-            elif channel_status.get("document") == "pending":
-                note = {"item": name, "reason": "需查验相关证明材料"}
-                needs_verification.append(note)
-                routine_verification_notes.append(note)
 
     # 8. Hiring manager delta requirements (never mutate frozen Policy)
     fields = (request.get("request") or {}).get("fields") or {}

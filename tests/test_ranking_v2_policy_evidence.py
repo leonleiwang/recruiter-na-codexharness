@@ -142,11 +142,12 @@ def test_or_group_satisfied_does_not_flag_unknown_sibling_for_verification() -> 
     assert cand["decision"] == "pass"
     assert cand["unconfirmed_hard_filter_count"] == 0
     assert all(x["item"] != "生信经验" for x in cand["needs_verification"])
-    # Routine notes (doc pending, unconfirmed red line, extra delta) stay in needs_verification
+    # Routine notes (unconfirmed red line, extra delta) stay in needs_verification
     # for UI display, but do NOT inflate substantive_needs_verification_count.
+    # Document verification noise for already-satisfied hard filters is omitted.
     assert cand["substantive_needs_verification_count"] == 0
     assert any(x["item"] == "能接受出差" for x in cand["needs_verification"])
-    assert any(x["item"] == "本科及以上学历" for x in cand["needs_verification"])
+    assert not any(x["item"] == "本科及以上学历" for x in cand["needs_verification"])
     assert any(x["item"] == "无违纪记录" for x in cand["needs_verification"])
 
 

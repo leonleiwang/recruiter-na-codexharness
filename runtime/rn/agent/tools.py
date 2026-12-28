@@ -160,7 +160,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "extra_requirements": {
                         "type": "array",
                         "items": {"type": "string"},
-                        "description": "用户顺带提出的额外要求/关注项（如“有社保公积金实操经验”），将作为待核实/关注项记录",
+                        "description": "用户顺带提出的额外要求/关注项（如“有社保公积金实操经验”），将作为面试重点/关注项记录",
                     },
                     "resume_window_months": {
                         "description": "筛选简历的时间范围，正整数月数（默认 6）或字符串 'all'",
@@ -1084,16 +1084,22 @@ class RecruiterToolKit:
         side_effects["canonical_markdown"] = markdown
         self.requests.focus_for_owner(owner, req_id)
 
+        llm_summary = {
+            "evaluated_count": summary["evaluated_count"],
+            "pass_count": summary["pass_count"],
+            "reject_count": summary["reject_count"],
+            "technical_failure_count": summary["technical_failure_count"],
+        }
         return {
             "status": latest["status"],
             "request_id": req_id,
-            "screening_summary": summary,
+            "screening_summary": llm_summary,
             "shown_count": len(batch),
             "shown_candidates": [
-                {"ordinal": i, "name": display_candidate_name(c), "readiness": c.get("readiness")}
+                {"ordinal": i, "name": display_candidate_name(c)}
                 for i, c in enumerate(batch, 1)
             ],
-            "note": "完整的多级总览、推荐卡片和下载链接已由系统生成，请勿再调用 get_current_batch，也勿篡改人数或省略下载链接。",
+            "note": "完整的筛选总览、推荐卡片和下载链接已由系统生成，请勿再调用 get_current_batch，也勿篡改人数或省略下载链接。",
         }
 
     def _get_next_candidates(
@@ -1122,7 +1128,7 @@ class RecruiterToolKit:
             "request_id": req_id,
             "shown_count": len(batch),
             "shown_candidates": [
-                {"ordinal": i, "name": c.get("name"), "readiness": c.get("readiness")}
+                {"ordinal": i, "name": c.get("name")}
                 for i, c in enumerate(batch, 1)
             ],
         }
@@ -1156,7 +1162,7 @@ class RecruiterToolKit:
             "request_id": req_id,
             "shown_count": len(batch),
             "shown_candidates": [
-                {"ordinal": i, "name": c.get("name"), "readiness": c.get("readiness")}
+                {"ordinal": i, "name": c.get("name")}
                 for i, c in enumerate(batch, 1)
             ],
         }
@@ -1234,14 +1240,21 @@ class RecruiterToolKit:
 
             raw_text = str(facts.get("raw_text") or "").strip()
             redacted_excerpt = redact_text(raw_text)["redacted_text"][:2500] if raw_text else ""
+            filtered_verification = [
+                row for row in (target.get("needs_verification") or [])
+                if "需查验相关证明材料" not in (
+                    str(row.get("reason") or row.get("evidence") or row.get("detail") or "")
+                    if isinstance(row, dict)
+                    else str(row or "")
+                )
+            ]
             results.append({
                 "ref": str(ref),
                 "name": display_candidate_name(target),
-                "readiness": str(target.get("readiness") or ""),
                 "summary": target.get("summary") or decision.get("candidate_summary") or {},
                 "hard_checks": (decision.get("hard_check_summary") or target.get("hard_check_summary") or {}).get("items") or [],
                 "criteria_evidence": criteria_evidence,
-                "needs_verification": target.get("needs_verification") or [],
+                "needs_verification": filtered_verification,
                 "interview_focus": target.get("interview_focus") or [],
                 "extra_requirements_to_check": extra_reqs,
                 "resume_highlights": {

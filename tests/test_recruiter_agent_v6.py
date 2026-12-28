@@ -270,8 +270,9 @@ def test_confirm_then_screen_and_canonical_card_preserved(tmp_path: Path):
     assert r2["decision_summary"]["reject_count"] == 1
     # Canonical guard preserved overview + exact download links
     assert "本轮筛选总览" in r2["message"]
-    assert "直接推荐 **2** 人" in r2["message"]
-    assert "待核实推荐 **2** 人" in r2["message"]
+    assert "推荐 **4** 人" in r2["message"]
+    assert "直接推荐" not in r2["message"]
+    assert "待核实推荐" not in r2["message"]
     assert "硬门槛未通过 **1** 人" in r2["message"]
     assert "[下载个人简历](https://dl.example.test/" in r2["message"]
     assert len(memory.recent_turns("dingtalk:alice", "conv-1", limit=10)) == 4
@@ -519,7 +520,8 @@ def test_retry_merges_resorts_unseen_tail_and_preserves_multi_run_evidence(tmp_p
     assert "已完成 1 位待重试候选人评估" in r2["message"]
     assert "已合并至原候选池并重新排序" in r2["message"]
     assert "共评估 **6** 人" in r2["message"]
-    assert "直接推荐 **4** 人" in r2["message"]
+    assert "推荐 **5** 人" in r2["message"]
+    assert "直接推荐" not in r2["message"]
     assert "待重试" not in r2["message"].split("### 👥")[0].split("本轮筛选总览")[1]
     assert r2["decision_summary"] == {
         "evaluated_count": 6,
@@ -960,8 +962,122 @@ def test_get_current_batch_preserves_screening_overview_in_same_turn(tmp_path: P
     wf, _, _, _, _ = _make_workflow(tmp_path, llm)
     res = wf.handle("dingtalk:alice", "直接筛HRSSC", "conv-ov")
     assert "### 📊 HRSSC专员｜本轮筛选总览" in res["message"]
-    assert "直接推荐 **2** 人" in res["message"]
+    assert "推荐 **4** 人" in res["message"]
+    assert "硬门槛未通过 **1** 人" in res["message"]
+    assert "直接推荐" not in res["message"]
+    assert "待核实推荐" not in res["message"]
     assert "[下载个人简历](https://dl.example.test/" in res["message"]
+
+
+def test_renderer_two_state_overview_and_merged_interview_focus():
+    from rn.agent.renderer import render_candidate_batch, render_screening_overview
+
+    # Legacy summary without pass_count falls back to ready_count + needs_verification_count.
+    overview = render_screening_overview("检验技术员", {
+        "evaluated_count": 5,
+        "ready_count": 1,
+        "needs_verification_count": 2,
+        "reject_count": 2,
+    })
+    assert "推荐 **3** 人" in overview
+    assert "硬门槛未通过 **2** 人" in overview
+    assert "直接推荐" not in overview
+    assert "待核实推荐" not in overview
+
+    msg = render_candidate_batch(
+        {"position_title": "检验技术员", "request": {}},
+        [{
+            "candidate_id": "C1",
+            "name": "胡太开",
+            "readiness": "needs_verification",
+            "needs_verification": [
+                {"item": "学历要求", "reason": "简历已满足，需查验相关证明材料"},
+                {"item": "检验师证", "reason": "简历未提及"},
+            ],
+            "interview_focus": [
+                {"item": "检验师证", "question_direction": "确认是否持证"},
+                {"item": "二代测序经验", "question_direction": "核实建库独立操作深度"},
+            ],
+            "hard_check_summary": {"items": [{"name": "学历要求", "status": "pass"}]},
+        }],
+    )
+    assert "**1. 胡太开**\n" in msg
+    assert "可直接推荐" not in msg
+    assert "通过（需确认）" not in msg
+    assert "**待核实：**" not in msg
+    assert "需查验相关证明材料" not in msg
+    assert "**面试重点：**" in msg
+    assert "① 检验师证（简历未提及）" in msg
+    assert "② 二代测序经验（核实建库独立操作深度）" in msg
+    assert "确认是否持证" not in msg
+
+
+def test_merged_interview_focus_prioritizes_extra_and_deduplicates():
+    from rn.agent.renderer import render_candidate_batch
+    from rn.hiring_workflow_v5 import _merged_interview_items
+
+    verification = [
+        {"item": "无违纪记录", "reason": "禁止情形无法从简历确认"},
+        {"item": "SOP编写", "reason": "SOP编写需人工/电话确认"},
+        {"item": "检验师证", "reason": "简历未提及"},
+        {"item": "检验师证", "reason": "重复记录应被去重"},
+        {"item": "能接受夜班", "reason": "本次招聘补充要求，需在沟通或面试中确认"},
+    ]
+    msg = render_candidate_batch(
+        {"position_title": "检验技术员", "request": {}},
+        [{
+            "candidate_id": "C1",
+            "name": "胡太开",
+            "needs_verification": verification,
+            "interview_focus": [
+                {"item": "沟通表达", "question_direction": "核实跨部门协作"},
+            ],
+        }],
+    )
+    assert "① 能接受夜班（本次招聘补充要求" in msg
+    assert "② SOP编写（SOP编写需人工/电话确认）" in msg
+    assert "③ 检验师证（简历未提及）" in msg
+    assert "无违纪记录" not in msg
+    assert "重复记录应被去重" not in msg
+
+    merged_v5 = _merged_interview_items(verification, [], limit=4)
+    assert len(merged_v5) == 4
+    assert merged_v5[0].startswith("① 能接受夜班")
+    assert merged_v5[-1].startswith("④ 无违纪记录")
+
+
+def test_get_candidate_evidence_omits_readiness_and_legacy_doc_notes(tmp_path: Path):
+    llm = ScriptedLLM([
+        AgentModelResponse(tool_calls=[ToolCall(id="c1", name="create_or_update_request", arguments={"position_title": "HRSSC专员", "position_id": 1})]),
+        AgentModelResponse(tool_calls=[ToolCall(id="c2", name="start_screening", arguments={})]),
+        AgentModelResponse(content="ok"),
+    ])
+    wf, repo, _, _, _ = _make_workflow(tmp_path, llm)
+    wf.handle("dingtalk:alice", "直接筛HRSSC", "conv-ev-clean")
+    reqs = repo.list_for_owner("dingtalk:alice")
+    req_id = reqs[0]["request_id"]
+    req = repo.get_for_owner("dingtalk:alice", req_id)
+    ranking = list(req["ranking"])
+    ranking[0]["needs_verification"] = [
+        {"item": "学历要求", "reason": "简历已满足，需查验相关证明材料"},
+        {"item": "社保经验", "reason": "简历未提及"},
+    ]
+    with repo._connect() as conn:
+        conn.execute(
+            "UPDATE recruitment_requests SET ranking_json=? WHERE request_id=?",
+            (json.dumps(ranking, ensure_ascii=False), req_id),
+        )
+
+    out = wf.toolkit.execute(
+        "get_candidate_evidence",
+        {"candidate_refs": ["第1个"]},
+        owner="dingtalk:alice",
+        conversation_id="conv-ev-clean",
+        side_effects={},
+    )
+    cand = out["candidates"][0]
+    assert "readiness" not in cand
+    assert [x["item"] for x in cand["needs_verification"]] == ["社保经验"]
 
 
 

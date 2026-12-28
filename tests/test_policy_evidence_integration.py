@@ -149,7 +149,7 @@ def test_decide_from_policy_report_veto_or_group_red_line_and_delta():
     assert decision["matched_tag_count"] == 2  # C3 + C4 (C5 is trait, excluded)
     assert decision["applicable_tag_count"] == 3  # C2, C3, C4
     assert any(x["item"] == "能接受出差" for x in decision["needs_verification"])
-    assert any(x["item"] == "证书原件" for x in decision["needs_verification"])
+    assert not any(x["item"] == "证书原件" for x in decision["needs_verification"])
     assert any(x["item"] == "禁止纯科研" and "未提及科研或临床限制" in x["reason"] for x in decision["needs_verification"])
     assert any(x["item"] == "抗压" for x in decision["interview_focus"])
     assert "生信经验：3年生信经验" in decision["recommendation_reasons"]
