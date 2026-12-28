@@ -24,9 +24,62 @@ _PRESENT_WORDS = {"至今", "今", "目前", "现在", "present", "now", "curren
 _PHONE_FALLBACK_RE = re.compile(r"(?<!\d)(?:\+?86[\s-]?)?(1[3-9]\d[\s-]?\d{4}[\s-]?\d{4})(?!\d)")
 _EMAIL_FALLBACK_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 _GENERIC_TITLES = {"个人简历", "简历", "求职简历", "应聘简历", "基本信息", "个人信息", "自我评价", "教育背景", "教育经历", "工作经历", "项目经历"}
+_NON_NAME_KEYWORDS = (
+    "简历", "岗位", "经理", "主管", "专员", "总监", "工程师", "技术员", "实习", "招聘", "应聘",
+    "直聘", "附件", "本科", "硕士", "博士", "经验", "公司", "中心", "部门", "市场", "运营",
+    "研发", "产品", "销售", "医疗", "生物", "检验", "杭州", "北京", "上海", "深圳", "广州",
+    "浙江", "未知", "匿名", "未命名", "助理", "顾问", "老师", "医生", "护士", "专场", "推荐",
+    "求职", "通知", "投递", "候选人", "人员", "工作", "学历", "专业",
+)
+_FILE_EXT_RE = re.compile(r"\.(?:pdf|docx?|png|jpe?g|txt|md)$", re.I)
+_MAIL_PREFIX_RE = re.compile(r"^(?:(?:re|fwd|回复|转发)\s*[:：]\s*|(?:【\s*boss直聘\s*】|\[\s*boss直聘\s*\]|boss直聘)\s*)+", re.I)
+_TRAILING_RESUME_RE = re.compile(r"(?:的个人简历|个人简历|的简历|简历)$")
+_CJK_NAME_RE = re.compile(r"^([\u4e00-\u9fff]{2,4})$")
 
 
-def identity_from_text(text, subject=None):
+def _clean_name_candidate(token: str) -> str | None:
+    text = str(token or "").strip().strip("（）()[]【】<>《》-—_·• ")
+    text = _TRAILING_RESUME_RE.sub("", text).strip()
+    if not _CJK_NAME_RE.match(text):
+        return None
+    if text in _GENERIC_TITLES:
+        return None
+    if any(kw in text for kw in _NON_NAME_KEYWORDS):
+        return None
+    return text
+
+
+def _extract_name_from_label(raw: str | None) -> str | None:
+    text = str(raw or "").strip()
+    if not text:
+        return None
+    text = _FILE_EXT_RE.sub("", text).strip()
+    text = _MAIL_PREFIX_RE.sub("", text).strip()
+    # BOSS 直聘常见格式：【岗位_城市 15-25K】张三 9年
+    m_bracket = re.search(r"[】\]]\s*([^\s|｜/_—\-·•]+)", text)
+    if m_bracket:
+        found = _clean_name_candidate(m_bracket.group(1))
+        if found:
+            return found
+    # 常见分隔符格式：张三-市场经理 / 张三 | 9年 | ... / 个人简历-张三
+    for part in re.split(r"[|｜/_—\-]+", text):
+        part = part.strip()
+        if not part:
+            continue
+        first_token = part.split()[0] if part.split() else ""
+        for cand in (part, first_token):
+            found = _clean_name_candidate(cand)
+            if found:
+                return found
+    return None
+
+
+def extract_name_from_metadata(subject: str | None = None, filename: str | None = None) -> str | None:
+    """Best-effort candidate name fallback from mail subject or attachment filename."""
+    return _extract_name_from_label(subject) or _extract_name_from_label(filename)
+
+
+def identity_from_text(text, subject=None, filename=None):
     result = {}
     for key, labels in {"name": "姓名", "phone": "手机号码|手机号|手机|联系电话|电话",
                         "email": "电子邮箱|邮箱|email"}.items():
@@ -48,8 +101,8 @@ def identity_from_text(text, subject=None):
             if 2 <= len(subj_name) <= 10 and subj_name in text:
                 result["name"] = subj_name
         if not result.get("name"):
-            m = re.search(r"(?m)^#\s+([\u4e00-\u9fff]{2,4})\s*$", text)
-            if m and m.group(1) not in _GENERIC_TITLES:
+            m = re.search(r"(?m)^#{1,3}\s+([\u4e00-\u9fff]{2,4})(?:\s*[|｜/·]\s*.*)?$", text)
+            if m and m.group(1) not in _GENERIC_TITLES and not any(kw in m.group(1) for kw in _NON_NAME_KEYWORDS):
                 result["name"] = m.group(1)
     name, phone, email = contacts(result)
     return {"name": result["name"] if name else None, "phone": phone, "email": email}
@@ -281,17 +334,21 @@ class Pipeline:
     def structure(self, row, raw):
         return encode(self.response(self.read(row, "TEXT_EXTRACTION")))
 
-    def facts(self, data, result, *, subject=None):
+    def facts(self, data, result, *, subject=None, filename=None):
         clean_text = normalize_mineru_markdown(data["text"])
         try:
             extract.validate_extraction(result, clean_text)
         except extract.ExtractionContractError:
             raise StageFailure("AMBIGUOUS", "STRUCTURE_INVALID") from None
-        merged_id = dict(identity_from_text(clean_text, subject=subject))
+        merged_id = dict(identity_from_text(clean_text, subject=subject, filename=filename))
         llm_raw = {k: (result[k]["value"] if result.get(k) else None) for k in extract.IDENTITY_SCALARS}
         lname, lphone, lemail = contacts(llm_raw)
         if lname:
             merged_id["name"] = llm_raw["name"].strip()
+        if not merged_id.get("name"):
+            meta_name = extract_name_from_metadata(subject=subject, filename=filename)
+            if meta_name and contacts({"name": meta_name})[0]:
+                merged_id["name"] = meta_name
         if lphone:
             merged_id["phone"] = lphone
         if lemail:
@@ -330,7 +387,12 @@ class Pipeline:
     def validate(self, row, raw):
         mail = self.store._run(lambda cur: one(cur, "SELECT subject FROM mail_receive_log WHERE id=%s", (row["mail_id"],)))
         subject = mail["subject"] if mail else None
-        return encode(self.facts(self.read(row, "TEXT_EXTRACTION"), self.read(row, "STRUCTURED_EXTRACTION"), subject=subject))
+        return encode(self.facts(
+            self.read(row, "TEXT_EXTRACTION"),
+            self.read(row, "STRUCTURED_EXTRACTION"),
+            subject=subject,
+            filename=row.get("original_filename"),
+        ))
 
     def persist(self, row, raw):
         return self.read(row, "VALIDATION")
@@ -354,7 +416,7 @@ class Pipeline:
             raise StageFailure("AMBIGUOUS", "DOCUMENT_INCOMPLETE")
         mail = self.store._run(lambda cur: one(cur, "SELECT subject FROM mail_receive_log WHERE id=%s", (row["mail_id"],)))
         subject = mail["subject"] if mail else None
-        return self.facts(data, self.response(data), subject=subject)
+        return self.facts(data, self.response(data), subject=subject, filename=row.get("original_filename"))
 
     def run(self, stop):
         run_workers(self.store, self.handlers, self.version, SCHEMA, stop, reparse=self.reparse)

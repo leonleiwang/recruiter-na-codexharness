@@ -108,6 +108,8 @@ def identity(cur, facts, observed):
     if target:
         updates = {"first_seen_at": min(observed, target["first_seen_at"]),
                    "last_seen_at": max(observed, target["last_seen_at"])}
+        if name and not target.get("name"):
+            updates.update({"name": facts["name"], "name_norm": name})
         for field, value in (("phone", phone), ("email", email)):
             stamp = field + "_observed_at"
             if value and (not target[stamp] or observed > target[stamp]):
