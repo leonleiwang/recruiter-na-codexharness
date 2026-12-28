@@ -363,7 +363,8 @@ def _render_candidates(request: dict[str, Any], batch: list[dict[str, Any]], *, 
     lines = [f"### 👥 {request.get('position_title') or '当前岗位'}｜本批推荐 {len(batch)} 人", ""]
     for idx, item in enumerate(batch, 1):
         lines.extend((["---", ""] if idx == 1 else ["", "────────────", ""]))
-        lines.append(f"**{idx}. {item.get('name') or item.get('candidate_id')}**")
+        badge = "⚠️ 待核实推荐" if item.get("readiness") == "needs_verification" else "✅ 直接推荐"
+        lines.append(f"**{idx}. {item.get('name') or item.get('candidate_id')}**｜{badge}")
         summary = item.get("summary") or {}
         bits = [str(x) for x in [summary.get("current_position"), summary.get("degree"), (f"{summary.get('total_work_years')}年经验" if summary.get("total_work_years") not in (None, "", 0) else ""), summary.get("location")] if x]
         if bits:

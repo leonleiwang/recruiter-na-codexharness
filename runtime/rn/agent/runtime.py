@@ -79,14 +79,10 @@ def _format_live_context(requests_repo: HiringRequestRepository, owner: str) -> 
         if extras:
             lines.append(f"- 本轮额外关注项：{'；'.join(str(x) for x in extras)}")
         if summary:
-            passed = (
-                summary["pass_count"]
-                if summary.get("pass_count") is not None
-                else (int(summary.get("ready_count") or 0) + int(summary.get("needs_verification_count") or 0))
-            )
             lines.append(
                 f"- 最近筛选总览：评估 {summary.get('evaluated_count', 0)} 人 / "
-                f"推荐 {passed} 人 / "
+                f"直接推荐 {summary.get('ready_count', 0)} 人 / "
+                f"待核实推荐 {summary.get('needs_verification_count', 0)} 人 / "
                 f"未通过 {summary.get('reject_count', 0)} 人"
             )
         shown_ids = set(active.get("recommended_candidate_ids") or [])
@@ -95,7 +91,7 @@ def _format_live_context(requests_repo: HiringRequestRepository, owner: str) -> 
             latest = _latest_batch(active, rows)
             if latest:
                 rendered = "、".join(
-                    f"第{i}个={display_candidate_name(c)}"
+                    f"第{i}个={display_candidate_name(c)}({c.get('readiness', 'ready')})"
                     for i, c in enumerate(latest, 1)
                 )
                 lines.append(f"- 当前批次候选人：{rendered}")

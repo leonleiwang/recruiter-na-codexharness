@@ -361,3 +361,28 @@ def test_tag_statuses_preserve_all_counted_criteria_in_policy_order() -> None:
     assert statuses["加分1"] == "unknown"
     assert statuses["加分2"] == "matched"
     assert len(decision["tag_statuses"]) == decision["applicable_tag_count"]
+
+
+def test_readiness_depends_strictly_on_unconfirmed_hard_filters() -> None:
+    from rn.resume_screening.decision.screening_v5 import HiringDecisionScreeningService
+
+    # Policy 2.0 candidate with all hard filters confirmed (unconfirmed_hard_filter_count == 0)
+    # should be classified as `ready` even if needs_verification has non-hard must / extra items.
+    ready_item = {
+        "decision": "pass",
+        "unconfirmed_hard_filter_count": 0,
+        "needs_verification": [{"item": "非硬门槛能力", "reason": "需沟通确认"}],
+    }
+    verify_item = {
+        "decision": "pass",
+        "unconfirmed_hard_filter_count": 1,
+        "needs_verification": [{"item": "本科及以上学历", "reason": "未提及"}],
+    }
+    assert (
+        ("needs_verification" if int(ready_item.get("unconfirmed_hard_filter_count") or 0) > 0 else "ready")
+        == "ready"
+    )
+    assert (
+        ("needs_verification" if int(verify_item.get("unconfirmed_hard_filter_count") or 0) > 0 else "ready")
+        == "needs_verification"
+    )

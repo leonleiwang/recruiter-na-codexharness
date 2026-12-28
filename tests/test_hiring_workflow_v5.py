@@ -249,16 +249,16 @@ def test_screening_renders_candidate_decisions_without_score_fields(tmp_path: Pa
     assert ready["state"] == "JD_READY"
     out = wf.handle("dingtalk:alice", "开始筛选")
     assert [x["candidate_id"] for x in out["candidates"]] == ["C1", "C2", "C3"]
-    assert "可直接推荐" not in out["message"]
-    assert "需确认" not in out["message"]
+    assert "直接推荐" in out["message"]
+    assert "待核实推荐" in out["message"]
     assert "**待核实：**" not in out["message"]
     assert "推荐依据" in out["message"]
     assert "符合标签" in out["message"]
     assert "**通过理由：**" in out["message"]
     assert "**面试重点：**" in out["message"]
     assert "本批推荐 3 人\n\n---\n\n**1." in out["message"]
-    assert "**1. 甲**\n" in out["message"]
-    assert "\n\n────────────\n\n**2. 乙**\n" in out["message"]
+    assert "**1. 甲**｜✅ 直接推荐\n" in out["message"]
+    assert "\n\n────────────\n\n**2. 乙**｜✅ 直接推荐\n" in out["message"]
     for forbidden in ("CS ", "RQ ", "JM ", "画像匹配", "JD 匹配"):
         assert forbidden not in out["message"]
 

@@ -270,9 +270,8 @@ def test_confirm_then_screen_and_canonical_card_preserved(tmp_path: Path):
     assert r2["decision_summary"]["reject_count"] == 1
     # Canonical guard preserved overview + exact download links
     assert "本轮筛选总览" in r2["message"]
-    assert "推荐 **4** 人" in r2["message"]
-    assert "直接推荐" not in r2["message"]
-    assert "待核实推荐" not in r2["message"]
+    assert "直接推荐 **2** 人" in r2["message"]
+    assert "待核实推荐 **2** 人" in r2["message"]
     assert "硬门槛未通过 **1** 人" in r2["message"]
     assert "[下载个人简历](https://dl.example.test/" in r2["message"]
     assert len(memory.recent_turns("dingtalk:alice", "conv-1", limit=10)) == 4
@@ -520,8 +519,8 @@ def test_retry_merges_resorts_unseen_tail_and_preserves_multi_run_evidence(tmp_p
     assert "已完成 1 位待重试候选人评估" in r2["message"]
     assert "已合并至原候选池并重新排序" in r2["message"]
     assert "共评估 **6** 人" in r2["message"]
-    assert "推荐 **5** 人" in r2["message"]
-    assert "直接推荐" not in r2["message"]
+    assert "直接推荐 **4** 人" in r2["message"]
+    assert "待核实推荐 **1** 人" in r2["message"]
     assert "待重试" not in r2["message"].split("### 👥")[0].split("本轮筛选总览")[1]
     assert r2["decision_summary"] == {
         "evaluated_count": 6,
@@ -962,27 +961,24 @@ def test_get_current_batch_preserves_screening_overview_in_same_turn(tmp_path: P
     wf, _, _, _, _ = _make_workflow(tmp_path, llm)
     res = wf.handle("dingtalk:alice", "直接筛HRSSC", "conv-ov")
     assert "### 📊 HRSSC专员｜本轮筛选总览" in res["message"]
-    assert "推荐 **4** 人" in res["message"]
+    assert "直接推荐 **2** 人" in res["message"]
+    assert "待核实推荐 **2** 人" in res["message"]
     assert "硬门槛未通过 **1** 人" in res["message"]
-    assert "直接推荐" not in res["message"]
-    assert "待核实推荐" not in res["message"]
     assert "[下载个人简历](https://dl.example.test/" in res["message"]
 
 
-def test_renderer_two_state_overview_and_merged_interview_focus():
+def test_renderer_three_state_overview_and_merged_interview_focus():
     from rn.agent.renderer import render_candidate_batch, render_screening_overview
 
-    # Legacy summary without pass_count falls back to ready_count + needs_verification_count.
     overview = render_screening_overview("检验技术员", {
         "evaluated_count": 5,
         "ready_count": 1,
         "needs_verification_count": 2,
         "reject_count": 2,
     })
-    assert "推荐 **3** 人" in overview
+    assert "直接推荐 **1** 人" in overview
+    assert "待核实推荐 **2** 人" in overview
     assert "硬门槛未通过 **2** 人" in overview
-    assert "直接推荐" not in overview
-    assert "待核实推荐" not in overview
 
     msg = render_candidate_batch(
         {"position_title": "检验技术员", "request": {}},
@@ -1001,7 +997,7 @@ def test_renderer_two_state_overview_and_merged_interview_focus():
             "hard_check_summary": {"items": [{"name": "学历要求", "status": "pass"}]},
         }],
     )
-    assert "**1. 胡太开**\n" in msg
+    assert "**1. 胡太开**｜⚠️ 待核实推荐\n" in msg
     assert "可直接推荐" not in msg
     assert "通过（需确认）" not in msg
     assert "**待核实：**" not in msg
@@ -1076,7 +1072,7 @@ def test_get_candidate_evidence_omits_readiness_and_legacy_doc_notes(tmp_path: P
         side_effects={},
     )
     cand = out["candidates"][0]
-    assert "readiness" not in cand
+    assert cand["readiness"] in {"ready", "needs_verification"}
     assert [x["item"] for x in cand["needs_verification"]] == ["社保经验"]
 
 

@@ -1092,19 +1092,13 @@ class RecruiterToolKit:
         side_effects["canonical_markdown"] = markdown
         self.requests.focus_for_owner(owner, req_id)
 
-        llm_summary = {
-            "evaluated_count": summary["evaluated_count"],
-            "pass_count": summary["pass_count"],
-            "reject_count": summary["reject_count"],
-            "technical_failure_count": summary["technical_failure_count"],
-        }
         return {
             "status": latest["status"],
             "request_id": req_id,
-            "screening_summary": llm_summary,
+            "screening_summary": summary,
             "shown_count": len(batch),
             "shown_candidates": [
-                {"ordinal": i, "name": display_candidate_name(c)}
+                {"ordinal": i, "name": display_candidate_name(c), "readiness": c.get("readiness")}
                 for i, c in enumerate(batch, 1)
             ],
             "note": "完整的筛选总览、推荐卡片和下载链接已由系统生成，请勿再调用 get_current_batch，也勿篡改人数或省略下载链接。",
@@ -1136,7 +1130,7 @@ class RecruiterToolKit:
             "request_id": req_id,
             "shown_count": len(batch),
             "shown_candidates": [
-                {"ordinal": i, "name": c.get("name")}
+                {"ordinal": i, "name": c.get("name"), "readiness": c.get("readiness")}
                 for i, c in enumerate(batch, 1)
             ],
         }
@@ -1170,7 +1164,7 @@ class RecruiterToolKit:
             "request_id": req_id,
             "shown_count": len(batch),
             "shown_candidates": [
-                {"ordinal": i, "name": c.get("name")}
+                {"ordinal": i, "name": c.get("name"), "readiness": c.get("readiness")}
                 for i, c in enumerate(batch, 1)
             ],
         }
@@ -1259,6 +1253,7 @@ class RecruiterToolKit:
             results.append({
                 "ref": str(ref),
                 "name": display_candidate_name(target),
+                "readiness": str(target.get("readiness") or ""),
                 "summary": target.get("summary") or decision.get("candidate_summary") or {},
                 "hard_checks": (decision.get("hard_check_summary") or target.get("hard_check_summary") or {}).get("items") or [],
                 "criteria_evidence": criteria_evidence,

@@ -131,16 +131,14 @@ def _merge_interview_focus(
 
 def render_screening_overview(position_title: str, summary: dict[str, Any]) -> str:
     evaluated = int(summary.get("evaluated_count") or 0)
-    passed = (
-        int(summary["pass_count"])
-        if summary.get("pass_count") is not None
-        else (int(summary.get("ready_count") or 0) + int(summary.get("needs_verification_count") or 0))
-    )
+    ready = int(summary.get("ready_count") or 0)
+    needs_verify = int(summary.get("needs_verification_count") or 0)
     rejected = int(summary.get("reject_count") or 0)
     failed = int(summary.get("technical_failure_count") or 0)
     title = clean_display_text(position_title or "当前岗位")
     parts = [
-        f"✅ 推荐 **{passed}** 人",
+        f"✅ 直接推荐 **{ready}** 人",
+        f"⚠️ 待核实推荐 **{needs_verify}** 人",
         f"❌ 硬门槛未通过 **{rejected}** 人",
     ]
     if failed > 0:
@@ -210,7 +208,8 @@ def render_candidate_batch(
     lines = [f"### 👥 {position_title}｜本批推荐 {len(batch)} 人", ""]
     for idx, item in enumerate(batch, 1):
         lines.extend(["---", ""] if idx == 1 else ["", "────────────", ""])
-        lines.append(f"**{idx}. {display_candidate_name(item)}**")
+        badge = "⚠️ 待核实推荐" if item.get("readiness") == "needs_verification" else "✅ 直接推荐"
+        lines.append(f"**{idx}. {display_candidate_name(item)}**｜{badge}")
         cand_summary = item.get("summary") or {}
         bits = [
             clean_display_text(x)

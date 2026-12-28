@@ -810,7 +810,13 @@ class HiringDecisionScreeningService:
                 "candidate_id": item.get("candidate_id"),
                 "name": item.get("name"),
                 "decision": "pass",
-                "readiness": "needs_verification" if item.get("needs_verification") else "ready",
+                "readiness": (
+                    "needs_verification"
+                    if int(item.get("unconfirmed_hard_filter_count") or 0) > 0
+                    else "ready"
+                ) if (self.engine == "policy_evidence" or "unconfirmed_hard_filter_count" in item) else (
+                    "needs_verification" if item.get("needs_verification") else "ready"
+                ),
                 "needs_verification": item.get("needs_verification") or [],
                 "interview_focus": item.get("interview_focus") or [],
                 "preference_signals": item.get("preference_signals") or [],
