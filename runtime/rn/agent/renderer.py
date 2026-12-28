@@ -289,7 +289,7 @@ def render_candidate_batch(
         "看中某人可回复「选第1个/第2个/第3个」或直接说名字。"
     ]
     if int(summary.get("reject_count") or 0) > 0:
-        hints.append("想确认是否误杀可问「被淘汰的人为什么没过」。")
+        hints.append("如需复核未通过原因，可回复「未通过的人为什么没过」。")
     if isinstance(req_payload.get("temp_policy_snapshot"), dict):
         hints.append("对这套临时标准满意可回复「保存这套标准供审核」。")
     lines.append("\n---\n\n" + " ".join(hints))

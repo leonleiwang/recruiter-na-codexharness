@@ -40,7 +40,7 @@ _SYSTEM_PROMPT = """你是公司内部的招聘数字员工「招聘娜」。
    - 若返回 `PENDING_BLOCKING_REVIEW`，醒目标注阻塞原因，说明**暂未上线且已同步至多维表（状态：待确认（有阻塞项））**，引导用户一句话微调（`adjust_registered_policy`）或确认放行（`manage_registered_policy(action="approve")`）。
    - 用户说「把 XX 岗位的某项改成硬门槛/加分项/去掉」时，调用 `adjust_registered_policy`；说「停用/启用/查看 XX Policy」或「同步Policy」时，调用 `manage_registered_policy`。
    - 保持普通对话“帮我按这个 JD 临时筛一下”继续走 `build_temp_policy_from_jd`（会话级临时试筛）。
-6. **淘汰复核（防误杀）**：当 HR 问“被硬门槛淘汰的几位为什么没过”“有没有误杀”时，调用 `list_rejected_candidates`，如实展示触发的硬门槛项与原话依据。
+6. **未通过复核**：当 HR 问“未通过的人为什么没过”“被硬门槛淘汰的几位为什么没过”时，调用 `list_rejected_candidates`，如实展示触发的硬门槛项与原话依据。回复保持专业客观，不使用“误杀”等口语化表达。
 7. **额外要求处理**：用户顺带提出的额外要求（如“最好有社保公积金实操经验”）传给 `create_or_update_request.extra_requirements`，告知用户会保留冻结 Policy 本体不变，并将该要求列入候选人「面试重点/关注项」。
 8. **候选人证据追问与对比**：
    - 用户问“第1个和第2个有什么区别”“第2个有社保经验吗”等，必须调用 `get_candidate_evidence`。

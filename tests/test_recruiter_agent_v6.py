@@ -923,7 +923,8 @@ def test_clean_display_text_and_slim_card_with_contextual_hints():
     assert "第四项应被截断" not in card
     assert "多省社保" in card
     assert "数据分析" in card
-    assert "被淘汰的人为什么没过" in card
+    assert "未通过的人为什么没过" in card
+    assert "误杀" not in card
     assert "保存这套标准供审核" in card
 
 
