@@ -102,6 +102,30 @@ def _first_quote(row: dict[str, Any]) -> str:
     return ""
 
 
+def _join_quotes(row: dict[str, Any], *, limit: int = 3, max_item_chars: int = 80) -> str:
+    """Join up to `limit` distinct non-empty evidence quotes so multi-line facts (e.g. degree + major) are preserved."""
+    parts: list[str] = []
+    for item in row.get("evidence") or []:
+        if not isinstance(item, dict):
+            continue
+        src_ref = item.get("source_ref")
+        raw = ""
+        if isinstance(src_ref, dict):
+            raw = str(src_ref.get("quote") or "")
+        if not raw:
+            raw = str(item.get("quote") or item.get("text") or "")
+        cleaned = re.sub(r"\s+", " ", raw).strip()
+        if not cleaned:
+            continue
+        if len(cleaned) > max_item_chars:
+            cleaned = cleaned[: max_item_chars - 3] + "..."
+        if cleaned not in parts:
+            parts.append(cleaned)
+        if len(parts) >= limit:
+            break
+    return "；".join(parts)
+
+
 def _criterion_status(row: dict[str, Any]) -> tuple[str, str]:
     return str(row.get("criterion_result") or "unknown"), str(row.get("evidence_status") or "none")
 
@@ -228,8 +252,9 @@ def decide_from_policy_report(
         if is_red:
             red_state = str(row.get("red_line_state") or "unconfirmed")
             if red_state == "fact_supported":
-                fail_reasons.append({"criterion": name, "evidence": quote, "rule": "prohibited_fact_supported"})
-                hard_items.append({"criterion_id": cid, "name": name, "status": "fail", "reason": reason, "evidence": quote})
+                fail_quote = _join_quotes(row, limit=3) or quote
+                fail_reasons.append({"criterion": name, "evidence": fail_quote, "reason": reason, "rule": "prohibited_fact_supported"})
+                hard_items.append({"criterion_id": cid, "name": name, "status": "fail", "reason": reason, "evidence": fail_quote})
             elif red_state == "fact_contradicted":
                 hard_items.append({"criterion_id": cid, "name": name, "status": "pass", "reason": "", "evidence": quote})
             else:
@@ -244,8 +269,9 @@ def decide_from_policy_report(
             in_or_group = bool(gid and gid in or_groups)
             if _is_confirmed_contradiction(row):
                 if not in_or_group or or_group_failed.get(str(gid), False):
-                    fail_reasons.append({"criterion": name, "evidence": quote, "rule": "hard_filter_confirmed_not_satisfied"})
-                    hard_items.append({"criterion_id": cid, "name": name, "status": "fail", "reason": reason, "evidence": quote})
+                    fail_quote = _join_quotes(row, limit=3) or quote
+                    fail_reasons.append({"criterion": name, "evidence": fail_quote, "reason": reason, "rule": "hard_filter_confirmed_not_satisfied"})
+                    hard_items.append({"criterion_id": cid, "name": name, "status": "fail", "reason": reason, "evidence": fail_quote})
                 else:
                     hard_items.append({"criterion_id": cid, "name": name, "status": "unknown", "reason": "备选组内存在其他可满足条件", "evidence": quote})
             elif _is_confirmed_satisfied(row):

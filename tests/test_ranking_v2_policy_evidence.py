@@ -308,3 +308,30 @@ def test_policy_max_input_chars_defaults_to_80000(monkeypatch) -> None:
     assert screening_v5._positive_int_env("RECRUITER_POLICY_MAX_INPUT_CHARS", 80000) == 80000
     monkeypatch.setenv("RECRUITER_POLICY_MAX_INPUT_CHARS", "100000")
     assert screening_v5._positive_int_env("RECRUITER_POLICY_MAX_INPUT_CHARS", 80000) == 100000
+
+
+def test_fail_reasons_preserve_multiple_quotes_and_reasoning_summary() -> None:
+    report = {
+        "status": "complete",
+        "assessments": [
+            {
+                "criterion_id": "H_EDU",
+                "criterion_result": "not_satisfied",
+                "evidence_status": "confirmed",
+                "channel_status": {"resume": "processed"},
+                "reasoning_summary": "候选人专业为生物技术，非医学检验专业",
+                "evidence": [
+                    {"relation": "contradictory", "grounding_status": "verified", "source_ref": {"quote": "学历：硕士"}},
+                    {"relation": "contradictory", "grounding_status": "verified", "source_ref": {"quote": "某某大学 生物技术专业"}},
+                ],
+            }
+        ],
+    }
+    req = {"request_id": "REQ-FAIL", "request": {"fields": {}}}
+    decision = decide_from_policy_report(_snapshot(), report, {"candidate_id": "FAIL-1", "name": "张鑫"}, request=req)
+    assert decision["decision"] == "fail"
+    assert len(decision["fail_reasons"]) == 1
+    fr = decision["fail_reasons"][0]
+    assert "学历：硕士" in fr["evidence"]
+    assert "某某大学 生物技术专业" in fr["evidence"]
+    assert fr["reason"] == "候选人专业为生物技术，非医学检验专业"
