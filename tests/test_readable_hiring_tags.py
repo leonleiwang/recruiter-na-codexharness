@@ -48,7 +48,7 @@ def test_names_survive_screening_and_show_inside_parentheses(tmp_path: Path):
     assert len(item["matched_tag_names"]) == item["matched_tag_count"] == 1
     assert "沟通表达能力" not in item["matched_tag_names"]
     text = _render_candidates(request(), [item])
-    assert "符合标签：1/1（检验科经验）" in text
+    assert "符合标签 1/1\n· 检验科经验" in text
     # 资格门槛单独一行，不混进「符合标签」。
     assert "**硬性条件：** 学历✅、检验资格证✅、工作地点✅" in text
 
@@ -134,7 +134,7 @@ def test_recommendation_card_uses_jd_rules_not_policy_count(tmp_path):
     for item in result['recommendations']:
         assert item['matched_tag_names'] == ['检验科经验']
         assert item['matched_tag_count'] == item['applicable_tag_count'] == 1
-    assert '符合标签：1/1（检验科经验）' in _render_candidates(req, result['recommendations'])
+    assert '符合标签 1/1\n· 检验科经验' in _render_candidates(req, result['recommendations'])
 
 
 def test_empty_jd_does_not_fall_back_to_policy_tags(tmp_path):
@@ -160,7 +160,7 @@ def test_jd_tag_total_tracks_resume_stage_of_actual_jd(count, resume_count, tmp_
     item = screening.screen_request(req)['recommendations'][0]
     assert item['applicable_tag_count'] == resume_count
     assert item['matched_tag_names'] == ['检验科经验']
-    assert f'符合标签：1/{resume_count}（检验科经验）' in _render_candidates(req, [item])
+    assert f'符合标签 1/{resume_count}\n· 检验科经验' in _render_candidates(req, [item])
 
 
 def test_jd_rule_hits_do_not_require_v5_llm_tag_confirmation(tmp_path):
@@ -210,7 +210,7 @@ def test_resume_stage_denominator_excludes_interview_only_labels(tmp_path):
     item = service.screen_request(req)['recommendations'][0]
     assert item['matched_tag_names'] == ['规范操作与执行能力', '检验科经验', '人员带教经验']
     assert item['matched_tag_count'] == item['applicable_tag_count'] == 3
-    assert '符合标签：3/3（' in _render_candidates(req, [item])
+    assert '符合标签 3/3\n· 规范操作与执行能力\n· 检验科经验\n· 人员带教经验' in _render_candidates(req, [item])
 
 
 def test_missing_resume_stage_evidence_stays_in_denominator(tmp_path):

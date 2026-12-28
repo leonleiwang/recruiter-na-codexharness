@@ -227,6 +227,7 @@ def decide_from_policy_report(
     hard_items: list[dict[str, Any]] = []
 
     matched_tag_names: list[str] = []
+    tag_statuses: list[dict[str, str]] = []
     applicable_tag_count = 0
     confirmed_resume_evidence_count = 0
     confirmed_must_mismatch_count = 0
@@ -288,10 +289,18 @@ def decide_from_policy_report(
         if dimension in _COUNTED_DIMENSIONS and "resume" in methods:
             applicable_tag_count += 1
             if _is_confirmed_satisfied(row):
+                tag_status = "matched"
                 matched_tag_names.append(name)
                 confirmed_resume_evidence_count += 1
                 if level == "must" or is_hard:
                     confirmed_core_capability_count += 1
+            elif _is_confirmed_contradiction(row):
+                tag_status = "not_satisfied"
+            elif _is_positive_partial(row):
+                tag_status = "partial"
+            else:
+                tag_status = "unknown"
+            tag_statuses.append({"name": name, "status": tag_status})
 
         if dimension != "trait" and "resume" in methods:
             if not is_hard and level == "must" and _is_confirmed_contradiction(row):
@@ -371,6 +380,7 @@ def decide_from_policy_report(
         "positive_partial_must_count": positive_partial_must_count,
         "matched_tag_count": len(matched_tag_names),
         "matched_tag_names": matched_tag_names,
+        "tag_statuses": tag_statuses,
         "applicable_tag_count": applicable_tag_count,
         "tag_match_source": "policy_evidence",
     }

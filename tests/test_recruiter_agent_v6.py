@@ -1111,4 +1111,93 @@ def test_download_links_prefer_notable_record_url_with_fallback(tmp_path: Path):
     assert links["CAND-FALLBACK"].startswith("https://dl.example.test/")
 
 
+def test_renderer_lists_matched_tags_and_reasons_on_separate_lines():
+    from rn.agent.renderer import render_candidate_batch
+
+    msg = render_candidate_batch(
+        {"position_title": "HRSSC专员", "request": {}},
+        [{
+            "candidate_id": "C1",
+            "name": "吴晓林",
+            "applicable_tag_count": 8,
+            "matched_tag_count": 3,
+            "matched_tag_names": [
+                "日常SSC服务项目交付能力",
+                "社保公积金、商业保险及福利管理",
+                "人才政策了解与统筹运用",
+            ],
+            "recommendation_reasons": [
+                "日常SSC服务项目交付能力：6年工作经验",
+                "社保公积金、商业保险及福利管理：负责五家分公司核算",
+                "人才政策了解与统筹运用：建立政策监测机制",
+            ],
+            "hard_check_summary": {"items": [{"name": "日常SSC服务项目交付能力", "status": "pass"}]},
+        }],
+    )
+    assert (
+        "**通过理由：** 简历阶段符合标签 3/8\n"
+        "· 日常SSC服务项目交付能力\n"
+        "· 社保公积金、商业保险及福利管理\n"
+        "· 人才政策了解与统筹运用"
+    ) in msg
+    assert (
+        "**推荐依据：**\n"
+        "① 日常SSC服务项目交付能力：6年工作经验\n"
+        "② 社保公积金、商业保险及福利管理：负责五家分公司核算\n"
+        "③ 人才政策了解与统筹运用：建立政策监测机制"
+    ) in msg
+
+
+def test_renderer_shows_all_tag_statuses_without_truncation():
+    from rn.agent.renderer import render_candidate_batch
+
+    tag_statuses = [
+        {"name": "判据1", "status": "matched"},
+        {"name": "判据2", "status": "partial"},
+        {"name": "判据3", "status": "unknown"},
+        {"name": "判据4", "status": "not_satisfied"},
+        {"name": "判据5", "status": "matched"},
+        {"name": "判据6", "status": "unknown"},
+        {"name": "判据7", "status": "matched"},
+        {"name": "判据8", "status": "unknown"},
+    ]
+    msg = render_candidate_batch(
+        {
+            "position_title": "HRSSC专员",
+            "request": {
+                "screening_summary": {"evaluated_count": 5, "pass_count": 3, "reject_count": 2},
+            },
+        },
+        [{
+            "candidate_id": "C1",
+            "name": "吴晓林",
+            "applicable_tag_count": 8,
+            "matched_tag_count": 3,
+            "tag_statuses": tag_statuses,
+        }],
+        include_overview=True,
+    )
+    assert (
+        "**📋 本岗位评估标签（共 8 项）：**\n"
+        "· 判据1\n"
+        "· 判据2\n"
+        "· 判据3\n"
+        "· 判据4\n"
+        "· 判据5\n"
+        "· 判据6\n"
+        "· 判据7\n"
+        "· 判据8"
+    ) in msg
+    assert (
+        "**通过理由：** 简历阶段符合标签 3/8\n"
+        "· 判据1 ✅\n"
+        "· 判据2 ⚠️（部分匹配）\n"
+        "· 判据4 ❌\n"
+        "· 判据5 ✅\n"
+        "· 判据7 ✅"
+    ) in msg
+    assert "❓（简历未提及）" not in msg
+    assert "等共" not in msg
+
+
 

@@ -795,12 +795,14 @@ class HiringDecisionScreeningService:
             if self.engine == "policy_evidence":
                 matched_tag_count = int(item.get("matched_tag_count") or 0)
                 matched_tag_names = list(item.get("matched_tag_names") or [])
+                tag_statuses = list(item.get("tag_statuses") or [])
                 applicable_tag_count = int(item.get("applicable_tag_count") or 0)
                 tag_match_source = str(item.get("tag_match_source") or "policy_evidence")
             else:
                 tag_view = item["jd_tag_summary"]
                 matched_tag_count = tag_view["matched_tag_count"]
                 matched_tag_names = tag_view["matched_tag_names"]
+                tag_statuses = []
                 applicable_tag_count = tag_view["applicable_tag_count"]
                 tag_match_source = tag_view["source"]
             recommendations.append({
@@ -817,6 +819,7 @@ class HiringDecisionScreeningService:
                 **({k:item[k] for k in ("source_namespace","source_file_sha256")} if item.get("source_file_sha256") else {}),
                 "matched_tag_count": matched_tag_count,
                 "matched_tag_names": matched_tag_names,
+                "tag_statuses": tag_statuses,
                 "applicable_tag_count": applicable_tag_count,
                 "tag_match_source": tag_match_source,
                 "confirmed_resume_evidence_count": int(item.get("confirmed_resume_evidence_count") or 0),

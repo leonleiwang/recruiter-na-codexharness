@@ -336,3 +336,28 @@ def test_fail_reasons_preserve_multiple_quotes_and_reasoning_summary() -> None:
     assert "学历：硕士" in fr["evidence"]
     assert "某某大学 生物技术专业" in fr["evidence"]
     assert fr["reason"] == "候选人专业为生物技术，非医学检验专业"
+
+
+def test_tag_statuses_preserve_all_counted_criteria_in_policy_order() -> None:
+    report = {
+        "status": "complete",
+        "assessments": [
+            _row("H_EXP_A", "satisfied", "confirmed", quote="3年临床"),
+            _row("H_EXP_B", "unknown", "none"),
+            _row("M_CAP1", "satisfied", "confirmed", quote="能力1"),
+            _row("M_CAP2", "unknown", "partial", relation="partial", quote="部分经验"),
+            _row("M_CAP3", "not_satisfied", "confirmed", relation="contradictory", quote="明确不具备"),
+            _row("P_1", "unknown", "none"),
+            _row("P_2", "satisfied", "confirmed", quote="加分2"),
+            _row("P_3", "unknown", "none"),
+            _row("P_4", "unknown", "none"),
+        ],
+    }
+    decision = decide_from_policy_report(_snapshot(), report, {"candidate_id": "TAG-1", "name": "王五"}, request={"request_id": "REQ-T", "request": {"fields": {}}})
+    statuses = {entry["name"]: entry["status"] for entry in decision["tag_statuses"]}
+    assert statuses["核心能力1"] == "matched"
+    assert statuses["核心能力2"] == "partial"
+    assert statuses["核心能力3"] == "not_satisfied"
+    assert statuses["加分1"] == "unknown"
+    assert statuses["加分2"] == "matched"
+    assert len(decision["tag_statuses"]) == decision["applicable_tag_count"]

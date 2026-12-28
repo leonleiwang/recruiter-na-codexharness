@@ -234,6 +234,20 @@ def _display_items(rows: Any, limit: int = 4) -> str:
     return "；".join(out)
 
 
+def _format_tag_status_line(entry: dict[str, Any]) -> str:
+    name = str(entry.get("name") or "").strip()
+    status = str(entry.get("status") or "unknown").strip()
+    if not name:
+        return ""
+    if status == "matched":
+        return f"· {name} ✅"
+    if status == "partial":
+        return f"· {name} ⚠️（部分匹配）"
+    if status == "not_satisfied":
+        return f"· {name} ❌"
+    return f"· {name} ❓（简历未提及）"
+
+
 def _verification_priority(row: Any) -> int:
     reason = str(row.get("reason") or row.get("evidence") or row.get("detail") or "") if isinstance(row, dict) else str(row or "")
     if "本次招聘补充要求" in reason:
@@ -355,20 +369,52 @@ def _render_candidates(request: dict[str, Any], batch: list[dict[str, Any]], *, 
         if bits:
             lines.append("｜".join(bits))
         tag_total = int(item.get("applicable_tag_count") or 0)
-        tag_summary = f"简历阶段符合标签：{int(item.get('matched_tag_count') or 0)}/{tag_total}" if tag_total else "已按本次岗位标签完成筛选"
-        if not tag_total and item.get("tag_match_source") == "resume_screening_jd_rules":
-            tag_summary = "本次JD未解析出可匹配的能力/经验标签"
+        raw_statuses = item.get("tag_statuses")
         if tag_total:
-            names = item.get("matched_tag_names")
-            detail = "历史记录未保存标签明细" if names is None else ("、".join(names) or "暂无已确认命中标签")
-            tag_summary += f"（{detail}）"
-        lines.append(f"**通过理由：** {tag_summary}")
+            if isinstance(raw_statuses, list) and raw_statuses:
+                status_lines = [
+                    _format_tag_status_line(entry)
+                    for entry in raw_statuses
+                    if isinstance(entry, dict) and str(entry.get("status") or "unknown").strip() in {"matched", "partial", "not_satisfied"}
+                ]
+                status_lines = [line for line in status_lines if line]
+                if status_lines:
+                    tag_block = (
+                        f"**通过理由：** 简历阶段符合标签 {int(item.get('matched_tag_count') or 0)}/{tag_total}\n"
+                        + "\n".join(status_lines)
+                    )
+                else:
+                    tag_block = f"**通过理由：** 简历阶段符合标签：{int(item.get('matched_tag_count') or 0)}/{tag_total}（暂无已确认命中标签）"
+            else:
+                names = item.get("matched_tag_names")
+                if names is None:
+                    tag_block = f"**通过理由：** 简历阶段符合标签：{int(item.get('matched_tag_count') or 0)}/{tag_total}（历史记录未保存标签明细）"
+                else:
+                    cleaned_names = [str(n).strip() for n in names if str(n).strip()]
+                    if not cleaned_names:
+                        tag_block = f"**通过理由：** 简历阶段符合标签：{int(item.get('matched_tag_count') or 0)}/{tag_total}（暂无已确认命中标签）"
+                    else:
+                        tag_lines = [f"· {n}" for n in cleaned_names]
+                        tag_block = (
+                            f"**通过理由：** 简历阶段符合标签 {int(item.get('matched_tag_count') or 0)}/{tag_total}\n"
+                            + "\n".join(tag_lines)
+                        )
+        elif item.get("tag_match_source") == "resume_screening_jd_rules":
+            tag_block = "**通过理由：** 本次JD未解析出可匹配的能力/经验标签"
+        else:
+            tag_block = "**通过理由：** 已按本次岗位标签完成筛选"
+        lines.append(tag_block)
         hard_line = _hard_condition_line(item.get("hard_check_summary"))
         if hard_line:
             lines.append(hard_line)
-        reasons = item.get("recommendation_reasons") or []
+        reasons = [str(x).strip() for x in (item.get("recommendation_reasons") or [])[:3] if str(x).strip()]
         if reasons:
-            lines.append("推荐依据：" + "；".join(str(x) for x in reasons[:3]))
+            numerals = "①②③④⑤"
+            reason_lines = [
+                f"{numerals[i] if i < len(numerals) else f'{i + 1}.'} {reason}"
+                for i, reason in enumerate(reasons)
+            ]
+            lines.append("**推荐依据：**\n" + "\n".join(reason_lines))
         interview = _merged_interview_items(item.get("needs_verification"), item.get("interview_focus"), 4)
         if interview:
             lines.append("**面试重点：**\n" + "\n".join(interview))
