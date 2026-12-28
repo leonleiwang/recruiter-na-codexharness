@@ -26,6 +26,7 @@ from rn.policy_lifecycle import (
 )
 from rn.hiring_requests import HiringRequestRepository
 from rn.hiring_workflow_v5 import ACTIVE_INPUT_STATUSES, STATUS_LABELS, _latest_batch
+from rn.notable_sync.record_links import NotableResumeLinkResolver
 from rn.progress import emit_progress
 from rn.resume_delivery import ResumeDeliveryError
 from rn.resume_intake.recruitment import PositionRequired
@@ -536,6 +537,7 @@ class RecruiterToolKit:
         profile_repo: Any | None = None,
         policy_builder_model: Any | None = None,
         policy_lifecycle: PolicyLifecycleService | None = None,
+        notable_links: NotableResumeLinkResolver | None = None,
     ) -> None:
         self.requests = request_repo
         self.policy_registry = policy_registry
@@ -546,6 +548,7 @@ class RecruiterToolKit:
         self.profiles = profile_repo
         self.policy_builder_model = policy_builder_model
         self.policy_lifecycle = policy_lifecycle or PolicyLifecycleService(registry=self.policy_registry)
+        self.notable_links = notable_links if notable_links is not None else NotableResumeLinkResolver.from_env()
 
     def _active_positions(self) -> list[dict[str, Any]]:
         if self.intake_source is None or not hasattr(self.intake_source, "store"):
@@ -558,12 +561,17 @@ class RecruiterToolKit:
 
     def _download_links(self, request: dict[str, Any], batch: list[dict[str, Any]]) -> dict[str, str]:
         links: dict[str, str] = {}
-        if self.downloads is None:
-            return links
         from rn.resume_downloads import DownloadDenied
         for candidate in batch:
             cid = str(candidate.get("candidate_id") or "")
             if not cid:
+                continue
+            if self.notable_links is not None and self.notable_links.enabled:
+                notable_url = self.notable_links.url_for(candidate)
+                if notable_url:
+                    links[cid] = notable_url
+                    continue
+            if self.downloads is None:
                 continue
             try:
                 links[cid] = self.downloads.url_for(request, cid)

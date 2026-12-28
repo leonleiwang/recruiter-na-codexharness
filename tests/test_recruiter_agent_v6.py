@@ -1080,4 +1080,35 @@ def test_get_candidate_evidence_omits_readiness_and_legacy_doc_notes(tmp_path: P
     assert [x["item"] for x in cand["needs_verification"]] == ["社保经验"]
 
 
+def test_download_links_prefer_notable_record_url_with_fallback(tmp_path: Path):
+    from rn.notable_sync.record_links import NotableResumeLinkResolver
+
+    class _FakeLinkClient:
+        def list_sheets(self):
+            return [{"id": "S_RES", "name": "简历表"}]
+
+        def list_all_records(self, _sheet_id: str):
+            return [{"id": "ROW_103", "fields": {"简历ID": "501", "候选人ID": "103"}}]
+
+    llm = ScriptedLLM([AgentModelResponse(content="ok")])
+    wf, _, _, _, _ = _make_workflow(tmp_path, llm)
+    wf.toolkit.notable_links = NotableResumeLinkResolver(
+        "base-demo",
+        view_id="view-demo",
+        client_factory=lambda: _FakeLinkClient(),
+        refresh_cooldown_seconds=300.0,
+    )
+    links = wf.toolkit._download_links(
+        {"request_id": "REQ-1"},
+        [
+            {"candidate_id": "INTAKE-recruiterdev-103"},
+            {"candidate_id": "CAND-FALLBACK"},
+        ],
+    )
+    assert links["INTAKE-recruiterdev-103"] == (
+        "https://alidocs.dingtalk.com/notable/record?dentryUuid=base-demo&rowId=ROW_103&sheetId=S_RES&viewId=view-demo"
+    )
+    assert links["CAND-FALLBACK"].startswith("https://dl.example.test/")
+
+
 

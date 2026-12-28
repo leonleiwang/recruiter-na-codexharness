@@ -611,3 +611,69 @@ def test_sync_engine_uploads_attachments_incrementally(tmp_path: Path) -> None:
     second = engine.sync_once(dry_run=False)
     assert second["sheets"]["简历表"]["attachments"] == {"eligible": 2, "uploaded": 0, "skipped": 2, "failed": 0}
     assert client.uploaded_files == ["a.pdf", "b.pdf"]
+
+
+def test_notable_resume_link_resolver_lookup_cache_and_tie_break() -> None:
+    from rn.notable_sync.record_links import (
+        NotableResumeLinkResolver,
+        build_notable_record_url,
+        extract_intake_candidate_id,
+    )
+
+    assert build_notable_record_url("base123", "sheet456", "row789") == (
+        "https://alidocs.dingtalk.com/notable/record?dentryUuid=base123&rowId=row789&sheetId=sheet456"
+    )
+    assert build_notable_record_url("base123", "sheet456", "row789", "view001") == (
+        "https://alidocs.dingtalk.com/notable/record?dentryUuid=base123&rowId=row789&sheetId=sheet456&viewId=view001"
+    )
+    assert extract_intake_candidate_id("INTAKE-recruiterdev-103") == "103"
+    assert extract_intake_candidate_id("42") == "42"
+    assert extract_intake_candidate_id("CAND-LEGACY") == ""
+
+    calls = {"list": 0}
+
+    class _FakeLinkClient:
+        def list_sheets(self):
+            return [{"id": "S_JOB", "name": "岗位表"}, {"id": "S_RES", "name": "简历表"}]
+
+        def list_all_records(self, sheet_id: str):
+            calls["list"] += 1
+            assert sheet_id == "S_RES"
+            return [
+                {"id": "R_OLD", "fields": {"简历ID": "201", "候选人ID": "103"}},
+                {"id": "R_NEW", "fields": {"简历ID": "205", "候选人ID": "103"}},
+                {"id": "R_OTHER", "fields": {"简历ID": "300", "候选人ID": "88"}},
+            ]
+
+    resolver = NotableResumeLinkResolver(
+        "base123",
+        view_id="view001",
+        client_factory=lambda: _FakeLinkClient(),
+        ttl_seconds=300.0,
+        refresh_cooldown_seconds=300.0,
+    )
+    # Exact resume_id lookup
+    assert resolver.url_for({"candidate_id": "INTAKE-recruiterdev-103", "resume_id": "201"}) == (
+        "https://alidocs.dingtalk.com/notable/record?dentryUuid=base123&rowId=R_OLD&sheetId=S_RES&viewId=view001"
+    )
+    # Candidate fallback chooses latest numeric 简历ID (205 -> R_NEW) and hits cache
+    assert resolver.url_for({"candidate_id": "INTAKE-recruiterdev-103"}) == (
+        "https://alidocs.dingtalk.com/notable/record?dentryUuid=base123&rowId=R_NEW&sheetId=S_RES&viewId=view001"
+    )
+    assert resolver.url_for({"candidate_id": "MISSING"}) is None
+    assert calls["list"] == 1
+
+
+def test_notable_resume_link_resolver_handles_errors_gracefully() -> None:
+    from rn.notable_sync.record_links import NotableResumeLinkResolver
+
+    def _boom():
+        raise RuntimeError("network down")
+
+    resolver = NotableResumeLinkResolver(
+        "base123",
+        client_factory=_boom,
+        ttl_seconds=300.0,
+        refresh_cooldown_seconds=300.0,
+    )
+    assert resolver.url_for({"candidate_id": "INTAKE-recruiterdev-103"}) is None
