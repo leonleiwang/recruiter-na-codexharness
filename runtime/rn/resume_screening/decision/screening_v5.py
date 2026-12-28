@@ -250,27 +250,32 @@ def _screening_engine(
     return engine
 
 
+def _is_temp_policy_snapshot(policy_snapshot: dict[str, Any] | None) -> bool:
+    if not isinstance(policy_snapshot, dict):
+        return False
+    pid = str(policy_snapshot.get("policy_id") or "")
+    reviewed_by = str((policy_snapshot.get("approval") or {}).get("reviewed_by") or "")
+    return (
+        reviewed_by.startswith("session_temp:")
+        or reviewed_by.startswith("temp:")
+        or pid.startswith("POL-TMP-")
+    )
+
+
 def _resolve_review_kind(explicit_kind: str | None, policy_snapshot: dict[str, Any] | None = None) -> str:
     if explicit_kind:
         return explicit_kind.strip()
-    if isinstance(policy_snapshot, dict):
-        pid = str(policy_snapshot.get("policy_id") or "")
-        approval = policy_snapshot.get("approval") or {}
-        reviewed_by = str(approval.get("reviewed_by") or "")
+    if _is_temp_policy_snapshot(policy_snapshot):
+        approval = (policy_snapshot or {}).get("approval") or {}
         snap_kind = str(approval.get("review_kind") or "").strip()
-        if (pid.startswith("POL-TMP-") or reviewed_by.startswith("temp:")) and snap_kind in {
-            "developer_experiment",
-            "business_approval",
-        }:
+        if snap_kind in {"developer_experiment", "business_approval"}:
             return snap_kind
     return (os.environ.get("RECRUITER_POLICY_REVIEW_KIND") or "business_approval").strip()
 
 
 def _sanitize_temp_policy_snapshot(policy_snapshot: dict[str, Any]) -> dict[str, Any]:
     """Strip draft-only build_provenance keys from legacy saved temp policy snapshots."""
-    pid = str(policy_snapshot.get("policy_id") or "")
-    reviewed_by = str((policy_snapshot.get("approval") or {}).get("reviewed_by") or "")
-    if not (pid.startswith("POL-TMP-") or reviewed_by.startswith("temp:")):
+    if not _is_temp_policy_snapshot(policy_snapshot):
         return policy_snapshot
     prov = policy_snapshot.get("build_provenance")
     if not isinstance(prov, dict) or not any(k in prov for k in ("group_basis", "revision_history")):

@@ -216,21 +216,54 @@ def test_resolve_review_kind_aligns_legacy_and_new_temp_policy_snapshots(monkeyp
 
 
 def test_sanitize_temp_policy_snapshot_strips_draft_only_provenance_keys() -> None:
-    from rn.resume_screening.decision.screening_v5 import _sanitize_temp_policy_snapshot
+    import json
+    from match.policy_evidence.contracts import POLICY_V2_SCHEMA_VERSION, compute_snapshot_hash, generate_opaque_id
+    from match.policy_evidence.policy_v2 import validate_policy_v2_snapshot
+    from match.policy_evidence.policy_v2_runtime import require_v2_review_kind
+    from rn.resume_screening.decision.screening_v5 import _resolve_review_kind, _sanitize_temp_policy_snapshot
 
+    # Use a real frozen review_input draft with realistic session_temp: reviewer + POL-<hash> ID
+    draft_path = Path("knowledge/recruiting/policies/store/POL-INFECT-PM/review_inputs/APR-93F5A5D01CAC.json")
+    draft = json.loads(draft_path.read_text(encoding="utf-8"))["draft"]
+    description = draft.get("proposed_description")
     legacy = {
-        "policy_id": "POL-TMP-1234",
+        "schema_version": POLICY_V2_SCHEMA_VERSION,
+        "policy_id": generate_opaque_id("POL", ["TMP", "生信经理", "JD"]),
+        "role_id": draft["role_id"],
+        "role_name": draft["role_name"],
+        "profile_id": draft.get("profile_id"),
+        "department": draft.get("department"),
+        "sources": draft["sources"],
+        "evidence_guidelines_ref": draft["evidence_guidelines_ref"],
         "version": 1,
-        "approval": {"reviewed_by": "temp:u1", "review_kind": "developer_experiment"},
+        "state": "frozen",
+        "description": description["text"] if isinstance(description, dict) else None,
+        "business_challenge": [row["text"] for row in (draft.get("proposed_business_challenge") or []) if isinstance(row, dict)],
+        "criteria": [{**row, "review_status": "approved"} for row in (draft.get("proposed_criteria") or []) if isinstance(row, dict)],
+        "groups": list(draft.get("proposed_groups") or []),
+        "hard_filter_ids": list(draft.get("proposed_hard_filter_ids") or []),
+        "red_line_ids": list(draft.get("proposed_red_line_ids") or []),
+        "exclusions": [],
         "build_provenance": {
-            "provider": "bailian",
-            "group_basis": [{"ir_group_id": "G1"}],
+            **(draft.get("build_provenance") or {}),
             "revision_history": [{"by": "reviewer"}],
         },
-        "snapshot_sha256": "old",
+        "approval": {
+            "approval_id": generate_opaque_id("APR", ["TMP", draft["draft_sha256"]]),
+            "reviewed_by": "session_temp:dingtalk:zhangyh34",
+            "reviewed_at": "2026-12-28T01:00:00+00:00",
+            "review_kind": "developer_experiment",
+            "draft_sha256": draft["draft_sha256"],
+        },
     }
+    legacy["snapshot_sha256"] = compute_snapshot_hash(legacy)
+
     cleaned = _sanitize_temp_policy_snapshot(legacy)
     assert "group_basis" not in cleaned["build_provenance"]
     assert "revision_history" not in cleaned["build_provenance"]
-    assert cleaned["build_provenance"]["provider"] == "bailian"
-    assert cleaned["snapshot_sha256"] != "old"
+    assert cleaned["snapshot_sha256"] != legacy["snapshot_sha256"]
+    # Must pass REAL Policy 2.0 snapshot validator AND review_kind check!
+    validate_policy_v2_snapshot(cleaned)
+    resolved_kind = _resolve_review_kind(None, cleaned)
+    assert resolved_kind == "developer_experiment"
+    require_v2_review_kind(cleaned, resolved_kind)
