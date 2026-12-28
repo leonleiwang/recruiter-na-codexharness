@@ -924,24 +924,31 @@ class RecruiterToolKit:
             old_title = fields.get("position_title")
             old_pid = fields.get("position_id")
             old_window = fields.get("resume_window_months", 6)
+            position_changed = (
+                (bool(title) and title != old_title)
+                or (position_id is not None and int(position_id) != old_pid)
+            )
             if title:
                 fields["position_title"] = title
             if position_id is not None:
                 fields["position_id"] = int(position_id)
+            elif bool(title) and title != old_title:
+                fields.pop("position_id", None)
             if extras:
                 old_extras = list(fields.get("extra_hard_requirements") or [])
                 fields["extra_hard_requirements"] = list(dict.fromkeys([*old_extras, *extras]))
             if resume_window_months is not None:
                 fields["resume_window_months"] = window
-            scope_changed = (
-                fields.get("position_title") != old_title
-                or fields.get("position_id") != old_pid
-                or fields.get("resume_window_months", 6) != old_window
-            )
+            scope_changed = position_changed or (fields.get("resume_window_months", 6) != old_window)
             if scope_changed:
                 old_snap = payload.pop("intake_snapshot", None)
                 if old_snap:
                     payload.setdefault("intake_snapshot_history", []).append(old_snap)
+                payload.pop("pending_evaluations", None)
+                payload.pop("screening_summary", None)
+                payload.pop("last_batch_candidate_ids", None)
+                if position_changed:
+                    payload.pop("temp_policy_snapshot", None)
             payload["fields"] = fields
             if jd_text:
                 payload["jd_text"] = str(jd_text).strip()
@@ -952,6 +959,7 @@ class RecruiterToolKit:
                 request=payload,
                 status=new_status,
                 event_type="AGENT_REQUEST_UPDATED",
+                reset_screening=scope_changed,
             )
             self.requests.focus_for_owner(owner, rid)
             side_effects["request_id"] = updated["request_id"]
@@ -1020,6 +1028,8 @@ class RecruiterToolKit:
         request = self._resolve_target_request(owner, request_id)
         if request is None:
             return {"error": "NO_ACTIVE_REQUEST", "message": "请先说明要筛选的岗位并创建需求。"}
+        if request.get("status") in {"CANCELLED", "DELETED"}:
+            return {"error": "REQUEST_CANCELLED", "message": "该招聘需求已取消，不能重新开始筛选。"}
         req_id = str(request["request_id"])
         if request.get("status") == "SCREENING":
             from datetime import datetime, timezone
@@ -1218,13 +1228,10 @@ class RecruiterToolKit:
             expected_ref = str(target.get("source_resume_ref") or "").strip()
             cand_dir: Path | None = None
             source_trace: Path | None = None
-            fallback_match: tuple[Path, Path] | None = None
             for tdir in trace_candidates:
                 candidate_path = tdir / "candidates" / cid
                 if not candidate_path.is_dir():
                     continue
-                if fallback_match is None:
-                    fallback_match = (candidate_path, tdir)
                 if expected_ref:
                     cand_dec = _read_json(candidate_path / "candidate_decision.json") or {}
                     if str(cand_dec.get("source_resume_ref") or "").strip() == expected_ref:
@@ -1235,8 +1242,22 @@ class RecruiterToolKit:
                     cand_dir = candidate_path
                     source_trace = tdir
                     break
-            if cand_dir is None and fallback_match is not None:
-                cand_dir, source_trace = fallback_match
+            if expected_ref and cand_dir is None:
+                results.append({
+                    "ref": str(ref),
+                    "name": display_candidate_name(target),
+                    "readiness": str(target.get("readiness") or ""),
+                    "evidence_unavailable": True,
+                    "evidence_note": "该推荐版本对应的原始评估证据已不可用，未混用其他版本简历内容。",
+                    "summary": target.get("summary") or {},
+                    "hard_checks": (target.get("hard_check_summary") or {}).get("items") or [],
+                    "criteria_evidence": [],
+                    "needs_verification": [],
+                    "interview_focus": target.get("interview_focus") or [],
+                    "extra_requirements_to_check": extra_reqs,
+                    "resume_highlights": {},
+                })
+                continue
             policy_defs: dict[str, dict[str, Any]] = {}
             if source_trace is not None:
                 snapshot = _read_json(source_trace / "policy_snapshot.json") or {}

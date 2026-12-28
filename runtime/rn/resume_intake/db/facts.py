@@ -74,7 +74,10 @@ def month_number(value):
     if not isinstance(value, str):
         return None
     m = re.fullmatch(
-        r"\s*(\d{4})\s*(?:[-./]|年)\s*(\d{1,2})\s*(?:月)?(?:\s*(?:[-./])?\s*(\d{1,2})\s*(?:日)?)?\s*",
+        r"\s*(\d{4})\s*[-./]\s*(\d{1,2})(?:\s*[-./]\s*(\d{1,2}))?\s*",
+        value,
+    ) or re.fullmatch(
+        r"\s*(\d{4})\s*年\s*(\d{1,2})\s*月(?:\s*(\d{1,2})\s*日?)?\s*",
         value,
     )
     if not m:

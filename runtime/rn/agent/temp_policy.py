@@ -15,8 +15,9 @@ from pathlib import Path
 from typing import Any
 
 _SENSITIVE_CRITERION_RE = re.compile(
-    r"性别|男女|仅限男|仅限女|男性|女性|年龄|岁以下|岁以上|周岁|婚育|已婚|未婚|离异|生育|"
-    r"民族|宗教|户籍|户口|身高|体重|血型|健康|乙肝|犯罪记录"
+    r"仅限男|仅限女|限男|限女|男性优先|女性优先|男性|女性|性别|男女|年龄|岁以下|岁以上|周岁|"
+    r"婚育|已婚|未婚|离异|生育|民族|宗教|户籍|户口|身高|体重|血型|"
+    r"身体健康|健康状况|健康证明|无传染病|乙肝|体检合格|犯罪记录"
 )
 
 from match.policy_evidence.config import RunConfig

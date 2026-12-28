@@ -90,8 +90,13 @@ _REDACTION_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
     ),
     (
         "standalone_age",
-        re.compile(r"(?:(?<=^)|(?<=[\s|｜/，,]))\d{2}\s*岁(?=$|[\s|｜/，,])", re.M),
+        re.compile(r"(?<!\d)(?:1[6-9]|[2-6]\d|70)\s*岁(?!\d)"),
         "<AGE>",
+    ),
+    (
+        "hukou_phrase",
+        re.compile(r"(?:户籍|户口)(?:所在地|在|为|地)?\s*[:：]?\s*[\u4e00-\u9fff]{2,8}|[\u4e00-\u9fff]{1,4}(?:户籍|户口)"),
+        "<ADDR>",
     ),
     (
         "marital_status",

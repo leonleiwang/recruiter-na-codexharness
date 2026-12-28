@@ -289,7 +289,8 @@ class HiringRequestRepository:
     def update_for_owner(self, owner_staff_id: str, request_id: str, *, request: dict[str, Any] | None = None,
                          jd: dict[str, Any] | None = None, status: str | None = None,
                          trace_dir: str | None = None, event_type: str = "REQUEST_UPDATED",
-                         extra: dict[str, Any] | None = None) -> dict[str, Any]:
+                         extra: dict[str, Any] | None = None,
+                         reset_screening: bool = False) -> dict[str, Any]:
         current = self.get_for_owner(owner_staff_id, request_id)
         if current is None:
             raise PermissionError("REQUEST_NOT_FOUND_OR_NOT_OWNED")
@@ -311,6 +312,14 @@ class HiringRequestRepository:
             "trace_dir": trace_dir if trace_dir is not None else current.get("trace_dir", ""),
             "updated_at": _now(),
         }
+        if reset_screening:
+            assignments.update({
+                "ranking_json": "[]",
+                "recommended_candidate_ids_json": "[]",
+                "recommendation_cursor": 0,
+                "last_screen_resume_count": 0,
+                "trace_dir": "",
+            })
         if extra:
             allowed = {
                 "sourcing_status", "hr_owner", "hr_note", "last_sourced_at", "new_resume_count",

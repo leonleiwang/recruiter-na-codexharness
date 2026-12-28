@@ -159,8 +159,8 @@ class NotableResumeLinkResolver:
 
     def _lookup(self, candidate: dict[str, Any], resume_id: str) -> str:
         rid = str(resume_id or candidate.get("resume_id") or "").strip()
-        if rid and rid in self._by_resume_id:
-            return self._by_resume_id[rid]
+        if rid:
+            return self._by_resume_id.get(rid, "")
         cid = extract_intake_candidate_id(str(candidate.get("candidate_id") or ""))
         if cid and cid in self._by_candidate_id:
             return self._by_candidate_id[cid]
