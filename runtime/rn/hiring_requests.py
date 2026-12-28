@@ -446,6 +446,8 @@ class HiringRequestRepository:
         current = self.get_for_owner(owner_staff_id, request_id)
         if current is None:
             raise PermissionError("REQUEST_NOT_FOUND_OR_NOT_OWNED")
+        if current.get("status") in {"CANCELLED", "DELETED"}:
+            return []
         ranking = list(current["ranking"])
         cursor = int(current.get("recommendation_cursor") or 0)
         recommended = list(current["recommended_candidate_ids"])

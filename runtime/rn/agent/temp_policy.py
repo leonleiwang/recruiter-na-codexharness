@@ -10,8 +10,14 @@ from __future__ import annotations
 import copy
 import json
 from datetime import datetime, timezone
+import re
 from pathlib import Path
 from typing import Any
+
+_SENSITIVE_CRITERION_RE = re.compile(
+    r"性别|男女|仅限男|仅限女|男性|女性|年龄|岁以下|岁以上|周岁|婚育|已婚|未婚|离异|生育|"
+    r"民族|宗教|户籍|户口|身高|体重|血型|健康|乙肝|犯罪记录"
+)
 
 from match.policy_evidence.config import RunConfig
 from match.policy_evidence.contracts import (
@@ -277,6 +283,9 @@ def adjust_temp_policy_snapshot(
             is_hard = level_raw == "hard"
             is_bonus = level_raw == "bonus"
             definition = str(op_item.get("definition") or target_name).strip()
+            if _SENSITIVE_CRITERION_RE.search(target_name) or _SENSITIVE_CRITERION_RE.search(definition):
+                notes.append(f"已拒绝添加敏感/合规禁止条件：{target_name}")
+                continue
             cid = generate_opaque_id("CRT", ["TMP-ADD", target_name, definition, level_raw])
             if any(str(c.get("criterion_id")) == cid for c in criteria):
                 notes.append(f"判据已存在：{target_name}")
@@ -329,6 +338,9 @@ def adjust_temp_policy_snapshot(
         cname = str(crit.get("name") or cid)
         basis_row = basis_by_id.get(cid)
         if op == "set_hard":
+            if _SENSITIVE_CRITERION_RE.search(cname) or _SENSITIVE_CRITERION_RE.search(str(crit.get("definition") or "")):
+                notes.append(f"已拒绝将敏感/合规禁止条件设为硬门槛：{cname}")
+                continue
             crit["level"] = "must"
             if cid not in hard_ids:
                 hard_ids.append(cid)

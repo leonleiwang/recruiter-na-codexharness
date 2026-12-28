@@ -164,7 +164,7 @@ class IntakeScreeningSource:
 
     def frozen_policy(self, request, retry=False):
         binding = (request.get("request") or {}).get("intake_snapshot")
-        if not binding or (request.get("status") == "WAITING_HR_SOURCING" and not retry):
+        if not binding or ((request.get("status") == "WAITING_HR_SOURCING" or bool(request.get("_refresh_intake_snapshot"))) and not retry):
             return None
         policy = self.store.artifacts.read(binding["policy_sha256"])
         if digest(canonical(policy)) != binding["policy_sha256"]:
@@ -176,7 +176,7 @@ class IntakeScreeningSource:
         fields = payload.get("fields") or {}
         binding = payload.get("intake_snapshot")
         policy_hash = digest(canonical(policy))
-        fresh = not binding or (request.get("status") == "WAITING_HR_SOURCING" and not retry)
+        fresh = not binding or ((request.get("status") == "WAITING_HR_SOURCING" or bool(request.get("_refresh_intake_snapshot"))) and not retry)
         if retry and not binding:
             raise ValueError("RETRY_SNAPSHOT_MISSING")
         if fresh:

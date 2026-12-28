@@ -921,6 +921,9 @@ class RecruiterToolKit:
                 return {"error": "REQUEST_NOT_FOUND_OR_NOT_OWNED"}
             payload = dict(existing.get("request") or {})
             fields = dict(payload.get("fields") or {})
+            old_title = fields.get("position_title")
+            old_pid = fields.get("position_id")
+            old_window = fields.get("resume_window_months", 6)
             if title:
                 fields["position_title"] = title
             if position_id is not None:
@@ -930,14 +933,24 @@ class RecruiterToolKit:
                 fields["extra_hard_requirements"] = list(dict.fromkeys([*old_extras, *extras]))
             if resume_window_months is not None:
                 fields["resume_window_months"] = window
+            scope_changed = (
+                fields.get("position_title") != old_title
+                or fields.get("position_id") != old_pid
+                or fields.get("resume_window_months", 6) != old_window
+            )
+            if scope_changed:
+                old_snap = payload.pop("intake_snapshot", None)
+                if old_snap:
+                    payload.setdefault("intake_snapshot_history", []).append(old_snap)
             payload["fields"] = fields
             if jd_text:
                 payload["jd_text"] = str(jd_text).strip()
+            new_status = "JD_READY" if (existing["status"] == "DRAFT" or scope_changed) else existing["status"]
             updated = self.requests.update_for_owner(
                 owner,
                 rid,
                 request=payload,
-                status="JD_READY" if existing["status"] == "DRAFT" else existing["status"],
+                status=new_status,
                 event_type="AGENT_REQUEST_UPDATED",
             )
             self.requests.focus_for_owner(owner, rid)
@@ -1034,7 +1047,8 @@ class RecruiterToolKit:
             owner, req_id, status="SCREENING", event_type="SCREENING_STARTED"
         )
         try:
-            result = self.screening.screen_request(request)
+            screen_req = {**request, "_refresh_intake_snapshot": True} if from_waiting else request
+            result = self.screening.screen_request(screen_req)
         except PositionRequired as exc:
             self.requests.update_for_owner(owner, req_id, status="JD_READY", event_type="SCREENING_POSITION_REQUIRED")
             return {
@@ -1115,6 +1129,8 @@ class RecruiterToolKit:
         request = self._resolve_target_request(owner, request_id)
         if request is None:
             return {"error": "NO_ACTIVE_REQUEST"}
+        if request.get("status") in {"CANCELLED", "DELETED"}:
+            return {"error": "REQUEST_CANCELLED", "message": "该招聘需求已取消，不能继续推荐。"}
         req_id = str(request["request_id"])
         batch = self.requests.next_batch(owner, req_id, 3)
         latest = self.requests.get_for_owner(owner, req_id) or request
@@ -1199,14 +1215,28 @@ class RecruiterToolKit:
                 not_found.append(str(ref))
                 continue
             cid = str(target.get("candidate_id") or "")
+            expected_ref = str(target.get("source_resume_ref") or "").strip()
             cand_dir: Path | None = None
             source_trace: Path | None = None
+            fallback_match: tuple[Path, Path] | None = None
             for tdir in trace_candidates:
                 candidate_path = tdir / "candidates" / cid
-                if candidate_path.is_dir():
+                if not candidate_path.is_dir():
+                    continue
+                if fallback_match is None:
+                    fallback_match = (candidate_path, tdir)
+                if expected_ref:
+                    cand_dec = _read_json(candidate_path / "candidate_decision.json") or {}
+                    if str(cand_dec.get("source_resume_ref") or "").strip() == expected_ref:
+                        cand_dir = candidate_path
+                        source_trace = tdir
+                        break
+                else:
                     cand_dir = candidate_path
                     source_trace = tdir
                     break
+            if cand_dir is None and fallback_match is not None:
+                cand_dir, source_trace = fallback_match
             policy_defs: dict[str, dict[str, Any]] = {}
             if source_trace is not None:
                 snapshot = _read_json(source_trace / "policy_snapshot.json") or {}

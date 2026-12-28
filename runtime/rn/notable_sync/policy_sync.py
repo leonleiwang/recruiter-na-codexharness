@@ -285,11 +285,13 @@ class PolicyNotableSyncEngine:
                 notable_aliases = parse_alias_list(fields.get("匹配别名", ""))
 
                 # Promote pending blocking draft if HR flipped status to active/approved in Notable.
+                promote_attempted = False
                 if (
                     route.pending_draft_id
                     and route.status == "pending_blocking_review"
                     and parsed_status == "active"
                 ):
+                    promote_attempted = True
                     try:
                         res = self.lifecycle.publish_pending_policy(
                             pid,
@@ -314,8 +316,8 @@ class PolicyNotableSyncEngine:
                         )
 
                 new_status = parsed_status if parsed_status is not None else route.status
-                # Never regress an already-promoted active policy back to pending.
-                if pid in promoted_ids:
+                # Never regress an already-promoted active policy or flip a failed promotion to active.
+                if pid in promoted_ids or (promote_attempted and pid not in promoted_ids):
                     new_status = route.status
                 new_titles = tuple(notable_aliases) if notable_aliases else route.titles
                 new_location = notable_location

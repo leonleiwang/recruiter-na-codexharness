@@ -71,10 +71,18 @@ def month_number(value):
         if value.get("precision") not in ("day", "month", None):
             return None
         value = value.get("value")
-    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d\d(-\d\d)?", value):
+    if not isinstance(value, str):
         return None
+    m = re.fullmatch(
+        r"\s*(\d{4})\s*(?:[-./]|年)\s*(\d{1,2})\s*(?:月)?(?:\s*(?:[-./])?\s*(\d{1,2})\s*(?:日)?)?\s*",
+        value,
+    )
+    if not m:
+        return None
+    year, month = int(m.group(1)), int(m.group(2))
+    day = int(m.group(3)) if m.group(3) else 1
     try:
-        d = date.fromisoformat(value if len(value) == 10 else value + "-01")
+        d = date(year, month, day)
     except ValueError:
         return None
     return d.year * 12 + d.month

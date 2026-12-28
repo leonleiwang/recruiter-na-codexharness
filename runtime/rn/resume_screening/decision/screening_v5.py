@@ -163,6 +163,8 @@ def evaluate_candidate_v5(
         # retrieve the original file without exposing a path or identifier in
         # the manager-facing response.
         decision["source_resume_ref"] = str(resume.get("source_resume_ref") if resume.get("_intake_reference") else resume.get("_mysql_uid") or resume.get("source_resume_ref") or "")
+        if resume.get("resume_id"):
+            decision["resume_id"] = str(resume.get("resume_id"))
         decision["recommendation_reasons"] = _recommendation_reasons(actual, evidence, decision)
         # Display-only JD rule matching. Keep the v5 decision/tag fields intact
         # for recommendation_order_key and never consume auxiliary vetoes.
@@ -357,6 +359,8 @@ def evaluate_candidate_policy_evidence(
             "location": facts.get("location"),
         }
         decision["source_resume_ref"] = str(resume.get("source_resume_ref") if resume.get("_intake_reference") else resume.get("_mysql_uid") or resume.get("source_resume_ref") or "")
+        if resume.get("resume_id"):
+            decision["resume_id"] = str(resume.get("resume_id"))
         timing["decision_ms"] = round((time.perf_counter() - t0) * 1000, 3)
 
         if trace:
@@ -822,6 +826,7 @@ class HiringDecisionScreeningService:
                 "preference_signals": item.get("preference_signals") or [],
                 "recommendation_reasons": item.get("recommendation_reasons") or [],
                 "source_resume_ref": item.get("source_resume_ref") or "",
+                **({"resume_id": str(item["resume_id"])} if item.get("resume_id") else {}),
                 **({k:item[k] for k in ("source_namespace","source_file_sha256")} if item.get("source_file_sha256") else {}),
                 "matched_tag_count": matched_tag_count,
                 "matched_tag_names": matched_tag_names,
