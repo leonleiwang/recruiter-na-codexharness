@@ -199,7 +199,10 @@ def build_temp_policy_from_jd(
         "hard_filter_ids": list(draft.get("proposed_hard_filter_ids") or []),
         "red_line_ids": list(draft.get("proposed_red_line_ids") or []),
         "exclusions": [],
-        "build_provenance": draft.get("build_provenance") or {},
+        "build_provenance": {
+            k: v for k, v in (draft.get("build_provenance") or {}).items()
+            if k not in {"group_basis", "revision_history"}
+        },
         "approval": {
             "approval_id": generate_opaque_id("APR", ["TMP", draft["draft_sha256"]]),
             "reviewed_by": reviewer,

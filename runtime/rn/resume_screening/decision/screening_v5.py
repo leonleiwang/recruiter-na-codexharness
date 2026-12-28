@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from match.policy_evidence import RunConfig, review_document
+from match.policy_evidence.contracts import compute_snapshot_hash
 from match.policy_evidence.policy_v2_runtime import V2_REVIEW_PROMPT_VERSION
 from match.policy_evidence.recall_queries import load_recall_queries
 from rn.resume_screening.decision.candidate_decision_v5 import decide_candidate, recommendation_order_key
@@ -265,6 +266,21 @@ def _resolve_review_kind(explicit_kind: str | None, policy_snapshot: dict[str, A
     return (os.environ.get("RECRUITER_POLICY_REVIEW_KIND") or "business_approval").strip()
 
 
+def _sanitize_temp_policy_snapshot(policy_snapshot: dict[str, Any]) -> dict[str, Any]:
+    """Strip draft-only build_provenance keys from legacy saved temp policy snapshots."""
+    pid = str(policy_snapshot.get("policy_id") or "")
+    reviewed_by = str((policy_snapshot.get("approval") or {}).get("reviewed_by") or "")
+    if not (pid.startswith("POL-TMP-") or reviewed_by.startswith("temp:")):
+        return policy_snapshot
+    prov = policy_snapshot.get("build_provenance")
+    if not isinstance(prov, dict) or not any(k in prov for k in ("group_basis", "revision_history")):
+        return policy_snapshot
+    cleaned_prov = {k: v for k, v in prov.items() if k not in {"group_basis", "revision_history"}}
+    cleaned = {**policy_snapshot, "build_provenance": cleaned_prov}
+    cleaned["snapshot_sha256"] = compute_snapshot_hash(cleaned)
+    return cleaned
+
+
 def _policy_verification_passes() -> int:
     consistency = (os.environ.get("RECRUITER_DECISION_CONSISTENCY") or "strict").strip().casefold()
     return 1 if consistency == "off" else 2
@@ -313,19 +329,20 @@ def evaluate_candidate_policy_evidence(
             network_authorized=uses_network,
             timeout_seconds=_policy_timeout_seconds(),
         )
+        effective_snapshot = _sanitize_temp_policy_snapshot(policy_snapshot)
         t0 = time.perf_counter()
         report = review_document(
-            policy_snapshot,
+            effective_snapshot,
             doc_input,
             model=active_model,
             config=cfg,
             mode="ternary",
-            review_kind=_resolve_review_kind(review_kind, policy_snapshot),
+            review_kind=_resolve_review_kind(review_kind, effective_snapshot),
         )
         timing["review_ms"] = round((time.perf_counter() - t0) * 1000, 3)
 
         t0 = time.perf_counter()
-        decision = decide_from_policy_report(policy_snapshot, report, facts, request=request)
+        decision = decide_from_policy_report(effective_snapshot, report, facts, request=request)
         decision["candidate_summary"] = {
             "degree": facts.get("degree"),
             "current_company": facts.get("current_company"),

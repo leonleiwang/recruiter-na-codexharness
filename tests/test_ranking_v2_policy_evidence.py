@@ -213,3 +213,24 @@ def test_resolve_review_kind_aligns_legacy_and_new_temp_policy_snapshots(monkeyp
     assert _resolve_review_kind(None, new_temp) == "business_approval"
     assert _resolve_review_kind(None, formal) == "business_approval"
     assert _resolve_review_kind("business_approval", legacy_temp) == "business_approval"
+
+
+def test_sanitize_temp_policy_snapshot_strips_draft_only_provenance_keys() -> None:
+    from rn.resume_screening.decision.screening_v5 import _sanitize_temp_policy_snapshot
+
+    legacy = {
+        "policy_id": "POL-TMP-1234",
+        "version": 1,
+        "approval": {"reviewed_by": "temp:u1", "review_kind": "developer_experiment"},
+        "build_provenance": {
+            "provider": "bailian",
+            "group_basis": [{"ir_group_id": "G1"}],
+            "revision_history": [{"by": "reviewer"}],
+        },
+        "snapshot_sha256": "old",
+    }
+    cleaned = _sanitize_temp_policy_snapshot(legacy)
+    assert "group_basis" not in cleaned["build_provenance"]
+    assert "revision_history" not in cleaned["build_provenance"]
+    assert cleaned["build_provenance"]["provider"] == "bailian"
+    assert cleaned["snapshot_sha256"] != "old"
