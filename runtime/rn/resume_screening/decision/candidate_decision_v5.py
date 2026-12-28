@@ -270,13 +270,40 @@ def decide_candidate(criteria: dict[str, Any], assessment: dict[str, Any], resum
 def recommendation_order_key(decision: dict[str, Any], pool_index: int) -> tuple[Any, ...]:
     """内部推荐顺序（不是人才分数，也不对外暴露）。
 
-    排序主轴 = 命中标签数（受理的业务要求/经历/能力条数）多者优先；
-    同命中数时，先用"没有待核实项"的，再看加分项与已确认事实数，
-    最后按候选池原始顺序保证稳定。
+    Policy 2.0 新版（capability-first 六级字典序）：
+      01 核心 Must 实锤不满足数（越少越优）
+      02 核心业务能力/经验实锤命中数（越多越优）
+      03 硬门槛未确认数（越少越优，同能力下硬门槛全过优先）
+      04 核心 Must 正向部分满足数（越多越优）
+      05 加分项已确认数（越多越优）
+      06 实质业务待核实数（越少越优）→ 候选池顺序（靠前优先）
+
+    旧版 v5 快照自动回退原排序键以保证兼容。
     """
     is_fail = str(decision.get("decision") or "") != "pass"
+    pref_count = len(decision.get("preference_signals") or [])
+    if (
+        decision.get("ranking_schema") == "policy_v2_cap_first"
+        or "confirmed_must_mismatch_count" in decision
+    ):
+        substantive_count = decision.get("substantive_needs_verification_count")
+        if substantive_count is None:
+            substantive_count = len(
+                decision.get("substantive_needs_verification")
+                if decision.get("substantive_needs_verification") is not None
+                else (decision.get("needs_verification") or [])
+            )
+        return (
+            is_fail,
+            int(decision.get("confirmed_must_mismatch_count") or 0),
+            -int(decision.get("confirmed_core_capability_count") or 0),
+            int(decision.get("unconfirmed_hard_filter_count") or 0),
+            -int(decision.get("positive_partial_must_count") or 0),
+            -pref_count,
+            int(substantive_count),
+            int(pool_index),
+        )
     needs = decision.get("needs_verification") or []
     matched = int(decision.get("matched_tag_count") or 0)
-    pref_count = len(decision.get("preference_signals") or [])
     evidence_count = int(decision.get("confirmed_resume_evidence_count") or 0)
     return (is_fail, -matched, 1 if needs else 0, -pref_count, -evidence_count, len(needs), int(pool_index))

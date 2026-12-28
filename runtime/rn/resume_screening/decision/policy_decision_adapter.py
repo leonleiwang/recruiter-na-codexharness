@@ -116,6 +116,34 @@ def _is_confirmed_satisfied(row: dict[str, Any]) -> bool:
     return res == "satisfied" and ev_status == "confirmed"
 
 
+def _is_positive_partial(row: dict[str, Any]) -> bool:
+    """Return True only for positive partial support (never negative/contradictory partial)."""
+    res, ev_status = _criterion_status(row)
+    if ev_status != "partial":
+        return False
+    if res == "satisfied":
+        return True
+    if res != "unknown":
+        return False
+    ev_items = [ev for ev in (row.get("evidence") or []) if isinstance(ev, dict)]
+    if not ev_items:
+        return False
+    positive_relations = {"direct", "partial", "related"}
+    has_positive = False
+    for ev in ev_items:
+        rel = str(ev.get("relation") or "").strip().casefold()
+        if rel == "contradictory":
+            return False
+        if rel in positive_relations:
+            has_positive = True
+        elif not rel:
+            src_ref = ev.get("source_ref") if isinstance(ev.get("source_ref"), dict) else {}
+            quote = str(src_ref.get("quote") or ev.get("quote") or ev.get("text") or "").strip()
+            if quote and str(ev.get("grounding_status") or "").strip().casefold() != "failed":
+                has_positive = True
+    return has_positive
+
+
 def decide_from_policy_report(
     policy_snapshot: dict[str, Any],
     report: dict[str, Any],
@@ -144,15 +172,31 @@ def decide_from_policy_report(
                 or_groups[gid] = members
 
     or_group_failed: dict[str, bool] = {}
+    or_group_satisfied: dict[str, bool] = {}
     for gid, members in or_groups.items():
         or_group_failed[gid] = all(
             (cid in assessments and _is_confirmed_contradiction(assessments[cid]))
             for cid in members
         )
+        or_group_satisfied[gid] = any(
+            (cid in assessments and _is_confirmed_satisfied(assessments[cid]))
+            for cid in members
+        )
+
+    or_member_ids = {cid for members in or_groups.values() for cid in members}
+    unconfirmed_hard_filter_count = sum(
+        1 for cid in hard_ids
+        if cid not in or_member_ids and cid not in red_ids and not _is_confirmed_satisfied(assessments.get(cid) or {})
+    ) + sum(
+        1 for gid in or_groups
+        if not or_group_satisfied.get(gid, False)
+    )
 
     fail_reasons: list[dict[str, Any]] = []
     veto_items: list[dict[str, Any]] = []
     needs_verification: list[dict[str, Any]] = []
+    substantive_needs_verification: list[dict[str, Any]] = []
+    routine_verification_notes: list[dict[str, Any]] = []
     interview_focus: list[dict[str, Any]] = []
     preference_signals: list[dict[str, Any]] = []
     recommendation_reasons: list[str] = []
@@ -161,6 +205,9 @@ def decide_from_policy_report(
     matched_tag_names: list[str] = []
     applicable_tag_count = 0
     confirmed_resume_evidence_count = 0
+    confirmed_must_mismatch_count = 0
+    confirmed_core_capability_count = 0
+    positive_partial_must_count = 0
 
     for cid, cdef in criteria_defs.items():
         row = assessments.get(cid) or {}
@@ -186,7 +233,9 @@ def decide_from_policy_report(
             elif red_state == "fact_contradicted":
                 hard_items.append({"criterion_id": cid, "name": name, "status": "pass", "reason": "", "evidence": quote})
             else:
-                needs_verification.append({"item": name, "reason": reason or "禁止情形无法从简历确认"})
+                note = {"item": name, "reason": reason or "禁止情形无法从简历确认"}
+                needs_verification.append(note)
+                routine_verification_notes.append(note)
                 hard_items.append({"criterion_id": cid, "name": name, "status": "unknown", "reason": reason, "evidence": quote})
             continue
 
@@ -201,20 +250,34 @@ def decide_from_policy_report(
                     hard_items.append({"criterion_id": cid, "name": name, "status": "unknown", "reason": "备选组内存在其他可满足条件", "evidence": quote})
             elif _is_confirmed_satisfied(row):
                 if channel_status.get("document") == "pending":
-                    needs_verification.append({"item": name, "reason": "简历已满足，需查验相关证明材料"})
+                    note = {"item": name, "reason": "简历已满足，需查验相关证明材料"}
+                    needs_verification.append(note)
+                    routine_verification_notes.append(note)
                     hard_items.append({"criterion_id": cid, "name": name, "status": "pass", "reason": "待核验证明材料", "evidence": quote})
                 else:
                     hard_items.append({"criterion_id": cid, "name": name, "status": "pass", "reason": "", "evidence": quote})
+            elif in_or_group and or_group_satisfied.get(str(gid), False):
+                hard_items.append({"criterion_id": cid, "name": name, "status": "pass", "reason": "备选组内已满足其他条件", "evidence": quote})
             else:
-                needs_verification.append({"item": name, "reason": reason or f"{name}需进一步确认"})
+                note = {"item": name, "reason": reason or f"{name}需进一步确认"}
+                needs_verification.append(note)
+                substantive_needs_verification.append(note)
                 hard_items.append({"criterion_id": cid, "name": name, "status": "unknown", "reason": reason, "evidence": quote})
 
-        # 3. Matched tag counting (capability / experience with resume channel)
+        # 3. Matched tag counting & capability-first ranking counters (resume-verifiable, non-trait)
         if dimension in _COUNTED_DIMENSIONS and "resume" in methods:
             applicable_tag_count += 1
             if _is_confirmed_satisfied(row):
                 matched_tag_names.append(name)
                 confirmed_resume_evidence_count += 1
+                if level == "must" or is_hard:
+                    confirmed_core_capability_count += 1
+
+        if dimension != "trait" and "resume" in methods:
+            if not is_hard and level == "must" and _is_confirmed_contradiction(row):
+                confirmed_must_mismatch_count += 1
+            if (level == "must" or is_hard) and _is_positive_partial(row):
+                positive_partial_must_count += 1
 
         # 4. Recommendation reasons (confirmed satisfied capability / experience / qualification, never trait)
         if dimension in _COUNTED_DIMENSIONS and _is_confirmed_satisfied(row):
@@ -242,15 +305,21 @@ def decide_from_policy_report(
 
         # 7. Non-hard-filter must items needing verification
         if not is_hard and level == "must" and dimension != "trait":
-            if channel_status.get("document") == "pending":
-                needs_verification.append({"item": name, "reason": "需查验相关证明材料"})
-            elif "resume" in methods and not _is_confirmed_satisfied(row):
-                needs_verification.append({"item": name, "reason": reason or f"{name}需人工/电话确认"})
+            if "resume" in methods and not _is_confirmed_satisfied(row):
+                note = {"item": name, "reason": reason or f"{name}需人工/电话确认"}
+                needs_verification.append(note)
+                substantive_needs_verification.append(note)
+            elif channel_status.get("document") == "pending":
+                note = {"item": name, "reason": "需查验相关证明材料"}
+                needs_verification.append(note)
+                routine_verification_notes.append(note)
 
     # 8. Hiring manager delta requirements (never mutate frozen Policy)
     fields = (request.get("request") or {}).get("fields") or {}
     for extra in _split_explicit_requirements(fields.get("extra_hard_requirements")):
-        needs_verification.append({"item": extra, "reason": "本次招聘补充要求，需在沟通或面试中确认"})
+        note = {"item": extra, "reason": "本次招聘补充要求，需在沟通或面试中确认"}
+        needs_verification.append(note)
+        routine_verification_notes.append(note)
 
     decision = "fail" if fail_reasons or veto_items else "pass"
     hard_summary = {
@@ -261,6 +330,7 @@ def decide_from_policy_report(
     }
     return {
         "schema_version": "5.0",
+        "ranking_schema": "policy_v2_cap_first",
         "decision_status": "DECISION_COMPLETE",
         "candidate_id": str(facts.get("candidate_id") or ""),
         "name": facts.get("name"),
@@ -272,10 +342,17 @@ def decide_from_policy_report(
         "fail_reasons": fail_reasons,
         "veto_items": veto_items,
         "needs_verification": needs_verification,
+        "substantive_needs_verification": substantive_needs_verification,
+        "substantive_needs_verification_count": len(substantive_needs_verification),
+        "routine_verification_notes": routine_verification_notes,
         "interview_focus": interview_focus,
         "preference_signals": preference_signals,
         "recommendation_reasons": recommendation_reasons[:4],
         "confirmed_resume_evidence_count": confirmed_resume_evidence_count,
+        "confirmed_must_mismatch_count": confirmed_must_mismatch_count,
+        "confirmed_core_capability_count": confirmed_core_capability_count,
+        "unconfirmed_hard_filter_count": unconfirmed_hard_filter_count,
+        "positive_partial_must_count": positive_partial_must_count,
         "matched_tag_count": len(matched_tag_names),
         "matched_tag_names": matched_tag_names,
         "applicable_tag_count": applicable_tag_count,

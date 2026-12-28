@@ -778,6 +778,24 @@ class HiringDecisionScreeningService:
                 "matched_tag_names": matched_tag_names,
                 "applicable_tag_count": applicable_tag_count,
                 "tag_match_source": tag_match_source,
+                "confirmed_resume_evidence_count": int(item.get("confirmed_resume_evidence_count") or 0),
+                **(
+                    {
+                        "ranking_schema": str(item.get("ranking_schema") or "policy_v2_cap_first"),
+                        "confirmed_must_mismatch_count": int(item.get("confirmed_must_mismatch_count") or 0),
+                        "confirmed_core_capability_count": int(item.get("confirmed_core_capability_count") or 0),
+                        "unconfirmed_hard_filter_count": int(item.get("unconfirmed_hard_filter_count") or 0),
+                        "positive_partial_must_count": int(item.get("positive_partial_must_count") or 0),
+                        "substantive_needs_verification_count": int(
+                            item.get("substantive_needs_verification_count")
+                            if item.get("substantive_needs_verification_count") is not None
+                            else len(item.get("needs_verification") or [])
+                        ),
+                    }
+                    if item.get("ranking_schema") == "policy_v2_cap_first"
+                    or "confirmed_must_mismatch_count" in item
+                    else {}
+                ),
                 # 学历/资格证/工作地点单独一行展示，不混进「符合标签」。
                 "hard_check_summary": item.get("hard_check_summary") or {},
                 "summary": item.get("candidate_summary") or {},

@@ -60,6 +60,7 @@ _POLICY_V2_DEFAULT_RULES = (
     "3. 放宽性/豁免性说明（如‘无需相关工作经验’‘不限专业’‘有无经验均可’）绝不能设为 is_hard_filter=true。\n"
     "4. 同时要求 A 且 B 的复合硬门槛（如‘本科及以上且医学检验专业’），其 contradiction_rule 必须是反逻辑‘明确不满足 A 或明确不满足 B’，写成‘且’属于严重逻辑漏洞。\n"
     "5. 简历未提及/信息缺失一律按 unknown 处理，绝不等于反证（unknown ≠ fail）。\n"
+    "6. 模糊的‘XXX 及相关专业’或泛化‘相关行业背景’若原 JD 无显式一票否决措辞（如‘仅限某专业/专业不符不考虑’），不应单独设为 is_hard_filter=true（应作为非硬否决 must 进入能力排序，避免误杀高能力相近专业人才）。\n"
 )
 
 _REVIEWER_TASK = (
@@ -73,7 +74,7 @@ _REVIEWER_TASK = (
     "   - MISSING_REQUIREMENT：原 JD 明确要求的重要条件/资格在 Policy 中完全遗漏或丢失关键限定。\n"
     "   - UNSUPPORTED_OR_STRENGTHENED：无依据新增原 JD 没写的限制，或责任/能力强度被拔高/弱化（如“负责/协助/参与”被写成“主导/独立负责”，“了解”被写成“精通”）。\n"
     "   - NUMERIC_OR_LOGIC_MISMATCH：年限/数量/比例/范围/比较符错误，或把原文的 OR 拆成独立 AND、丢失例外条件。\n"
-    "   - THRESHOLD_MISMATCH：门槛级别误设（如把“无需相关工作经验”等放宽说明误设为 is_hard_filter=true，或把明示一票否决硬性条件漏标硬门槛）。\n"
+    "   - THRESHOLD_MISMATCH：门槛级别误设（如把“无需相关工作经验”等放宽说明误设为 is_hard_filter=true，把无显式一票否决措辞的模糊“XXX相关专业/相关背景”单独设为 is_hard_filter=true，或把明示一票否决硬性条件漏标硬门槛）。\n"
     "   - EVIDENCE_BOUNDARY_ERROR：Evidence Standard 边界错误（如把缺失/未提及写进 contradiction_rule、复合硬门槛 A且B 反证写成 非A且非B、把超上限年限当成部分满足、required_facts 拔高或过于死板）。\n"
     "   - SOURCE_AMBIGUITY：原 JD 本身存在明显歧义、未量化关键门槛、或不同条款互相矛盾，需 HR 拍板确认。\n"
     "4. 严重度分级：\n"
