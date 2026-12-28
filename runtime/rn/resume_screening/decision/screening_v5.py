@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import copy
 import os
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -248,8 +249,20 @@ def _screening_engine(
     return engine
 
 
-def _resolve_review_kind(explicit_kind: str | None) -> str:
-    return (explicit_kind or os.environ.get("RECRUITER_POLICY_REVIEW_KIND") or "business_approval").strip()
+def _resolve_review_kind(explicit_kind: str | None, policy_snapshot: dict[str, Any] | None = None) -> str:
+    if explicit_kind:
+        return explicit_kind.strip()
+    if isinstance(policy_snapshot, dict):
+        pid = str(policy_snapshot.get("policy_id") or "")
+        approval = policy_snapshot.get("approval") or {}
+        reviewed_by = str(approval.get("reviewed_by") or "")
+        snap_kind = str(approval.get("review_kind") or "").strip()
+        if (pid.startswith("POL-TMP-") or reviewed_by.startswith("temp:")) and snap_kind in {
+            "developer_experiment",
+            "business_approval",
+        }:
+            return snap_kind
+    return (os.environ.get("RECRUITER_POLICY_REVIEW_KIND") or "business_approval").strip()
 
 
 def _policy_verification_passes() -> int:
@@ -307,7 +320,7 @@ def evaluate_candidate_policy_evidence(
             model=active_model,
             config=cfg,
             mode="ternary",
-            review_kind=_resolve_review_kind(review_kind),
+            review_kind=_resolve_review_kind(review_kind, policy_snapshot),
         )
         timing["review_ms"] = round((time.perf_counter() - t0) * 1000, 3)
 
@@ -716,6 +729,11 @@ class HiringDecisionScreeningService:
                     "elapsed_ms": elapsed_ms,
                 }
                 _write_json(run_dir / "candidates" / cid / "technical_failure.json", failure)
+                print(
+                    f"[screening] candidate_failed request={request_id} cid={cid} err={type(exc).__name__}: {exc}",
+                    file=sys.stderr,
+                    flush=True,
+                )
                 return idx, None, failure, elapsed_ms
 
         completed = 0

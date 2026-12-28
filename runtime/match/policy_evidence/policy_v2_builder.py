@@ -57,7 +57,7 @@ POLICY_V2_BUILDER_TASK = (
     "other（如专业方向、项目、课程、工具或能力）、prohibition（明确禁止事实）或 undetermined。"
     "explicit_hard 只在原文出现明确硬性或一票否决措辞（如‘硬性要求’‘一票否决’‘必须持有某证书’‘仅限某专业/专业不符不考虑’）时才为真；"
     "模糊的专业或背景要求（如‘XXX 及相关专业’‘医学/生物/计算机等相关专业’‘相关行业背景’）若原文没有显式一票否决措辞，一律标为 requirement_kind=other 且 explicit_hard=false（作为非硬否决 must，避免高能力相近专业候选人在第一阶段被一票淘汰）；"
-    "当同一句同时写‘学历层级 + 相关专业’（如‘本科及以上，医学相关专业’）且无专业一票否决措辞时，优先拆为两条判据：学历层级（requirement_kind=education）与专业方向（requirement_kind=other, explicit_hard=false）。"
+    "当同一句同时写‘学历层级 + 相关专业’（如‘本科及以上，医学相关专业’）且无专业一票否决措辞时：仅当 JD IR 已将其拆为两个独立单元时才分别映射为学历层级（requirement_kind=education）与专业方向（requirement_kind=other, explicit_hard=false）；若 JD IR 仅提取为单个单元，严禁重复引用同一 requirement_id，直接生成 1 条判据（不得将同一 requirement_id 分配到多条判据）。"
     "responsibility 岗位职责属于日常工作内容，永远不得设为 explicit_hard=true，也不得标为 work_experience。"
     "放宽性/豁免性说明（如‘无需相关工作经验’‘不限专业’‘有无经验均可’）同样不得标为 work_experience 或 explicit_hard=true，应标为 other 且 explicit_hard=false。"
     "普通任职要求中的工具熟练度、论文发表、分析能力、沟通协作及 trait 软素质若无显式硬性措辞一律为假（学历与工作年限由程序默认规则纳入硬门槛），trait 永远为假。"

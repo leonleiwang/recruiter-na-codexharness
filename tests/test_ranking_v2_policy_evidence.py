@@ -196,5 +196,20 @@ def test_hiring_requests_retry_merge_preserves_new_ranking_order(tmp_path: Path)
 def test_policy_builder_and_reviewer_guardrails_cover_fuzzy_major_rule() -> None:
     assert "模糊的专业或背景要求" in POLICY_V2_BUILDER_TASK
     assert "explicit_hard=false" in POLICY_V2_BUILDER_TASK
+    assert "严禁重复引用同一 requirement_id" in POLICY_V2_BUILDER_TASK
     assert "模糊的‘XXX 及相关专业’" in _POLICY_V2_DEFAULT_RULES
     assert "XXX相关专业" in _REVIEWER_TASK
+
+
+def test_resolve_review_kind_aligns_legacy_and_new_temp_policy_snapshots(monkeypatch) -> None:
+    from rn.resume_screening.decision.screening_v5 import _resolve_review_kind
+
+    monkeypatch.delenv("RECRUITER_POLICY_REVIEW_KIND", raising=False)
+    legacy_temp = {"policy_id": "POL-TMP-ABC", "approval": {"reviewed_by": "temp:u1", "review_kind": "developer_experiment"}}
+    new_temp = {"policy_id": "POL-TMP-DEF", "approval": {"reviewed_by": "temp:u1", "review_kind": "business_approval"}}
+    formal = {"policy_id": "POL-HRSSC-SPEC", "approval": {"reviewed_by": "hr", "review_kind": "developer_experiment"}}
+
+    assert _resolve_review_kind(None, legacy_temp) == "developer_experiment"
+    assert _resolve_review_kind(None, new_temp) == "business_approval"
+    assert _resolve_review_kind(None, formal) == "business_approval"
+    assert _resolve_review_kind("business_approval", legacy_temp) == "business_approval"

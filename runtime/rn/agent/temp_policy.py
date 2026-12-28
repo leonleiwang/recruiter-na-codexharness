@@ -204,8 +204,8 @@ def build_temp_policy_from_jd(
             "approval_id": generate_opaque_id("APR", ["TMP", draft["draft_sha256"]]),
             "reviewed_by": reviewer,
             "reviewed_at": reviewed_at,
-            # Valid Policy 2.0 REVIEW_KIND; temp status is tracked outside snapshot & via reviewer prefix.
-            "review_kind": "developer_experiment",
+            # Valid Policy 2.0 REVIEW_KIND aligned with production screening; temp status is tracked via reviewer prefix.
+            "review_kind": "business_approval",
             "draft_sha256": draft["draft_sha256"],
         },
     }
