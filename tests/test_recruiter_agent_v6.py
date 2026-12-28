@@ -1191,11 +1191,11 @@ def test_renderer_shows_all_tag_statuses_without_truncation():
     assert (
         "**通过理由：** 简历阶段符合标签 3/8\n"
         "· 判据1 ✅\n"
-        "· 判据2 ⚠️（部分匹配）\n"
-        "· 判据4 ❌\n"
         "· 判据5 ✅\n"
         "· 判据7 ✅"
     ) in msg
+    assert "⚠️（部分匹配）" not in msg
+    assert "❌" not in msg.split("**通过理由：**")[1]
     assert "❓（简历未提及）" not in msg
     assert "等共" not in msg
 

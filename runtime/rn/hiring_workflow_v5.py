@@ -375,7 +375,7 @@ def _render_candidates(request: dict[str, Any], batch: list[dict[str, Any]], *, 
                 status_lines = [
                     _format_tag_status_line(entry)
                     for entry in raw_statuses
-                    if isinstance(entry, dict) and str(entry.get("status") or "unknown").strip() in {"matched", "partial", "not_satisfied"}
+                    if isinstance(entry, dict) and str(entry.get("status") or "unknown").strip() == "matched"
                 ]
                 status_lines = [line for line in status_lines if line]
                 if status_lines:
