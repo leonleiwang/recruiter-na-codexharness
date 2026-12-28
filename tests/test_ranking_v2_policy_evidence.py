@@ -267,3 +267,44 @@ def test_sanitize_temp_policy_snapshot_strips_draft_only_provenance_keys() -> No
     resolved_kind = _resolve_review_kind(None, cleaned)
     assert resolved_kind == "developer_experiment"
     require_v2_review_kind(cleaned, resolved_kind)
+
+
+def test_download_http_wires_intake_source_when_enabled(monkeypatch) -> None:
+    from rn import resume_download_http
+
+    captured: dict = {}
+    monkeypatch.setenv("RECRUITER_INTAKE_SCREENING_ENABLED", "true")
+    monkeypatch.setattr("rn.hiring_requests.HiringRequestRepository", lambda: "REQ_REPO")
+    monkeypatch.setattr("rn.repositories.ResumeRepository", lambda: "RES_REPO")
+    fake_service = types.ModuleType("rn.resume_intake.service")
+    fake_service.configured_store = lambda _env: "STORE"
+    fake_recruitment = types.ModuleType("rn.resume_intake.recruitment")
+    fake_recruitment.IntakeScreeningSource = lambda store, req_repo: (store, req_repo)
+    monkeypatch.setitem(sys.modules, "rn.resume_intake.service", fake_service)
+    monkeypatch.setitem(sys.modules, "rn.resume_intake.recruitment", fake_recruitment)
+
+    def fake_delivery(resume_repo, *, intake_source=None, strict_legacy=False):
+        captured["resume_repo"] = resume_repo
+        captured["intake_source"] = intake_source
+        captured["strict_legacy"] = strict_legacy
+        return "DELIVERY"
+
+    monkeypatch.setattr("rn.resume_delivery.SelectedResumeDeliveryService", fake_delivery)
+    monkeypatch.setattr(resume_download_http, "from_env", lambda req_repo, delivery: (req_repo, delivery))
+
+    result = resume_download_http._build_download_service()
+    assert result == ("REQ_REPO", "DELIVERY")
+    assert captured == {
+        "resume_repo": "RES_REPO",
+        "intake_source": ("STORE", "REQ_REPO"),
+        "strict_legacy": True,
+    }
+
+
+def test_policy_max_input_chars_defaults_to_80000(monkeypatch) -> None:
+    from rn.resume_screening.decision import screening_v5
+
+    monkeypatch.delenv("RECRUITER_POLICY_MAX_INPUT_CHARS", raising=False)
+    assert screening_v5._positive_int_env("RECRUITER_POLICY_MAX_INPUT_CHARS", 80000) == 80000
+    monkeypatch.setenv("RECRUITER_POLICY_MAX_INPUT_CHARS", "100000")
+    assert screening_v5._positive_int_env("RECRUITER_POLICY_MAX_INPUT_CHARS", 80000) == 100000

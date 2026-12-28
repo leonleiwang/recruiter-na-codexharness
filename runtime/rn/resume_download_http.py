@@ -200,11 +200,28 @@ class DownloadHandler(BaseHTTPRequestHandler):
         return self._reply(200, content, **{'Content-Type': 'application/octet-stream', 'Content-Disposition': disposition})
 
 
-def main():
+def _build_download_service():
     from rn.hiring_requests import HiringRequestRepository
     from rn.repositories import ResumeRepository
     from rn.resume_delivery import SelectedResumeDeliveryService
-    service = from_env(HiringRequestRepository(), SelectedResumeDeliveryService(ResumeRepository()))
+
+    request_repo = HiringRequestRepository()
+    intake_source = None
+    if os.environ.get('RECRUITER_INTAKE_SCREENING_ENABLED', 'false').lower() == 'true':
+        from rn.resume_intake.recruitment import IntakeScreeningSource
+        from rn.resume_intake.service import configured_store
+
+        intake_source = IntakeScreeningSource(configured_store(os.environ), request_repo)
+    delivery = SelectedResumeDeliveryService(
+        ResumeRepository(),
+        intake_source=intake_source,
+        strict_legacy=intake_source is not None,
+    )
+    return from_env(request_repo, delivery)
+
+
+def main():
+    service = _build_download_service()
     if service is None:
         raise SystemExit('RESUME_DOWNLOAD_NOT_CONFIGURED')
     credentials = (os.environ.get('DINGTALK_CLIENT_ID', ''), os.environ.get('DINGTALK_CLIENT_SECRET', ''))

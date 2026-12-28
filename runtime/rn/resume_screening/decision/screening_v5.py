@@ -330,6 +330,7 @@ def evaluate_candidate_policy_evidence(
             mode="ternary",
             verification_passes=verification_passes,
             call_budget=4 if verification_passes == 2 else None,
+            max_input_chars=_positive_int_env("RECRUITER_POLICY_MAX_INPUT_CHARS", 80000),
             text_authorized=True,
             network_authorized=uses_network,
             timeout_seconds=_policy_timeout_seconds(),
