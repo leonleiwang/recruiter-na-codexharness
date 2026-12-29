@@ -36,6 +36,10 @@ STATUSES = {
 }
 
 
+class RequestCancelled(PermissionError):
+    """A cancelled request may only be deleted, never resumed by a late write."""
+
+
 def _now() -> str:
     return datetime.now().astimezone().isoformat(timespec="microseconds")
 
@@ -70,7 +74,15 @@ class HiringRequestRepository:
 
     @staticmethod
     def _update_owned(conn: sqlite3.Connection, statement: str, values: Any) -> None:
-        if conn.execute(statement, values).rowcount != 1:
+        # All business updates end with the request and owner parameters. Keep
+        # the status check in the write, even when a worker read the row earlier.
+        if conn.execute(statement + " AND status!='CANCELLED'", values).rowcount != 1:
+            row = conn.execute(
+                "SELECT status FROM recruitment_requests WHERE request_id=? AND owner_staff_id=?",
+                values[-2:],
+            ).fetchone()
+            if row and row["status"] == "CANCELLED":
+                raise RequestCancelled("REQUEST_CANCELLED")
             raise PermissionError("REQUEST_NOT_FOUND_OR_NOT_OWNED")
 
     def _init_schema(self) -> None:
@@ -313,7 +325,18 @@ class HiringRequestRepository:
             "updated_at": _now(),
         }
         if reset_screening:
+            old_snapshot = req.pop("intake_snapshot", None)
+            if old_snapshot:
+                req.setdefault("intake_snapshot_history", []).append(old_snapshot)
+            for key in ("candidate_contact", "pending_evaluations", "screening_summary",
+                        "last_batch_candidate_ids", "trace_dirs"):
+                req.pop(key, None)
             assignments.update({
+                "request_json": _j(req),
+                "selected_candidate_id": "",
+                "previous_status": "",
+                "sourcing_status": "",
+                "new_resume_count": 0,
                 "ranking_json": "[]",
                 "recommended_candidate_ids_json": "[]",
                 "recommendation_cursor": 0,
@@ -383,6 +406,8 @@ class HiringRequestRepository:
             ).fetchone())
             if current is None:
                 raise PermissionError("REQUEST_NOT_FOUND_OR_NOT_OWNED")
+            if current["status"] == "CANCELLED":
+                raise RequestCancelled("REQUEST_CANCELLED")
             if intake_binding is not None:
                 if current["request"].get("intake_snapshot") != intake_binding:
                     raise ValueError("SCREENING_SNAPSHOT_CHANGED")
@@ -491,6 +516,8 @@ class HiringRequestRepository:
         current = self.get_for_owner(owner_staff_id, request_id)
         if current is None:
             raise PermissionError("REQUEST_NOT_FOUND_OR_NOT_OWNED")
+        if current["status"] == "CANCELLED":
+            raise RequestCancelled("REQUEST_CANCELLED")
         shown = set(current["recommended_candidate_ids"])
         if candidate_id not in shown:
             raise ValueError("CANDIDATE_NOT_RECOMMENDED_TO_OWNER")

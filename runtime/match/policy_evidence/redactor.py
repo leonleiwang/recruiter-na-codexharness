@@ -100,7 +100,7 @@ _REDACTION_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
     ),
     (
         "marital_status",
-        re.compile(r"已婚已育|已婚未育|未婚未育|已婚|未婚|离异|丧偶"),
+        re.compile(r"已婚已育|已婚未育|未婚未育|已婚|未婚|离异|丧偶|已育|未育"),
         "<MARITAL>",
     ),
     (

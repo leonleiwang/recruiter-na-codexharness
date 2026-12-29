@@ -24,7 +24,7 @@ from rn.policy_lifecycle import (
     is_policy_admin_allowed,
     parse_alias_list,
 )
-from rn.hiring_requests import HiringRequestRepository
+from rn.hiring_requests import HiringRequestRepository, RequestCancelled
 from rn.hiring_workflow_v5 import ACTIVE_INPUT_STATUSES, STATUS_LABELS, _latest_batch
 from rn.notable_sync.record_links import NotableResumeLinkResolver
 from rn.progress import emit_progress
@@ -588,12 +588,11 @@ class RecruiterToolKit:
     def _resolve_target_request(self, owner: str, request_id: str = "", *, allow_selected: bool = False) -> dict[str, Any] | None:
         rid = str(request_id or "").strip().upper()
         if rid:
-            return self.requests.get_for_owner(owner, rid)
-        if allow_selected:
-            focused = self.requests.focused_for_owner(owner)
-            if focused is not None:
-                return focused
-        return self._focused_active(owner)
+            target = self.requests.get_for_owner(owner, rid)
+        else:
+            target = self.requests.focused_for_owner(owner) if allow_selected else None
+            target = target or self._focused_active(owner)
+        return target
 
     def _match_position_entries(self, query: str, active: list[dict[str, Any]]) -> list[dict[str, Any]]:
         norm_q = _normalize_title(query)
@@ -788,9 +787,17 @@ class RecruiterToolKit:
         if handler is None:
             return {"error": f"UNKNOWN_TOOL:{name}"}
         try:
+            # Cancelled requests remain in history and can still be deleted.
+            rid = str((arguments or {}).get("request_id") or "").strip().upper()
+            if rid and name != "delete_my_request":
+                target = self.requests.get_for_owner(owner, rid)
+                if target and target["status"] == "CANCELLED":
+                    raise RequestCancelled("REQUEST_CANCELLED")
             return handler(owner=owner, conversation_id=conversation_id, side_effects=side_effects, **(arguments or {}))
         except TypeError as exc:
             return {"error": f"INVALID_TOOL_ARGUMENTS:{exc}"}
+        except RequestCancelled:
+            return {"error": "REQUEST_CANCELLED", "message": "该招聘需求已取消，不能继续操作。"}
         except PermissionError:
             return {"error": "REQUEST_NOT_FOUND_OR_NOT_OWNED"}
         except Exception as exc:
@@ -916,13 +923,13 @@ class RecruiterToolKit:
 
         rid = str(request_id or "").strip().upper()
         if rid:
-            existing = self.requests.get_for_owner(owner, rid)
+            existing = self._resolve_target_request(owner, rid)
             if existing is None:
                 return {"error": "REQUEST_NOT_FOUND_OR_NOT_OWNED"}
             payload = dict(existing.get("request") or {})
             fields = dict(payload.get("fields") or {})
             old_title = fields.get("position_title")
-            old_pid = fields.get("position_id")
+            old_pid = int(fields["position_id"]) if fields.get("position_id") else None
             old_window = fields.get("resume_window_months", 6)
             position_changed = (
                 (bool(title) and title != old_title)
@@ -934,21 +941,16 @@ class RecruiterToolKit:
                 fields["position_id"] = int(position_id)
             elif bool(title) and title != old_title:
                 fields.pop("position_id", None)
+            if position_changed:
+                fields.pop("extra_hard_requirements", None)
+                payload.pop("jd_text", None)
+                payload.pop("temp_policy_snapshot", None)
             if extras:
                 old_extras = list(fields.get("extra_hard_requirements") or [])
                 fields["extra_hard_requirements"] = list(dict.fromkeys([*old_extras, *extras]))
             if resume_window_months is not None:
                 fields["resume_window_months"] = window
             scope_changed = position_changed or (fields.get("resume_window_months", 6) != old_window)
-            if scope_changed:
-                old_snap = payload.pop("intake_snapshot", None)
-                if old_snap:
-                    payload.setdefault("intake_snapshot_history", []).append(old_snap)
-                payload.pop("pending_evaluations", None)
-                payload.pop("screening_summary", None)
-                payload.pop("last_batch_candidate_ids", None)
-                if position_changed:
-                    payload.pop("temp_policy_snapshot", None)
             payload["fields"] = fields
             if jd_text:
                 payload["jd_text"] = str(jd_text).strip()
@@ -1028,8 +1030,8 @@ class RecruiterToolKit:
         request = self._resolve_target_request(owner, request_id)
         if request is None:
             return {"error": "NO_ACTIVE_REQUEST", "message": "请先说明要筛选的岗位并创建需求。"}
-        if request.get("status") in {"CANCELLED", "DELETED"}:
-            return {"error": "REQUEST_CANCELLED", "message": "该招聘需求已取消，不能重新开始筛选。"}
+        if request["status"] == "CANCELLED":
+            return {"error": "REQUEST_CANCELLED"}
         req_id = str(request["request_id"])
         if request.get("status") == "SCREENING":
             from datetime import datetime, timezone
@@ -1139,8 +1141,8 @@ class RecruiterToolKit:
         request = self._resolve_target_request(owner, request_id)
         if request is None:
             return {"error": "NO_ACTIVE_REQUEST"}
-        if request.get("status") in {"CANCELLED", "DELETED"}:
-            return {"error": "REQUEST_CANCELLED", "message": "该招聘需求已取消，不能继续推荐。"}
+        if request["status"] == "CANCELLED":
+            return {"error": "REQUEST_CANCELLED"}
         req_id = str(request["request_id"])
         batch = self.requests.next_batch(owner, req_id, 3)
         latest = self.requests.get_for_owner(owner, req_id) or request
@@ -1172,6 +1174,8 @@ class RecruiterToolKit:
         request = self._resolve_target_request(owner, request_id, allow_selected=True)
         if request is None:
             return {"error": "NO_ACTIVE_REQUEST"}
+        if request["status"] == "CANCELLED":
+            return {"error": "REQUEST_CANCELLED"}
         req_id = str(request["request_id"])
         shown_ids = set(request.get("recommended_candidate_ids") or [])
         rows = [row for row in (request.get("ranking") or []) if row.get("candidate_id") in shown_ids]
@@ -1206,6 +1210,8 @@ class RecruiterToolKit:
         request = self._resolve_target_request(owner, request_id, allow_selected=True)
         if request is None:
             return {"error": "NO_ACTIVE_REQUEST"}
+        if request["status"] == "CANCELLED":
+            return {"error": "REQUEST_CANCELLED"}
         req_id = str(request["request_id"])
         req_payload = request.get("request") or {}
         trace_candidates: list[Path] = []
@@ -1340,6 +1346,8 @@ class RecruiterToolKit:
         request = self._resolve_target_request(owner, request_id, allow_selected=True)
         if request is None:
             return {"error": "NO_ACTIVE_REQUEST"}
+        if request["status"] == "CANCELLED":
+            return {"error": "REQUEST_CANCELLED"}
         target = self._resolve_shown_candidate(request, candidate_ref)
         if target is None:
             return {"error": "CANDIDATE_NOT_IN_SHOWN_BATCH", "message": "请从已推荐的候选人中选择（如“第1个”或姓名）。"}
@@ -1419,6 +1427,8 @@ class RecruiterToolKit:
         request = self._resolve_target_request(owner, request_id)
         if request is None:
             return {"error": "NO_ACTIVE_REQUEST"}
+        if request["status"] == "CANCELLED":
+            return {"error": "REQUEST_CANCELLED"}
         req_id = str(request["request_id"])
         if action == "pause":
             paused = self.requests.update_for_owner(
@@ -1551,6 +1561,8 @@ class RecruiterToolKit:
         request = self._resolve_target_request(owner, request_id)
         if request is None:
             return {"error": "NO_ACTIVE_REQUEST"}
+        if request["status"] == "CANCELLED":
+            return {"error": "REQUEST_CANCELLED"}
         pending = (request.get("request") or {}).get("pending_evaluations") or []
         if not pending:
             return {"status": request["status"], "request_id": request["request_id"], "retried": 0, "message": "当前没有待重试的技术失败候选人。"}
@@ -1711,18 +1723,20 @@ class RecruiterToolKit:
     ) -> dict[str, Any]:
         if not _is_hr_allowed(owner):
             return {"error": "HR_ROLE_REQUIRED", "message": "当前账号暂无权限在线生成临时 Policy。"}
+        rid = str(request_id or "").strip().upper()
+        req = self._resolve_target_request(owner, rid) if rid else None
+        if rid and req is None:
+            return {"error": "REQUEST_NOT_FOUND_OR_NOT_OWNED"}
         model = self.policy_builder_model
         if model is None and hasattr(self.screening, "_get_policy_model"):
             model = self.screening._get_policy_model()
         if model is None:
             return {"error": "POLICY_MODEL_UNAVAILABLE"}
 
-        title = str(position_title or "").strip() or "未命名岗位"
+        title = str(position_title or "").strip() or (req or {}).get("position_title") or "未命名岗位"
         built = _build_temp_policy(jd_text, position_title=title, owner_staff_id=owner, model=model)
         snapshot = built["snapshot"]
 
-        rid = str(request_id or "").strip().upper()
-        req = self.requests.get_for_owner(owner, rid) if rid else None
         if req is None:
             created = self._create_or_update_request(
                 owner=owner,
@@ -1740,17 +1754,22 @@ class RecruiterToolKit:
         payload = dict(req.get("request") or {})
         payload["temp_policy_snapshot"] = snapshot
         payload["jd_text"] = str(jd_text).strip()
+        fields = payload.setdefault("fields", {})
+        if title != req.get("position_title") or (
+            position_id is not None and fields.get("position_id") and int(position_id) != int(fields["position_id"])
+        ):
+            fields.pop("extra_hard_requirements", None)
+            fields.pop("position_id", None)
+        fields["position_title"] = title
         if position_id is not None:
-            payload.setdefault("fields", {})["position_id"] = int(position_id)
-        old_snap = payload.pop("intake_snapshot", None)
-        if old_snap:
-            payload.setdefault("intake_snapshot_history", []).append(old_snap)
+            fields["position_id"] = int(position_id)
         updated = self.requests.update_for_owner(
             owner,
             req["request_id"],
             request=payload,
             status="JD_READY",
             event_type="TEMP_POLICY_BUILT",
+            reset_screening=True,
         )
         self.requests.focus_for_owner(owner, updated["request_id"])
         side_effects["request_id"] = updated["request_id"]
@@ -1787,16 +1806,19 @@ class RecruiterToolKit:
         if not isinstance(temp_snap, dict):
             return {"error": "NO_TEMP_POLICY", "message": "当前工单还没有可微调的临时 Policy，请先根据 JD 生成临时标准。"}
         updated_snap, notes = adjust_temp_policy_snapshot(temp_snap, operations)
+        if updated_snap == temp_snap:
+            return {
+                "request_id": req["request_id"], "status": req["status"],
+                "changes": notes, "policy_summary": sanitize_policy_summary(temp_snap),
+            }
         payload["temp_policy_snapshot"] = updated_snap
-        old_snap = payload.pop("intake_snapshot", None)
-        if old_snap:
-            payload.setdefault("intake_snapshot_history", []).append(old_snap)
         updated = self.requests.update_for_owner(
             owner,
             req["request_id"],
             request=payload,
             status="JD_READY",
             event_type="TEMP_POLICY_ADJUSTED",
+            reset_screening=True,
         )
         side_effects["request_id"] = updated["request_id"]
         side_effects["state"] = updated["status"]

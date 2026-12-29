@@ -84,6 +84,8 @@ def _clean_name_candidate(token: str) -> str | None:
         return None
     if text in _GENERIC_TITLES or text in _CITY_PROVINCE_NAMES:
         return None
+    if text.endswith(("市", "省", "地区", "自治区", "自治州", "特别行政区")) and len(text) >= 3:
+        return None
     if any(kw in text for kw in _NON_NAME_KEYWORDS):
         return None
     return text

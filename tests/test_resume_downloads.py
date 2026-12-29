@@ -64,11 +64,12 @@ def test_forwarded_ticket_rejects_different_verified_owner(setup):
         service.download(ticket, 'dingtalk:bob')
 
 
-@pytest.mark.parametrize('change', ['deleted', 'unshown', 'removed', 'changed_file', 'wrong_identity'])
+@pytest.mark.parametrize('change', ['deleted', 'cancelled', 'unshown', 'removed', 'changed_file', 'wrong_identity'])
 def test_current_permission_and_original_are_rechecked_at_download(setup, change):
     source, request, requests, store, service, now = setup
     ticket = token(service, request)
     if change == 'deleted': requests.request['status'] = 'DELETED'
+    elif change == 'cancelled': requests.request['status'] = 'CANCELLED'
     elif change == 'unshown': requests.request['recommended_candidate_ids'] = []
     elif change == 'removed': requests.request['ranking'] = []
     elif change == 'changed_file': source.write_bytes(b'%PDF-replaced')

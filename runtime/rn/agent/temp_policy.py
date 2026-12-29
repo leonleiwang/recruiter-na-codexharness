@@ -16,7 +16,11 @@ from typing import Any
 
 _SENSITIVE_CRITERION_RE = re.compile(
     r"仅限男|仅限女|限男|限女|男性优先|女性优先|男性|女性|性别|男女|年龄|岁以下|岁以上|周岁|"
-    r"婚育|已婚|未婚|离异|生育|民族|宗教|户籍|户口|身高|体重|血型|"
+    r"婚育|婚姻|婚史|婚否|已婚|未婚|离异|丧偶|生育|已育|未育|有无子女|"
+    r"民族|宗教|户籍|户口|身高|体重|血型|"
+    r"(?:只|仅|限|优先)(?:招收?|招聘|聘用?|接受|考虑|录用|要)?[男女](?:生|士|性)?|"
+    r"[男女](?:生|士)?(?:优先|为佳|不限|限定)|[男女]士|[男女]生(?!产|物)|"
+    r"\d{1,2}岁(?:以内|之内|起|及以下|及以上|以下|以上|左右|$)|"
     r"身体健康|健康状况|健康证明|无传染病|乙肝|体检合格|犯罪记录"
 )
 
@@ -32,6 +36,11 @@ from match.policy_evidence.policy_v2_builder import build_policy_v2_draft
 
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_EXPORT_ROOT = ROOT / "workspace" / "policy_review_queue"
+
+
+def _is_sensitive_criterion(name: str, definition: str) -> bool:
+    return any(_SENSITIVE_CRITERION_RE.search(re.sub(r"\s+", "", value))
+               for value in (name, definition))
 
 
 def sanitize_policy_summary(snapshot: dict[str, Any]) -> dict[str, Any]:
@@ -284,7 +293,7 @@ def adjust_temp_policy_snapshot(
             is_hard = level_raw == "hard"
             is_bonus = level_raw == "bonus"
             definition = str(op_item.get("definition") or target_name).strip()
-            if _SENSITIVE_CRITERION_RE.search(target_name) or _SENSITIVE_CRITERION_RE.search(definition):
+            if _is_sensitive_criterion(target_name, definition):
                 notes.append(f"已拒绝添加敏感/合规禁止条件：{target_name}")
                 continue
             cid = generate_opaque_id("CRT", ["TMP-ADD", target_name, definition, level_raw])
@@ -339,7 +348,7 @@ def adjust_temp_policy_snapshot(
         cname = str(crit.get("name") or cid)
         basis_row = basis_by_id.get(cid)
         if op == "set_hard":
-            if _SENSITIVE_CRITERION_RE.search(cname) or _SENSITIVE_CRITERION_RE.search(str(crit.get("definition") or "")):
+            if _is_sensitive_criterion(cname, str(crit.get("definition") or "")):
                 notes.append(f"已拒绝将敏感/合规禁止条件设为硬门槛：{cname}")
                 continue
             crit["level"] = "must"
@@ -409,6 +418,10 @@ def adjust_temp_policy_snapshot(
     updated["groups"] = groups
     if has_bases:
         provenance["criterion_basis"] = [basis_by_id[str(c["criterion_id"])] for c in criteria if str(c["criterion_id"]) in basis_by_id]
+    if all(updated.get(key, []) == snapshot.get(key, []) for key in (
+        "sources", "criteria", "hard_filter_ids", "red_line_ids", "groups", "build_provenance",
+    )):
+        return snapshot, notes
     updated["snapshot_sha256"] = compute_snapshot_hash(updated)
     return updated, notes
 

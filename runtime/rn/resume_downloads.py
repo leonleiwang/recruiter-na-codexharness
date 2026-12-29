@@ -80,7 +80,7 @@ class ResumeDownloadService:
 
     def _source(self, owner: str, request_id: str, candidate_id: str):
         request = self.requests.get_for_owner(owner, request_id)
-        if not owner or not request:
+        if not owner or not request or request.get("status") == "CANCELLED":
             raise DownloadDenied()
         try:
             return self.delivery.prepare_recommended(request, candidate_id)

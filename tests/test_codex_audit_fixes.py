@@ -6,6 +6,8 @@ import sys
 import types
 from pathlib import Path
 
+import pytest
+
 if "pymysql" not in sys.modules:
     stub = types.ModuleType("pymysql")
     stub.cursors = types.SimpleNamespace(DictCursor=object)
@@ -312,3 +314,135 @@ def test_bug11_candidate_evidence_prefers_matching_source_resume_ref(tmp_path: P
     assert cand_missing.get("evidence_unavailable") is True
     assert cand_missing.get("resume_highlights") == {}
     assert "新版运营岗简历" not in json.dumps(cand_missing, ensure_ascii=False)
+
+
+@pytest.fixture
+def shown_request(tmp_path):
+    tk, repo = _make_toolkit(tmp_path)
+    owner = "dingtalk:alice"
+    req = repo.create(owner, {"fields": {
+        "position_title": "岗位A", "position_id": 1, "extra_hard_requirements": ["A岗证书"],
+    }})
+    rid = req["request_id"]
+    repo.set_ranking_for_owner(owner, rid, [{"candidate_id": "C1", "name": "甲", "decision": "pass"}], resume_count=1)
+    repo.next_batch(owner, rid)
+    return tk, repo, owner, rid
+
+
+@pytest.mark.parametrize("tool, args", [
+    ("get_current_batch", {}),
+    ("get_candidate_evidence", {"candidate_refs": ["第1个"]}),
+    ("select_candidate", {"candidate_ref": "第1个"}),
+    ("pause_or_resume_request", {"action": "resume"}),
+    ("pause_or_resume_request", {"action": "pause"}),
+    ("retry_pending_evaluations", {}),
+    ("create_or_update_request", {"position_title": "岗位B"}),
+])
+def test_cancelled_request_blocks_explicit_tools(shown_request, tool, args):
+    tk, repo, owner, rid = shown_request
+    repo.update_for_owner(owner, rid, status="CANCELLED")
+    effects = {}
+    result = tk.execute(tool, {**args, "request_id": rid}, owner=owner, conversation_id="c", side_effects=effects)
+    assert result.get("error") == "REQUEST_CANCELLED"
+    assert not effects
+    assert repo.get_for_owner(owner, rid)["status"] == "CANCELLED"
+
+
+@pytest.mark.parametrize("outcome", ["timeout", "success", "retry"])
+def test_cancel_during_evaluation_is_terminal(shown_request, outcome):
+    tk, repo, owner, rid = shown_request
+    def screen(request, **kwargs):
+        repo.update_for_owner(owner, rid, status="CANCELLED")
+        if outcome == "timeout":
+            raise TimeoutError("synthetic")
+        return {"recommendations": [{"candidate_id": "C2", "name": "乙"}], "resume_count": 2}
+
+    tk.screening = types.SimpleNamespace(screen_request=screen)
+    if outcome == "retry":
+        payload = repo.get_for_owner(owner, rid)["request"]
+        payload["pending_evaluations"] = [{"candidate_id": "C2", "source_resume_ref": "2"}]
+        repo.update_for_owner(owner, rid, request=payload)
+    tool = "retry_pending_evaluations" if outcome == "retry" else "start_screening"
+    effects = {}
+    out = tk.execute(tool, {"request_id": rid}, owner=owner, conversation_id="c", side_effects=effects)
+    assert out.get("error") == "REQUEST_CANCELLED"
+    row = repo.get_for_owner(owner, rid)
+    assert row["status"] == "CANCELLED"
+    assert [r["candidate_id"] for r in row["ranking"]] == ["C1"]
+    assert not effects
+    with pytest.raises(PermissionError):
+        repo.select_candidate(owner, rid, "C1")
+    repo.delete_for_owner(owner, rid)
+    assert repo.get_for_owner(owner, rid) is None
+
+
+def test_position_change_forgets_contact_and_old_requirements(shown_request):
+    tk, repo, owner, rid = shown_request
+    tk._select_candidate(owner=owner, request_id=rid, candidate_ref="第1个", side_effects={})
+    assert repo.get_for_owner(owner, rid)["selected_candidate_id"] == "C1"
+    tk._create_or_update_request(owner=owner, conversation_id="c", side_effects={}, request_id=rid,
+                                 position_title="岗位B", extra_requirements=["B岗技能"])
+    updated = repo.get_for_owner(owner, rid)
+    assert not updated["selected_candidate_id"]
+    assert "candidate_contact" not in updated["request"]
+    assert updated["request"]["fields"]["extra_hard_requirements"] == ["B岗技能"]
+
+
+@pytest.mark.parametrize("build", [True, False])
+def test_temp_policy_change_invalidates_shown_candidates(shown_request, monkeypatch, build):
+    tk, repo, owner, rid = shown_request
+    monkeypatch.setenv("RECRUITER_HR_ROLE_OWNERS", owner)
+    snap = {"policy_id": "TMP-A", "criteria": [], "sources": []}
+    payload = repo.get_for_owner(owner, rid)["request"]
+    payload.update(temp_policy_snapshot=snap, screening_summary={"pass_count": 1},
+                   pending_evaluations=[{"candidate_id": "C2"}], trace_dirs=["old"])
+    repo.update_for_owner(owner, rid, request=payload)
+    kwargs = dict(owner=owner, request_id=rid, side_effects={})
+    if build:
+        tk.policy_builder_model = object()
+        monkeypatch.setattr("rn.agent.tools._build_temp_policy", lambda *a, **kw: {"snapshot": snap, "summary": {}, "issues": []})
+        tk._build_temp_policy_from_jd(**kwargs, conversation_id="c", position_title="岗位A", jd_text="Python")
+    else:
+        tk._adjust_temp_policy(**kwargs, operations=[{"op": "add", "criterion": "Python经验", "level": "hard"}])
+    row = repo.get_for_owner(owner, rid)
+    assert row["status"] == "JD_READY"
+    assert not row["ranking"]
+    assert not row["recommended_candidate_ids"]
+    assert not {"screening_summary", "trace_dirs", "pending_evaluations"} & row["request"].keys()
+    assert row["request"]["fields"]["extra_hard_requirements"] == ["A岗证书"]
+    assert tk._get_current_batch(**kwargs)["shown_count"] == 0
+
+
+def test_refused_adjustment_preserves_valid_recommendations(shown_request, monkeypatch):
+    tk, repo, owner, rid = shown_request
+    monkeypatch.setenv("RECRUITER_HR_ROLE_OWNERS", owner)
+    snap = {"criteria": [], "sources": []}
+    payload = repo.get_for_owner(owner, rid)["request"]
+    payload["temp_policy_snapshot"] = snap
+    repo.update_for_owner(owner, rid, request=payload)
+    result = tk._adjust_temp_policy(
+        owner=owner, request_id=rid, side_effects={},
+        operations=[{"op": "add", "criterion": "婚姻状况", "level": "hard"}],
+    )
+    assert any("拒绝" in note for note in result["changes"])
+    row = repo.get_for_owner(owner, rid)
+    assert row["request"]["temp_policy_snapshot"] == snap
+    assert row["recommended_candidate_ids"] == ["C1"]
+    assert "未育" not in redact_text("简历摘要，未育，具备三年工作经验")["redacted_text"]
+
+
+@pytest.mark.parametrize("label", ["仅招男生", "仅招聘女生", "男士优先", "未育", "婚姻状况", "婚姻状态", "未 婚"])
+def test_sensitive_conditions_rejected_in_add_and_promotion(label):
+    snap = {"criteria": [{"criterion_id": "C1", "name": "补充项", "definition": label}], "sources": []}
+    updated, _ = adjust_temp_policy_snapshot(snap, [
+        {"op": "add", "criterion": label, "level": "hard"},
+        {"op": "set_hard", "criterion": "补充项"},
+    ])
+    assert updated["criteria"] == snap["criteria"]
+    assert not updated.get("hard_filter_ids")
+
+
+@pytest.mark.parametrize("place", ["佛山市", "江苏省", "南京市", "北京市", "广西壮族自治区"])
+def test_administrative_suffix_does_not_become_name(place):
+    assert extract_name_from_metadata(filename=f"{place}-张三-简历.pdf") == "张三"
+    assert extract_name_from_metadata(filename=f"{place}-简历.pdf") is None
