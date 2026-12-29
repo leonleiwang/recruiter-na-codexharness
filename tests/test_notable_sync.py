@@ -612,6 +612,24 @@ def test_sync_engine_uploads_attachments_incrementally(tmp_path: Path) -> None:
     assert second["sheets"]["简历表"]["attachments"] == {"eligible": 2, "uploaded": 0, "skipped": 2, "failed": 0}
     assert client.uploaded_files == ["a.pdf", "b.pdf"]
 
+    pdf1.write_bytes(b"%PDF-1.4\nnew original")
+    third = engine.sync_once(dry_run=False)
+    assert third["sheets"]["简历表"]["attachments"]["uploaded"] == 1
+    assert client.uploaded_files == ["a.pdf", "b.pdf", "a.pdf"]
+
+    pdf2.write_bytes(b"%PDF-1.4\nchanged")
+    upload = client.upload_attachment
+    def unavailable(*args):
+        raise RuntimeError("UPLOAD_UNAVAILABLE")
+
+    client.upload_attachment = unavailable
+    with pytest.raises(RuntimeError, match="RESUME_ATTACHMENT_SYNC_FAILED:1"):
+        engine.sync_once(dry_run=False)
+    client.upload_attachment = upload
+    retry = engine.sync_once(dry_run=False)
+    assert retry["sheets"]["简历表"]["attachments"]["uploaded"] == 1
+    assert client.uploaded_files[-1] == "b.pdf"
+
 
 def test_notable_resume_link_resolver_lookup_cache_and_tie_break() -> None:
     from rn.notable_sync.record_links import (

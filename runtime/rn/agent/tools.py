@@ -13,6 +13,8 @@ from match.policy_evidence.redactor import redact_text
 from rn.agent.renderer import display_candidate_name, render_candidate_batch
 from rn.agent.temp_policy import (
     adjust_temp_policy_snapshot,
+    contains_sensitive_criteria,
+    pending_temp_policy,
     build_temp_policy_from_jd as _build_temp_policy,
     export_temp_policy,
     sanitize_policy_summary,
@@ -24,7 +26,7 @@ from rn.policy_lifecycle import (
     is_policy_admin_allowed,
     parse_alias_list,
 )
-from rn.hiring_requests import HiringRequestRepository, RequestCancelled
+from rn.hiring_requests import HiringRequestRepository, RequestCancelled, ScreeningSnapshotChanged
 from rn.hiring_workflow_v5 import ACTIVE_INPUT_STATUSES, STATUS_LABELS, _latest_batch
 from rn.notable_sync.record_links import NotableResumeLinkResolver
 from rn.progress import emit_progress
@@ -687,23 +689,19 @@ class RecruiterToolKit:
         token = str(ref or "").strip()
         if not token:
             return None
-        exact = next(
-            (
-                x for x in shown
-                if str(x.get("name") or "").strip() == token
-                or display_candidate_name(x) == token
-                or str(x.get("candidate_id") or "") == token
-            ),
-            None,
-        )
-        if exact:
-            return exact
+
+        def unique(matches):
+            return matches[0] if len(matches) == 1 else None
+
+        ids = [x for x in shown if str(x.get("candidate_id") or "") == token]
+        if ids:
+            return unique(ids)
         if token.startswith("#") and token[1:].isdigit():
-            suffix = token[1:]
-            by_suffix = next((x for x in shown if str(x.get("candidate_id") or "").endswith(f"-{suffix}")), None)
-            if by_suffix:
-                return by_suffix
-        return next((x for x in shown if token in str(x.get("name") or "") or token in display_candidate_name(x)), None)
+            return unique([x for x in shown if str(x.get("candidate_id") or "").endswith(f"-{token[1:]}")])
+        exact = [x for x in shown if token in (str(x.get("name") or "").strip(), display_candidate_name(x))]
+        if exact:
+            return unique(exact)
+        return unique([x for x in shown if token in str(x.get("name") or "") or token in display_candidate_name(x)])
 
     def _store_evaluations(
         self,
@@ -728,6 +726,8 @@ class RecruiterToolKit:
             "trace_dir": str(result.get("trace_dir") or ""),
             "pending_evaluations": pending,
             "append": append,
+            "expected_revision": request["request"].get("screening_revision", 0),
+            "preserve_shown": request["status"] == "WAITING_HR_SOURCING" or bool(request.get("_refresh_intake_snapshot")),
         }
         if "intake_binding" in result:
             kwargs["intake_binding"] = result["intake_binding"]
@@ -739,7 +739,13 @@ class RecruiterToolKit:
         if self.delivery is None:
             return False
         try:
-            side_effects["resume_delivery"] = self.delivery.prepare(selected)
+            side_effects["resume_delivery"] = {
+                **self.delivery.prepare(selected),
+                "request_id": selected["request_id"],
+                "candidate_id": selected["selected_candidate_id"],
+                "screening_revision": selected["request"].get("screening_revision", 0),
+                "snapshot_key": (selected["request"].get("intake_snapshot") or {}).get("key"),
+            }
             return True
         except ResumeDeliveryError as exc:
             _diagnose(
@@ -793,7 +799,22 @@ class RecruiterToolKit:
                 target = self.requests.get_for_owner(owner, rid)
                 if target and target["status"] == "CANCELLED":
                     raise RequestCancelled("REQUEST_CANCELLED")
-            return handler(owner=owner, conversation_id=conversation_id, side_effects=side_effects, **(arguments or {}))
+            previous_id = side_effects.get("request_id")
+            previous_batch = side_effects.get("candidates")
+            if name in {"select_candidate", "redeliver_resume"}:
+                side_effects.pop("resume_delivery", None)
+            result = handler(owner=owner, conversation_id=conversation_id, side_effects=side_effects, **(arguments or {}))
+            affected = side_effects.get("request_id")
+            if affected and (affected != previous_id or side_effects.get("state") in {"CANCELLED", "DELETED"}
+                             or name in {"create_or_update_request", "build_temp_policy_from_jd", "adjust_temp_policy"}):
+                if name not in {"select_candidate", "redeliver_resume"}:
+                    side_effects.pop("resume_delivery", None)
+                if previous_batch is side_effects.get("candidates"):
+                    for key in ("candidates", "canonical_markdown", "decision_summary", "trace_dir"):
+                        side_effects.pop(key, None)
+            return result
+        except ScreeningSnapshotChanged as exc:
+            return {"error": str(exc), "message": "岗位或筛选要求已更新，请按最新需求重新筛选。"}
         except TypeError as exc:
             return {"error": f"INVALID_TOOL_ARGUMENTS:{exc}"}
         except RequestCancelled:
@@ -950,7 +971,13 @@ class RecruiterToolKit:
                 fields["extra_hard_requirements"] = list(dict.fromkeys([*old_extras, *extras]))
             if resume_window_months is not None:
                 fields["resume_window_months"] = window
-            scope_changed = position_changed or (fields.get("resume_window_months", 6) != old_window)
+            jd_changed = bool(str(jd_text or "").strip()) and str(jd_text).strip() != payload.get("jd_text")
+            if jd_changed:
+                payload.pop("temp_policy_snapshot", None)
+            scope_changed = (
+                position_changed or jd_changed or fields.get("resume_window_months", 6) != old_window
+                or fields.get("extra_hard_requirements") != (existing["request"].get("fields") or {}).get("extra_hard_requirements")
+            )
             payload["fields"] = fields
             if jd_text:
                 payload["jd_text"] = str(jd_text).strip()
@@ -959,6 +986,7 @@ class RecruiterToolKit:
                 owner,
                 rid,
                 request=payload,
+                jd={} if position_changed or jd_changed else None,
                 status=new_status,
                 event_type="AGENT_REQUEST_UPDATED",
                 reset_screening=scope_changed,
@@ -1051,18 +1079,32 @@ class RecruiterToolKit:
                     "request_id": req_id,
                     "message": "当前岗位正在评估中，完成后会自动推送结果，请稍候片刻（如需取消可回复「取消当前工单」）。",
                 }
+        revision = request["request"].get("screening_revision", 0)
+        payload = request["request"]
+        snapshot = payload.get("temp_policy_snapshot")
+        if snapshot:
+            if contains_sensitive_criteria(snapshot):
+                return {"error": "TEMP_POLICY_BLOCKED", "message": "临时标准含敏感条件，请修订后再筛选。"}
+            digest = snapshot.get("snapshot_sha256")
+            if not digest or payload.get("temp_policy_confirmed_hash") != digest:
+                side_effects["request_id"] = req_id
+                side_effects["state"] = request["status"]
+                return {"error": "TEMP_POLICY_CONFIRMATION_REQUIRED", "request_id": req_id,
+                        "message": "请先确认本次工单的筛选标准。"}
         from_waiting = request.get("status") == "WAITING_HR_SOURCING"
         old_seen = set(request.get("recommended_candidate_ids") or []) if from_waiting else set()
 
         emit_progress("SCREENING", "正在建立候选池并执行 Policy 2.0 评估…")
         request = self.requests.update_for_owner(
-            owner, req_id, status="SCREENING", event_type="SCREENING_STARTED"
+            owner, req_id, expected_revision=revision, status="SCREENING", event_type="SCREENING_STARTED"
         )
         try:
             screen_req = {**request, "_refresh_intake_snapshot": True} if from_waiting else request
             result = self.screening.screen_request(screen_req)
+        except (ScreeningSnapshotChanged, RequestCancelled):
+            raise
         except PositionRequired as exc:
-            self.requests.update_for_owner(owner, req_id, status="JD_READY", event_type="SCREENING_POSITION_REQUIRED")
+            self.requests.update_for_owner(owner, req_id, expected_revision=revision, status="JD_READY", event_type="SCREENING_POSITION_REQUIRED")
             return {
                 "status": "POSITION_REQUIRED",
                 "request_id": req_id,
@@ -1077,7 +1119,7 @@ class RecruiterToolKit:
                 "message": "未能唯一确定实际投递岗位，请让用户确认要筛选的岗位。",
             }
         except UnsupportedScreeningPolicy:
-            self.requests.update_for_owner(owner, req_id, status="JD_READY", event_type="SCREENING_POLICY_UNSUPPORTED")
+            self.requests.update_for_owner(owner, req_id, expected_revision=revision, status="JD_READY", event_type="SCREENING_POLICY_UNSUPPORTED")
             return {
                 "status": "POLICY_UNSUPPORTED",
                 "request_id": req_id,
@@ -1085,7 +1127,7 @@ class RecruiterToolKit:
                 "message": "该岗位尚未配置已冻结的正式 Policy，暂不支持自动评估。",
             }
         except Exception as exc:
-            self.requests.update_for_owner(owner, req_id, status="JD_READY", event_type="SCREENING_BACKEND_UNAVAILABLE")
+            self.requests.update_for_owner(owner, req_id, expected_revision=revision, status="JD_READY", event_type="SCREENING_BACKEND_UNAVAILABLE")
             _diagnose("screening_failed", request=req_id, error=f"{type(exc).__name__}: {exc}")
             return {
                 "status": "SCREENING_UNAVAILABLE",
@@ -1099,13 +1141,14 @@ class RecruiterToolKit:
             result = {**result, "recommendations": recs}
 
         summary = _build_screening_summary(result)
-        stored = self._store_evaluations(owner, request, result)
+        stored = self._store_evaluations(owner, screen_req, result)
         payload = dict(stored.get("request") or {})
         payload["screening_summary"] = summary
         stored = self.requests.update_for_owner(
-            owner, req_id, request=payload, status=stored["status"], event_type="SCREENING_SUMMARY_SAVED"
+            owner, req_id, request=payload, expected_revision=revision,
+            status=stored["status"], event_type="SCREENING_SUMMARY_SAVED"
         )
-        batch = self.requests.next_batch(owner, req_id, 3)
+        batch = self.requests.next_batch(owner, req_id, 3, expected_revision=revision)
         latest = self.requests.get_for_owner(owner, req_id) or stored
         links = self._download_links(latest, batch)
         markdown = render_candidate_batch(latest, batch, download_links=links, include_overview=True)
@@ -1113,6 +1156,7 @@ class RecruiterToolKit:
         side_effects["request_id"] = req_id
         side_effects["state"] = latest["status"]
         side_effects["candidates"] = batch
+        side_effects["batch_revision"] = revision
         side_effects["decision_summary"] = summary
         side_effects["trace_dir"] = str(result.get("trace_dir") or "")
         side_effects["canonical_markdown"] = markdown
@@ -1144,13 +1188,14 @@ class RecruiterToolKit:
         if request["status"] == "CANCELLED":
             return {"error": "REQUEST_CANCELLED"}
         req_id = str(request["request_id"])
-        batch = self.requests.next_batch(owner, req_id, 3)
+        batch = self.requests.next_batch(owner, req_id, 3, expected_revision=request["request"].get("screening_revision", 0))
         latest = self.requests.get_for_owner(owner, req_id) or request
         links = self._download_links(latest, batch)
         markdown = render_candidate_batch(latest, batch, download_links=links, include_overview=False)
         side_effects["request_id"] = req_id
         side_effects["state"] = latest["status"]
         side_effects["candidates"] = batch
+        side_effects["batch_revision"] = request["request"].get("screening_revision", 0)
         side_effects["canonical_markdown"] = markdown
         self.requests.focus_for_owner(owner, req_id)
         return {
@@ -1189,6 +1234,7 @@ class RecruiterToolKit:
         side_effects["request_id"] = req_id
         side_effects["state"] = request["status"]
         side_effects["candidates"] = batch
+        side_effects["batch_revision"] = request["request"].get("screening_revision", 0)
         return {
             "status": request["status"],
             "request_id": req_id,
@@ -1350,17 +1396,13 @@ class RecruiterToolKit:
             return {"error": "REQUEST_CANCELLED"}
         target = self._resolve_shown_candidate(request, candidate_ref)
         if target is None:
-            return {"error": "CANDIDATE_NOT_IN_SHOWN_BATCH", "message": "请从已推荐的候选人中选择（如“第1个”或姓名）。"}
+            side_effects.pop("resume_delivery", None)
+            return {"error": "CANDIDATE_NOT_IN_SHOWN_BATCH", "message": "未能唯一确定候选人，请使用当前批次序号或完整候选人编号。"}
         req_id = str(request["request_id"])
-        selected = self.requests.select_candidate(owner, req_id, str(target["candidate_id"]))
-        payload = dict(selected.get("request") or {})
-        payload["candidate_contact"] = {
-            "status": "AWAITING_CONFIRMATION",
-            "candidate_id": str(target.get("candidate_id") or ""),
-            "candidate_name": str(target.get("name") or ""),
-        }
-        selected = self.requests.update_for_owner(
-            owner, req_id, request=payload, status="SELECTED", event_type="CANDIDATE_CONTACT_PENDING_HR"
+        selected = self.requests.select_candidate(
+            owner, req_id, str(target["candidate_id"]),
+            contact_name=str(target.get("name") or ""),
+            expected_revision=request["request"].get("screening_revision", 0),
         )
         delivery_ok = self._prepare_delivery(selected, side_effects)
         side_effects["request_id"] = req_id
@@ -1384,9 +1426,12 @@ class RecruiterToolKit:
         if rid:
             request = self.requests.get_for_owner(owner, rid)
         else:
-            selected_list = self.requests.list_for_owner(owner, statuses={"SELECTED"}, limit=1)
-            request = selected_list[0] if selected_list else None
-        if request is None or request.get("status") != "SELECTED":
+            request = self.requests.focused_for_owner(owner)
+            if request is None:
+                selected_list = self.requests.list_for_owner(owner, statuses={"SELECTED"}, limit=1)
+                request = selected_list[0] if selected_list else None
+        if (request is None or request["status"] in {"CANCELLED", "DELETED"}
+                or not request.get("selected_candidate_id")):
             return {"error": "NO_SELECTED_REQUEST"}
         delivery_ok = self._prepare_delivery(request, side_effects)
         side_effects["request_id"] = request["request_id"]
@@ -1591,7 +1636,8 @@ class RecruiterToolKit:
         payload = dict(stored.get("request") or {})
         payload["screening_summary"] = merged_summary
         stored = self.requests.update_for_owner(
-            owner, req_id, request=payload, status=stored["status"], event_type="SCREENING_SUMMARY_MERGED"
+            owner, req_id, request=payload, expected_revision=request["request"].get("screening_revision", 0),
+            status=stored["status"], event_type="SCREENING_SUMMARY_MERGED"
         )
         retried_attempted = len(result.get("attempted_candidate_ids") or []) or len(pending)
         retried_passed = len(result.get("recommendations") or [])
@@ -1602,7 +1648,7 @@ class RecruiterToolKit:
             f"（通过 {retried_passed} 人、未通过 {retried_rejected} 人、仍失败 {retried_failed} 人），"
             "已合并至原候选池并重新排序。"
         )
-        batch = self.requests.next_batch(owner, req_id, 3)
+        batch = self.requests.next_batch(owner, req_id, 3, expected_revision=request["request"].get("screening_revision", 0))
         latest = self.requests.get_for_owner(owner, req_id) or stored
         links = self._download_links(latest, batch)
         markdown = render_candidate_batch(
@@ -1611,6 +1657,7 @@ class RecruiterToolKit:
         side_effects["request_id"] = req_id
         side_effects["state"] = latest["status"]
         side_effects["candidates"] = batch
+        side_effects["batch_revision"] = request["request"].get("screening_revision", 0)
         side_effects["decision_summary"] = merged_summary
         side_effects["canonical_markdown"] = markdown
         return {
@@ -1736,6 +1783,13 @@ class RecruiterToolKit:
         title = str(position_title or "").strip() or (req or {}).get("position_title") or "未命名岗位"
         built = _build_temp_policy(jd_text, position_title=title, owner_staff_id=owner, model=model)
         snapshot = built["snapshot"]
+        issues = [*built["issues"], *(built.get("semantic_review") or {}).get("remaining_issues", [])]
+        blocking = [row for row in issues if str(row.get("severity")).lower() == "blocking"]
+        if str((built.get("semantic_review") or {}).get("outcome", "")).startswith("BLOCKED"):
+            return {"error": "TEMP_POLICY_BLOCKED", "message": "临时筛选标准仍有阻塞项，请修订后再生成。"}
+        if blocking or contains_sensitive_criteria(snapshot):
+            return {"error": "TEMP_POLICY_BLOCKED", "blocking_count": len(blocking),
+                    "message": "筛选标准存在阻塞项或敏感条件，请修订岗位说明后重新生成。"}
 
         if req is None:
             created = self._create_or_update_request(
@@ -1752,7 +1806,7 @@ class RecruiterToolKit:
             assert req is not None
 
         payload = dict(req.get("request") or {})
-        payload["temp_policy_snapshot"] = snapshot
+        payload["temp_policy_snapshot"] = pending_temp_policy(snapshot)
         payload["jd_text"] = str(jd_text).strip()
         fields = payload.setdefault("fields", {})
         if title != req.get("position_title") or (
@@ -1767,6 +1821,7 @@ class RecruiterToolKit:
             owner,
             req["request_id"],
             request=payload,
+            jd={},
             status="JD_READY",
             event_type="TEMP_POLICY_BUILT",
             reset_screening=True,
@@ -1811,7 +1866,9 @@ class RecruiterToolKit:
                 "request_id": req["request_id"], "status": req["status"],
                 "changes": notes, "policy_summary": sanitize_policy_summary(temp_snap),
             }
-        payload["temp_policy_snapshot"] = updated_snap
+        if contains_sensitive_criteria(updated_snap):
+            return {"error": "TEMP_POLICY_BLOCKED", "message": "临时标准含敏感条件，请先移除。"}
+        payload["temp_policy_snapshot"] = updated_snap if updated_snap.get("state") == "draft" else pending_temp_policy(updated_snap)
         updated = self.requests.update_for_owner(
             owner,
             req["request_id"],
@@ -2009,6 +2066,10 @@ class RecruiterToolKit:
         temp_snap = payload.get("temp_policy_snapshot")
         if not isinstance(temp_snap, dict):
             return {"error": "NO_TEMP_POLICY", "message": "当前工单没有临时 Policy 可转正。"}
+        if contains_sensitive_criteria(temp_snap):
+            return {"error": "TEMP_POLICY_BLOCKED"}
+        if not temp_snap.get("snapshot_sha256") or payload.get("temp_policy_confirmed_hash") != temp_snap["snapshot_sha256"]:
+            return {"error": "TEMP_POLICY_CONFIRMATION_REQUIRED"}
         model = self._get_policy_builder_model()
         if model is None:
             return {"error": "POLICY_MODEL_UNAVAILABLE"}

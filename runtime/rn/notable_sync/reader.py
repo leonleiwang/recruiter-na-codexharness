@@ -316,7 +316,7 @@ class IntakeReadOnlyReader:
         try:
             with conn.cursor() as cur:
                 cur.execute(
-                    "SELECT r.id AS resume_id, f.storage_key, f.original_filename, f.mime_type "
+                    "SELECT r.id AS resume_id, f.storage_key, f.original_filename, f.mime_type, f.file_sha256 "
                     "FROM candidate_resume r "
                     "LEFT JOIN applications a ON a.resume_id = r.id AND a.status = 'RECORDED' "
                     "LEFT JOIN mail_attachments f "
@@ -347,6 +347,7 @@ class IntakeReadOnlyReader:
             orig_name = str(row.get("original_filename") or "").strip()
             out[rid] = {
                 "file_path": candidate,
+                "file_sha256": str(row.get("file_sha256") or "").strip().lower(),
                 "file_name": orig_name or f"resume_{rid}.pdf",
                 "mime_type": str(row.get("mime_type") or "").strip(),
             }

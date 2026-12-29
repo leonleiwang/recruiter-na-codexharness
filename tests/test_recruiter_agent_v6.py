@@ -767,6 +767,10 @@ def test_temp_policy_build_adjust_export_and_rejected_audit(tmp_path: Path, monk
 
     r1 = wf.handle("dingtalk:hr1", "按这段JD生成临时标准", "conv-tp")
     req_id = r1["request_id"]
+    assert "确认标准并开始筛选" in r1["message"]
+    proposal = repo.get_for_owner("dingtalk:hr1", req_id)["request"]["temp_policy_snapshot"]
+    assert proposal["state"] == "draft" and not proposal.get("approval")
+    assert all(c["review_status"] == "pending" for c in proposal["criteria"])
     out1 = json.loads(llm.calls[1][-1]["content"])
     assert out1["is_temp_policy"] is True
     assert set(out1["policy_summary"]["hard_requirements"]) == {"本科及以上学历", "3年行政经验"}
@@ -1197,4 +1201,66 @@ def test_renderer_shows_all_tag_statuses_without_truncation():
     assert "等共" not in msg
 
 
+def test_one_turn_selection_invalidated_before_delivery(tmp_path):
+    from rn.resume_delivery import is_current_selection
 
+    owner = "dingtalk:alice"
+    for action in ("cancel", "delete", "change_position"):
+        model = ScriptedLLM([
+            AgentModelResponse(tool_calls=[
+                ToolCall(id="a", name="create_or_update_request", arguments={"position_title": "HRSSC专员", "position_id": 1}),
+                ToolCall(id="b", name="start_screening", arguments={}),
+                ToolCall(id="c", name="select_candidate", arguments={"candidate_ref": "第1个"}),
+            ]),
+            AgentModelResponse(content="已选择"),
+        ])
+        workflow, repo, _, _, _ = _make_workflow(tmp_path / action, model)
+        selected = workflow.handle(owner, "筛选并选第一位", "conversation")
+        rid = selected["request_id"]
+        delivery = selected["resume_delivery"]
+        row = repo.get_for_owner(owner, rid)
+        assert is_current_selection(row, delivery)
+        assert not is_current_selection(repo.get_for_owner("dingtalk:bob", rid), delivery)
+        assert not is_current_selection(row, {**delivery, "candidate_id": "CAND-2"})
+        assert not is_current_selection(row, {**delivery, "snapshot_key": "expired"})
+
+        calls = [ToolCall(id="d", name="redeliver_resume", arguments={"request_id": rid})]
+        if action == "change_position":
+            calls.append(ToolCall(id="e", name="create_or_update_request",
+                                  arguments={"request_id": rid, "position_title": "岗位B", "position_id": 2}))
+        else:
+            calls.append(ToolCall(id="e", name="delete_my_request", arguments={"request_id": rid, "action": action}))
+        workflow.llm = ScriptedLLM([AgentModelResponse(tool_calls=calls), AgentModelResponse(content="已处理")])
+        result = workflow.handle(owner, "修改工单", "conversation")
+        assert "resume_delivery" not in result
+        assert "candidates" not in result
+        assert not is_current_selection(repo.get_for_owner(owner, rid), delivery)
+
+
+def test_temp_policy_requires_prior_turn_confirmation_of_same_snapshot(tmp_path):
+    from rn.agent.temp_policy import pending_temp_policy
+
+    owner = "dingtalk:alice"
+    start = ToolCall(id="b", name="start_screening", arguments={})
+    llm = ScriptedLLM([
+        AgentModelResponse(tool_calls=[start]), AgentModelResponse(content="开始"),
+        AgentModelResponse(tool_calls=[start]), AgentModelResponse(content="筛选中"),
+    ])
+    workflow, repo, _, _, _ = _make_workflow(tmp_path, llm)
+    row = repo.create(owner, {"fields": {"position_title": "HRSSC专员", "position_id": 1}})
+    rid = row["request_id"]
+    payload = row["request"]
+    payload["temp_policy_snapshot"] = pending_temp_policy({
+        "criteria": [{"criterion_id": "C1", "name": "技能", "definition": "掌握Python"}],
+        "hard_filter_ids": ["C1"],
+    })
+    repo.update_for_owner(owner, rid, request=payload, status="JD_READY")
+    preview = workflow.handle(owner, "直接筛", "conv")
+    assert "掌握Python" in preview["message"] and "确认标准并开始筛选" in preview["message"]
+    assert "candidates" not in preview
+    assert repo.get_for_owner(owner, rid)["status"] == "JD_READY"
+    confirmed = workflow.handle(owner, "确认标准并开始筛选", "conv")
+    assert confirmed["candidates"]
+    stored = repo.get_for_owner(owner, rid)["request"]
+    assert stored["temp_policy_confirmed_hash"] == stored["temp_policy_snapshot"]["snapshot_sha256"]
+    assert stored["temp_policy_snapshot"]["criteria"][0]["review_status"] == "approved"

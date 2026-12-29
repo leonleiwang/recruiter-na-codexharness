@@ -9,7 +9,7 @@ import { createHash, randomUUID } from 'node:crypto';
 
 // Execute the real entry point with a synthetic host process and adapter.
 // No bridge package, tenant config, network or real candidate data is loaded.
-async function boot(root, result, { recognize, seen, dedupeMessages } = {}) {
+async function boot(root, result, { recognize, seen, dedupeMessages, validateResult = { valid: true } } = {}) {
   let handler;
   const logs = [];
   const source = fs.readFileSync(new URL('./recruiter-na.mjs', import.meta.url), 'utf8')
@@ -44,7 +44,8 @@ async function boot(root, result, { recognize, seen, dedupeMessages } = {}) {
       child.stdout = new EventEmitter(); child.stderr = new EventEmitter();
       child.stdin = new EventEmitter();
       child.stdin.end = input => seen?.push({ args, options, input });
-      queueMicrotask(() => { child.stdout.emit('data', JSON.stringify(result)); child.emit('close', 0); });
+      const output = args.includes('validate-delivery') ? validateResult : result;
+      queueMicrotask(() => { child.stdout.emit('data', JSON.stringify(output)); child.emit('close', 0); });
       return child;
     },
   };
@@ -87,6 +88,37 @@ for (const mode of ['success', 'missing', 'throws', 'false', 'business-failure',
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
   });
 }
+
+test('selected resume blocked when validate-delivery returns invalid', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-synthetic-'));
+  try {
+    const file = path.join(root, 'synthetic.pdf');
+    const content = 'synthetic resume';
+    fs.writeFileSync(file, content);
+    const fingerprint_sha256 = createHash('sha256').update(content).digest('hex');
+    const { handler } = await boot(
+      root,
+      {
+        handled: true,
+        state: 'SELECTED',
+        message: '已选中。',
+        resume_delivery: { file_path: file, filename: 'synthetic.pdf', fingerprint_sha256 },
+      },
+      { validateResult: { valid: false } },
+    );
+    const messages = [];
+    let calls = 0;
+    const responder = {
+      reply: async text => messages.push(text),
+      sendFile: async () => { calls++; return { errcode: 0 }; },
+    };
+    await handler({ senderId: 'synthetic-owner', messageId: 'blocked-1', text: '选中' }, responder);
+    assert.equal(calls, 0);
+    assert.equal(messages.some(m => m.includes('已停止发送简历')), true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test('pilot voice reuses the original owner and normal workflow with transcript via stdin', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-synthetic-'));

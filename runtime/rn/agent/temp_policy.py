@@ -2,8 +2,7 @@
 
 Temporary policies NEVER mutate ``knowledge/recruiting/policies/store/`` or
 ``registry.json``. They are attached strictly to the owning request's JSON
-payload for Scenario B exploration and screening, and always conform to
-``validate_policy_v2_snapshot``.
+payload. Only confirmed snapshots are eligible for screening.
 """
 from __future__ import annotations
 
@@ -15,6 +14,8 @@ from pathlib import Path
 from typing import Any
 
 _SENSITIVE_CRITERION_RE = re.compile(
+    r"籍贯|生源地|怀孕|备孕|育有|婚后|仅需[男女]|要求[男女]|[男女]员工|^[男女]$|"
+    r"(?:\d{1,3}|[一二三四五六七八九十百两]+)(?:周)?岁|"
     r"仅限男|仅限女|限男|限女|男性优先|女性优先|男性|女性|性别|男女|年龄|岁以下|岁以上|周岁|"
     r"婚育|婚姻|婚史|婚否|已婚|未婚|离异|丧偶|生育|已育|未育|有无子女|"
     r"民族|宗教|户籍|户口|身高|体重|血型|"
@@ -41,6 +42,47 @@ DEFAULT_EXPORT_ROOT = ROOT / "workspace" / "policy_review_queue"
 def _is_sensitive_criterion(name: str, definition: str) -> bool:
     return any(_SENSITIVE_CRITERION_RE.search(re.sub(r"\s+", "", value))
                for value in (name, definition))
+
+
+def pending_temp_policy(snapshot: dict[str, Any]) -> dict[str, Any]:
+    if snapshot.get("state") == "draft" and not snapshot.get("approval") and snapshot.get("snapshot_sha256") == compute_snapshot_hash(snapshot):
+        return snapshot
+    pending = copy.deepcopy(snapshot)
+    pending["state"] = "draft"
+    pending.pop("approval", None)
+    for criterion in pending.get("criteria") or []:
+        criterion["review_status"] = "pending"
+    pending["snapshot_sha256"] = compute_snapshot_hash(pending)
+    return pending
+
+
+def confirm_temp_policy(snapshot: dict[str, Any], owner: str) -> dict[str, Any]:
+    if contains_sensitive_criteria(snapshot) or snapshot.get("state") != "draft":
+        raise ValueError("TEMP_POLICY_BLOCKED")
+    approved = copy.deepcopy(snapshot)
+    approved["state"] = "frozen"
+    for criterion in approved.get("criteria") or []:
+        criterion["review_status"] = "approved"
+    approved["approval"] = {
+        "approval_id": generate_opaque_id("APR", ["TMP", snapshot["snapshot_sha256"]]),
+        "reviewed_by": f"session_temp:{owner}",
+        "reviewed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "review_kind": "business_approval",
+        "draft_sha256": snapshot["snapshot_sha256"],
+    }
+    approved["snapshot_sha256"] = compute_snapshot_hash(approved)
+    return approved
+
+
+def contains_sensitive_criteria(snapshot: dict[str, Any]) -> bool:
+    for criterion in snapshot.get("criteria") or []:
+        name = str(criterion.get("name") or "")
+        evidence = criterion.get("evidence_standard") or {}
+        if _is_sensitive_criterion(name, str(criterion.get("definition") or "")):
+            return True
+        if any(_is_sensitive_criterion(name, str(fact)) for fact in evidence.get("required_facts") or []):
+            return True
+    return False
 
 
 def sanitize_policy_summary(snapshot: dict[str, Any]) -> dict[str, Any]:
@@ -189,8 +231,6 @@ def build_temp_policy_from_jd(
             draft = semantic_review.get("final_draft") or draft
 
     description = draft.get("proposed_description")
-    reviewed_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    reviewer = f"session_temp:{str(owner_staff_id or 'hr').strip()}"
     snapshot: dict[str, Any] = {
         "schema_version": POLICY_V2_SCHEMA_VERSION,
         "policy_id": draft["policy_id"],
@@ -201,13 +241,13 @@ def build_temp_policy_from_jd(
         "sources": draft["sources"],
         "evidence_guidelines_ref": draft["evidence_guidelines_ref"],
         "version": 1,
-        "state": "frozen",
+        "state": "draft",
         "description": description["text"] if isinstance(description, dict) else None,
         "business_challenge": [
             row["text"] for row in (draft.get("proposed_business_challenge") or []) if isinstance(row, dict)
         ],
         "criteria": [
-            {**row, "review_status": "approved"}
+            {**row, "review_status": "pending"}
             for row in (draft.get("proposed_criteria") or [])
             if isinstance(row, dict)
         ],
@@ -218,14 +258,6 @@ def build_temp_policy_from_jd(
         "build_provenance": {
             k: v for k, v in (draft.get("build_provenance") or {}).items()
             if k not in {"group_basis", "revision_history"}
-        },
-        "approval": {
-            "approval_id": generate_opaque_id("APR", ["TMP", draft["draft_sha256"]]),
-            "reviewed_by": reviewer,
-            "reviewed_at": reviewed_at,
-            # Valid Policy 2.0 REVIEW_KIND aligned with production screening; temp status is tracked via reviewer prefix.
-            "review_kind": "business_approval",
-            "draft_sha256": draft["draft_sha256"],
         },
     }
     snapshot["snapshot_sha256"] = compute_snapshot_hash(snapshot)
@@ -279,6 +311,10 @@ def adjust_temp_policy_snapshot(
             for b in provenance["criterion_basis"]
             if isinstance(b, dict) and b.get("criterion_id")
         }
+    is_temp_or_draft = (
+        snapshot.get("state") == "draft"
+        or str((snapshot.get("approval") or {}).get("reviewed_by", "")).startswith("session_temp:")
+    )
     notes: list[str] = []
 
     for op_item in operations or []:
@@ -316,7 +352,7 @@ def adjust_temp_policy_snapshot(
                 "source_refs": [source_ref],
                 "group_id": None,
                 "external_capability_id": None,
-                "review_status": "approved",
+                "review_status": "pending" if is_temp_or_draft else "approved",
                 "revision_note": "HR 会话新增临时判据",
             })
             if has_bases:
@@ -422,6 +458,10 @@ def adjust_temp_policy_snapshot(
         "sources", "criteria", "hard_filter_ids", "red_line_ids", "groups", "build_provenance",
     )):
         return snapshot, notes
+    if snapshot.get("state") == "draft" or str(
+        (snapshot.get("approval") or {}).get("reviewed_by", "")
+    ).startswith("session_temp:"):
+        return pending_temp_policy(updated), notes
     updated["snapshot_sha256"] = compute_snapshot_hash(updated)
     return updated, notes
 

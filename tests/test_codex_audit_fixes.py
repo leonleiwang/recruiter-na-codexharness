@@ -244,7 +244,8 @@ def test_bug7_failed_notable_promotion_keeps_pending_status(tmp_path: Path) -> N
 
     reg = _FakeReg()
     engine = PolicyNotableSyncEngine(reg, _FakeClient(), lifecycle=_FakeLifecycle())
-    engine.sync_once(direction="both")
+    outcome = engine.sync_once(direction="both")
+    assert outcome["rejected_transitions"] == ["POL-PEND"]
     assert reg._r.status == "pending_blocking_review"
 
 
@@ -446,3 +447,134 @@ def test_sensitive_conditions_rejected_in_add_and_promotion(label):
 def test_administrative_suffix_does_not_become_name(place):
     assert extract_name_from_metadata(filename=f"{place}-张三-简历.pdf") == "张三"
     assert extract_name_from_metadata(filename=f"{place}-简历.pdf") is None
+
+
+@pytest.mark.parametrize("label", ["仅需男员工", "籍贯要求", "35岁内", "四十岁", "男", "女"])
+def test_temp_sensitive_gate_all_entry_points(label):
+    from rn.agent.temp_policy import contains_sensitive_criteria
+    snap = {"criteria": [{"criterion_id": "C1", "name": "补充项", "definition": label}], "sources": []}
+    assert contains_sensitive_criteria(snap)
+    updated, _ = adjust_temp_policy_snapshot(snap, [
+        {"op": "add", "criterion": label, "level": "hard"},
+        {"op": "set_hard", "criterion": "补充项"},
+    ])
+    assert updated == snap
+
+
+@pytest.mark.parametrize("heading", ["佛山市", "个人资料"])
+def test_identity_fallback_uses_valid_filename(heading):
+    from rn.resume_intake.processing import identity_from_text
+    body = f"# {heading}\n全职 工程师"
+    result = identity_from_text(body, subject="佛山市 | 工程师")
+    assert not result["name"]
+    assert identity_from_text(body, subject="佛山市 | 工程师", filename="佛山市-张三-简历.pdf")["name"] == "张三"
+
+
+def test_redaction_preserves_work_history():
+    work = "2021年生产线独立调试，2022年生物医药"
+    output = redact_text(f"{work}。35岁，女，计划怀孕，婚后育有一子。")["redacted_text"]
+    assert work in output
+    for term in ("35岁", "女", "计划怀孕", "婚后育有一子"):
+        assert term not in output
+
+
+def test_same_title_replaced_jd_invalidates_old_scope(shown_request):
+    from rn.resume_intake.recruitment import _extract_jd_text
+    tk, repo, owner, rid = shown_request
+    data = repo.get_for_owner(owner, rid)["request"]
+    data.update(jd_text="旧需求", temp_policy_snapshot={"policy_id": "P1"}, intake_snapshot={"key": "old"})
+    repo.update_for_owner(owner, rid, request=data, jd={"summary": "旧结构"})
+    tk._create_or_update_request(owner=owner, conversation_id="c", side_effects={}, request_id=rid,
+                                 position_title="岗位A", jd_text="新需求")
+    row = repo.get_for_owner(owner, rid)
+    assert row["status"] == "JD_READY"
+    assert _extract_jd_text(row, {}) == "新需求"
+    assert not row["ranking"] and not row["recommended_candidate_ids"]
+    assert not row["request"].get("temp_policy_snapshot")
+    assert not row["request"].get("intake_snapshot")
+
+
+def test_change_before_first_binding_rejects_late_writes(shown_request):
+    tk, repo, owner, rid = shown_request
+    old = repo.update_for_owner(owner, rid, status="SCREENING")
+    tk._create_or_update_request(owner=owner, conversation_id="c", side_effects={}, request_id=rid,
+                                 position_title="岗位B", position_id=2)
+    with pytest.raises(ValueError, match="SCREENING_SNAPSHOT_CHANGED"):
+        repo.bind_intake_snapshot(owner, rid, None, {"key": "A", "position_id": "1"})
+    with pytest.raises(ValueError, match="SCREENING_SNAPSHOT_CHANGED"):
+        tk._store_evaluations(owner, old, {"recommendations": [{"candidate_id": "C1"}]})
+    with pytest.raises(ValueError, match="SCREENING_SNAPSHOT_CHANGED"):
+        repo.update_for_owner(owner, rid, request=old["request"], status="SCREENING")
+    with pytest.raises(ValueError, match="SCREENING_SNAPSHOT_CHANGED"):
+        repo.next_batch(owner, rid, expected_revision=0)
+    row = repo.get_for_owner(owner, rid)
+    assert row["position_id"] == 2 and row["status"] == "JD_READY" and not row["ranking"]
+    assert repo.bind_intake_snapshot(owner, rid, None, {"key": "B", "position_id": "2"},
+                                     expected_revision=1)["key"] == "B"
+
+
+@pytest.mark.parametrize("names,ref", [(["张三","张三"],"张三"), (["张三","张四"],"张")])
+def test_ambiguous_candidates_must_be_disambiguated(shown_request, names, ref):
+    tk, repo, owner, rid = shown_request
+    ranking = [{"candidate_id": f"C{i}", "name": name, "decision": "pass"} for i, name in enumerate(names, 2)]
+    repo.set_ranking_for_owner(owner, rid, ranking, resume_count=2)
+    repo.next_batch(owner, rid)
+    effects = {}
+    def select(value):
+        return tk._select_candidate(owner=owner, side_effects=effects, request_id=rid, candidate_ref=value)
+    assert "error" in select(ref)
+    assert not repo.get_for_owner(owner, rid)["selected_candidate_id"]
+    assert select("第2个")["status"] == "SELECTED"
+    assert "error" in select(ref)
+    assert repo.get_for_owner(owner, rid)["selected_candidate_id"] == "C3"
+    assert "resume_delivery" not in effects
+
+
+def test_waiting_preserves_shown_and_selected(shown_request):
+    tk, repo, owner, rid = shown_request
+    from types import SimpleNamespace
+    tk.delivery = SimpleNamespace(prepare=lambda row: {"filename": row["selected_candidate_id"] + ".pdf"})
+    args = dict(owner=owner, request_id=rid, side_effects={})
+    tk._select_candidate(**args, candidate_ref="C1")
+    assert repo.next_batch(owner, rid) == []
+    assert tk._redeliver_resume(**args)["resume_delivery_prepared"]
+    tk.screening = SimpleNamespace(screen_request=lambda row: {
+        "recommendations": [{"candidate_id": "C2", "decision": "pass", "name": "乙"}], "resume_count": 2,
+    })
+    tk._start_screening(**args)
+    row = repo.get_for_owner(owner, rid)
+    assert [x["candidate_id"] for x in row["ranking"]] == ["C1", "C2"]
+    assert tk._resolve_shown_candidate(row, "第1个")["candidate_id"] == "C2"
+    assert tk._resolve_shown_candidate(row, "C1")["name"] == "甲"
+    assert tk._redeliver_resume(**args)["resume_delivery_prepared"]
+
+
+def test_concurrent_next_batch_disjoint(shown_request):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    _, repo, owner, rid = shown_request
+    rows = [{"candidate_id": f"C{i}", "decision": "pass"} for i in range(2, 8)]
+    repo.set_ranking_for_owner(owner, rid, rows, resume_count=6)
+    ready = Barrier(2)
+
+    def advance():
+        ready.wait(timeout=5)
+        return [x["candidate_id"] for x in repo.next_batch(owner, rid, 3)]
+
+    with ThreadPoolExecutor(2) as pool:
+        batches = list(pool.map(lambda _: advance(), range(2)))
+    assert sorted(batches) == [["C2", "C3", "C4"], ["C5", "C6", "C7"]]
+    assert repo.next_batch(owner, rid) == []
+
+
+def test_blocking_draft_cannot_start_or_replace_request(shown_request, monkeypatch):
+    tk, repo, owner, rid = shown_request
+    tk.policy_builder_model = object()
+    monkeypatch.setenv("RECRUITER_HR_ROLE_OWNERS", owner)
+    monkeypatch.setattr("rn.agent.tools._build_temp_policy", lambda *a, **kw: {
+        "snapshot": {"snapshot_sha256": "blocked"}, "issues": [{"severity": "blocking"}], "summary": {},
+    })
+    result = tk._build_temp_policy_from_jd(owner=owner, request_id=rid, conversation_id="c",
+                                           side_effects={}, position_title="岗位A", jd_text="测试")
+    assert result["error"] == "TEMP_POLICY_BLOCKED"
+    assert "temp_policy_snapshot" not in repo.get_for_owner(owner, rid)["request"]

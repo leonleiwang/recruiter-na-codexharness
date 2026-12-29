@@ -266,6 +266,7 @@ class PolicyNotableSyncEngine:
 
         pulled_updates = 0
         promoted_ids: set[str] = set()
+        rejected_transitions: set[str] = set()
 
         # Pull phase: sync HR-editable columns from Notable back to registry.json.
         if direction in {"both", "pull"}:
@@ -288,7 +289,6 @@ class PolicyNotableSyncEngine:
                 promote_attempted = False
                 if (
                     route.pending_draft_id
-                    and route.status == "pending_blocking_review"
                     and parsed_status == "active"
                 ):
                     promote_attempted = True
@@ -317,8 +317,13 @@ class PolicyNotableSyncEngine:
 
                 new_status = parsed_status if parsed_status is not None else route.status
                 # Never regress an already-promoted active policy or flip a failed promotion to active.
-                if pid in promoted_ids or (promote_attempted and pid not in promoted_ids):
+                if promote_attempted:
                     new_status = route.status
+                    if pid not in promoted_ids:
+                        rejected_transitions.add(pid)
+                if new_status in {"active", "auto_active_pending_review"} and route.version is None:
+                    new_status = "pending_blocking_review" if route.pending_draft_id else route.status
+                    rejected_transitions.add(pid)
                 new_titles = tuple(notable_aliases) if notable_aliases else route.titles
                 new_location = notable_location
                 new_note = notable_note
@@ -358,6 +363,7 @@ class PolicyNotableSyncEngine:
                 "direction": direction,
                 "pulled_updates": pulled_updates,
                 "promoted_from_notable": sorted(promoted_ids),
+            "rejected_transitions": sorted(rejected_transitions),
                 "created": 0,
                 "updated": 0,
                 "unchanged": 0,
@@ -392,7 +398,7 @@ class PolicyNotableSyncEngine:
                 changed_cols = {
                     col: val
                     for col, val in desired_fields.items()
-                    if (col not in HR_EDITABLE_COLUMNS or (col == "审批状态" and route.policy_id in promoted_ids))
+                    if (col not in HR_EDITABLE_COLUMNS or (col == "审批状态" and route.policy_id in (promoted_ids | rejected_transitions)))
                     and prev_fields.get(col, "") != val
                 }
             if changed_cols:
@@ -452,6 +458,7 @@ class PolicyNotableSyncEngine:
             "direction": direction,
             "pulled_updates": pulled_updates,
             "promoted_from_notable": sorted(promoted_ids),
+            "rejected_transitions": sorted(rejected_transitions),
             "created": created,
             "updated": updated,
             "unchanged": unchanged,

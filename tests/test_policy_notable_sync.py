@@ -190,6 +190,15 @@ def test_policy_notable_sync_push_idempotent_pull_and_promote(tmp_path: Path, mo
     assert second["attachments"]["uploaded"] == 0
     assert second["attachments"]["skipped"] == 2
 
+    # A disabled pending draft must still pass publication on reactivation.
+    for record in client.records[sheet_id]:
+        if record["fields"]["Policy ID"] == pid2:
+            record["fields"]["审批状态"] = "已停用"
+    engine.sync_once(direction="both")
+    reg.reload()
+    disabled = reg.find_route_by_policy_id(pid2, include_inactive=True)
+    assert disabled.status == "disabled" and disabled.pending_draft_id and disabled.version is None
+
     # Simulate HR edits in Notable:
     # - pid1: disable + edit aliases/city/note
     # - pid2: approve blocking draft ("已复核")

@@ -593,6 +593,14 @@ class HiringDecisionScreeningService:
         return collected[: self.pool_limit]
 
     def screen_request(self, request: dict[str, Any], *, retry_only: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+        payload = request.get("request") or {}
+        temp = payload.get("temp_policy_snapshot")
+        if temp:
+            from rn.agent.temp_policy import contains_sensitive_criteria
+            if contains_sensitive_criteria(temp):
+                raise ValueError("TEMP_POLICY_BLOCKED")
+            if not temp.get("snapshot_sha256") or payload.get("temp_policy_confirmed_hash") != temp["snapshot_sha256"]:
+                raise ValueError("TEMP_POLICY_CONFIRMATION_REQUIRED")
         screening_started = time.perf_counter()
         request_id = str(request.get("request_id") or "")
         profile = _profile_for_request(request, self.profiles)

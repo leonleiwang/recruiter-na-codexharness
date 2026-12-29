@@ -1,6 +1,8 @@
 """Idempotent one-way sync engine: MySQL (source of truth) -> DingTalk Notable."""
 from __future__ import annotations
 
+import hashlib
+from pathlib import Path
 import sys
 import time
 from typing import Any
@@ -8,6 +10,7 @@ from typing import Any
 from rn.notable_sync.reader import SHEET_ORDER, SHEET_PRIMARY_KEYS, SHEET_SCHEMAS
 
 RESUME_ATTACHMENT_COLUMN = "简历原件"
+RESUME_DIGEST_COLUMN = "原件指纹"
 
 
 def _has_attachment(value: Any) -> bool:
@@ -74,6 +77,9 @@ class NotableSyncEngine:
         if RESUME_ATTACHMENT_COLUMN not in existing_fields:
             self.client.create_field(sheet_id, RESUME_ATTACHMENT_COLUMN, field_type="attachment")
 
+        if RESUME_DIGEST_COLUMN not in existing_fields:
+            self.client.create_field(sheet_id, RESUME_DIGEST_COLUMN, field_type="text")
+
         current_records = self.client.list_all_records(sheet_id)
         uploaded = 0
         skipped = 0
@@ -87,8 +93,9 @@ class NotableSyncEngine:
             batch = list(pending)
             pending.clear()
             try:
-                self.client.update_records(sheet_id, batch, batch_size=10)
-                uploaded += len(batch)
+                written = self.client.update_records(sheet_id, batch, batch_size=10)
+                uploaded += written
+                failed += len(batch) - written
             except Exception as exc:
                 failed += len(batch)
                 print(
@@ -104,15 +111,21 @@ class NotableSyncEngine:
             spec = att_map.get(pk_val)
             if not rec_id or spec is None:
                 continue
-            if _has_attachment(fields.get(RESUME_ATTACHMENT_COLUMN)):
-                skipped += 1
-                continue
             try:
+                digest = spec.get("file_sha256")
+                if not digest:
+                    digest = hashlib.sha256(Path(spec["file_path"]).read_bytes()).hexdigest()
+                if (_has_attachment(fields.get(RESUME_ATTACHMENT_COLUMN))
+                        and _normalize_cell(fields.get(RESUME_DIGEST_COLUMN)) == digest):
+                    skipped += 1
+                    continue
                 token = self.client.upload_attachment(
                     spec["file_path"],
                     spec["file_name"],
                     spec.get("mime_type") or None,
                 )
+                if not token:
+                    raise RuntimeError("EMPTY_ATTACHMENT_TOKEN")
             except Exception as exc:
                 failed += 1
                 print(
@@ -123,7 +136,7 @@ class NotableSyncEngine:
                 continue
             pending.append({
                 "id": rec_id,
-                "fields": {RESUME_ATTACHMENT_COLUMN: [{"fileToken": token}]},
+                "fields": {RESUME_ATTACHMENT_COLUMN: [{"fileToken": token}], RESUME_DIGEST_COLUMN: digest},
             })
             if len(pending) >= 10:
                 _flush()
@@ -208,7 +221,10 @@ class NotableSyncEngine:
                 and hasattr(self.client, "upload_attachment")
                 and hasattr(self.reader, "read_resume_attachments")
             ):
-                report[sheet_name]["attachments"] = self._sync_resume_attachments(sheet_id)
+                attachments = self._sync_resume_attachments(sheet_id)
+                report[sheet_name]["attachments"] = attachments
+                if attachments["failed"]:
+                    raise RuntimeError(f"RESUME_ATTACHMENT_SYNC_FAILED:{attachments['failed']}")
 
         return {
             "dry_run": False,

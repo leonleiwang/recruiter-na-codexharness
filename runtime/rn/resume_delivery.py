@@ -16,6 +16,20 @@ class ResumeDeliveryError(RuntimeError):
     """A safe, stable reason an original resume cannot be delivered."""
 
 
+def is_current_selection(request, delivery):
+    if not request or request["status"] in {"CANCELLED", "DELETED"}:
+        return False
+    payload = request["request"]
+    cid = delivery.get("candidate_id")
+    return bool(
+        cid and request["request_id"] == delivery.get("request_id")
+        and request.get("selected_candidate_id") == cid
+        and cid in request.get("recommended_candidate_ids", [])
+        and payload.get("screening_revision", 0) == delivery.get("screening_revision")
+        and (payload.get("intake_snapshot") or {}).get("key") == delivery.get("snapshot_key")
+    )
+
+
 def capture_legacy_proof(row):
     """Bind original bytes at screening time for an explicitly legacy task."""
     source_ref = str(row.get("_mysql_uid") or "")

@@ -149,7 +149,12 @@ def main() -> int:
     resource = sys.argv[1]
     action = sys.argv[2] if len(sys.argv) > 2 else ""
     try:
-        if resource == "workflow":
+        if resource == "workflow" and action == "validate-delivery":
+            from rn.resume_delivery import is_current_selection
+            delivery = json.loads(sys.stdin.read(4096))
+            request = HiringRequestRepository().get_for_owner(sys.argv[3], delivery["request_id"])
+            result = {"valid": is_current_selection(request, delivery)}
+        elif resource == "workflow":
             result = _workflow_handle(sys.argv[3:]) if action == "handle" else {"error": f"unknown workflow action: {action}"}
         elif resource == "health":
             pr, jr, rr = ProfileRepository(), JDRepository(), ResumeRepository()

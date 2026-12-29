@@ -222,7 +222,8 @@ class IntakeScreeningSource:
                    "namespace":self.store.namespace,"shown_candidate_ids":list(request.get("recommended_candidate_ids") or []),
                    "route":asdict(route) if route is not None else None}
             if self.requests is not None:
-                binding = self.requests.bind_intake_snapshot(request["owner_staff_id"],request["request_id"],binding,new)
+                binding = self.requests.bind_intake_snapshot(request["owner_staff_id"],request["request_id"],binding,new,
+                    expected_revision=request.get("request", {}).get("screening_revision", 0))
             else:
                 binding = new
                 payload["intake_snapshot"] = binding

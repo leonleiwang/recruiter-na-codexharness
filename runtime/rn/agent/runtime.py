@@ -8,6 +8,7 @@ from typing import Any
 from rn.agent.llm_client import AgentLLMClient, AgentLLMError
 from rn.agent.memory import ConversationMemoryStore
 from rn.agent.renderer import display_candidate_name
+from rn.agent.temp_policy import confirm_temp_policy, contains_sensitive_criteria
 from rn.agent.tools import TOOL_DEFINITIONS, RecruiterToolKit
 from rn.hiring_requests import HiringRequestRepository
 from rn.hiring_workflow_v5 import ACTIVE_INPUT_STATUSES, STATUS_LABELS, _latest_batch
@@ -31,7 +32,7 @@ _SYSTEM_PROMPT = """你是公司内部的招聘数字员工「招聘娜」。
 4. **场景 B（无明确需求 / 未注册 Policy 岗位：先看简历找灵感 → 共创 JD → 生成临时 Policy → 微调 → 评估）**：
    - 当 HR 想先看看某个岗位的简历分布和代表简历时，调用 `browse_position_resumes`，先展示分布摘要（总人数、学历/年限/岗位分布）再展示脱敏简历亮点；支持换一批继续看。
    - 当 HR 发来新 JD 或共创完 JD 希望生成临时筛选标准时，调用 `build_temp_policy_from_jd`。
-   - **生成临时 Policy 后，必须先用人话展示（硬门槛 / 重点评估项 / 加分项）让 HR 确认或微调**；微调调用 `adjust_temp_policy`；确认后再调用 `start_screening`。
+   - **生成临时 Policy 后，必须先用人话展示（硬门槛 / 重点评估项 / 加分项）让 HR 确认或微调**；微调调用 `adjust_temp_policy`；用户回复“确认标准并开始筛选”后再调用 `start_screening`。
    - 若 HR 对临时标准效果满意并想沉淀保存，调用 `export_temp_policy_for_review` 导出到待审核目录（不会直接改正式 Policy 库）；若 HR 明确说“正式发布/入库”，调用 `promote_temp_policy_to_formal` 一键转正并同步到多维表。
 5. **正式岗位 Policy 上传注册与多维表轻审批闭环**：
    - 当用户消息包含 `[上传JD文件：...]` 或明确表达「注册/入库/上传/发布/更新 XX 岗位 Policy」时，调用 `register_policy_from_jd`。
@@ -165,6 +166,21 @@ class RecruiterAgentWorkflow:
             return {"handled": True, "message": "你好！我是招聘娜，可以帮你按已注册的岗位标准筛选简历、查看推荐理由和交付原件简历。"}
 
         history = self.memory.recent_turns(owner, conv, limit=10)
+        # Only a reply to the exact summary displayed in this conversation can confirm it.
+        previous = (history[-1].get("metadata") or {}) if history and history[-1]["role"] == "assistant" else {}
+        if user_text.rstrip("。！!") in {"确认筛选标准", "确认临时标准", "确认标准并开始筛选"} and previous.get("review_hash"):
+            row = self.requests.get_for_owner(owner, previous["request_id"])
+            if row and row["status"] == "JD_READY":
+                payload = dict(row["request"])
+                snapshot = payload.get("temp_policy_snapshot") or {}
+                if (snapshot.get("snapshot_sha256") == previous["review_hash"]
+                        and payload.get("screening_revision", 0) == previous.get("review_revision")
+                        and snapshot.get("state") == "draft" and not contains_sensitive_criteria(snapshot)):
+                    approved = confirm_temp_policy(snapshot, owner)
+                    payload["temp_policy_snapshot"] = approved
+                    payload["temp_policy_confirmed_hash"] = approved["snapshot_sha256"]
+                    self.requests.update_for_owner(owner, row["request_id"], request=payload,
+                                                   event_type="TEMP_POLICY_CONFIRMED")
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": _SYSTEM_PROMPT},
             {"role": "system", "content": _format_live_context(self.requests, owner)},
@@ -229,6 +245,43 @@ class RecruiterAgentWorkflow:
                 }
 
         reply = self._finalize_message(final_content, side_effects)
+        review_hash = None
+        review_revision = None
+        rid = side_effects.get("request_id")
+        if rid:
+            current = self.requests.get_for_owner(owner, rid)
+            delivery = side_effects.get("resume_delivery")
+            if delivery:
+                from rn.resume_delivery import is_current_selection
+                if not is_current_selection(current, delivery):
+                    side_effects.pop("resume_delivery")
+                    reply = "工单或已选候选人发生变化，已停止发送简历。"
+            if (current and side_effects.get("candidates")
+                    and side_effects.get("batch_revision") != current["request"].get("screening_revision", 0)):
+                for key in ("candidates", "decision_summary", "trace_dir"):
+                    side_effects.pop(key, None)
+                reply = "岗位或筛选要求已更新，请按最新需求重新筛选。"
+            if not current or current["status"] == "CANCELLED":
+                for key in ("candidates", "decision_summary", "trace_dir"):
+                    side_effects.pop(key, None)
+                reply = "该招聘需求已取消。" if current else "该招聘需求已删除。"
+            elif current["status"] == "JD_READY":
+                payload = current["request"]
+                snapshot = payload.get("temp_policy_snapshot") or {}
+                digest = snapshot.get("snapshot_sha256")
+                if snapshot and snapshot.get("state") != "draft" and not payload.get("temp_policy_confirmed_hash"):
+                    reply = "该临时标准缺少可核对的审批记录，请根据最新岗位说明重新生成。"
+                elif digest and digest != payload.get("temp_policy_confirmed_hash"):
+                    review_hash = digest
+                    review_revision = payload.get("screening_revision", 0)
+                    hard = set(snapshot.get("hard_filter_ids", [])) | set(snapshot.get("red_line_ids", []))
+                    lines = [f"请核对 {rid} 的筛选标准"]
+                    for criterion in snapshot.get("criteria") or []:
+                        kind = "硬门槛" if criterion.get("criterion_id") in hard else (
+                            "加分项" if criterion.get("level") == "preferred" else "重点评估")
+                        lines.append(f"- {kind} · {criterion.get('name')}　{criterion.get('definition') or ''}")
+                    lines.append("请回复「确认标准并开始筛选」，或说明要调整的条件。")
+                    reply = "\n".join(lines)
 
         try:
             self.memory.record_turn(owner, conv, "user", user_text)
@@ -238,7 +291,8 @@ class RecruiterAgentWorkflow:
                 "assistant",
                 reply,
                 tool_calls=executed_tools,
-                metadata={"request_id": side_effects.get("request_id"), "state": side_effects.get("state")},
+                metadata={"request_id": rid, "state": side_effects.get("state"),
+                          "review_hash": review_hash, "review_revision": review_revision},
             )
         except Exception as exc:
             _diagnose("memory_write_failed", error=f"{type(exc).__name__}: {exc}")

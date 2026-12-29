@@ -44,6 +44,28 @@ function safeProgressFile(messageId) {
   return path.join(dir, `${Date.now()}-${id}.jsonl`);
 }
 
+function validateDelivery(owner, delivery) {
+  return new Promise((resolve) => {
+    const check = spawn(venvPython, [hostTool, 'workflow', 'validate-delivery', String(owner || '')], {
+      cwd: root, env: { ...process.env, PYTHONPATH: path.join(root, 'runtime'), PYTHONUTF8: '1' },
+      stdio: ['pipe', 'pipe', 'ignore'], timeout: 10000,
+    });
+    let output = '';
+    check.stdin.on('error', () => resolve(false));
+    check.on('error', () => resolve(false));
+    check.stdout.on('data', data => { output += data; });
+    check.on('close', code => {
+      try {
+        resolve(code === 0 && JSON.parse(output).valid === true);
+      } catch {
+        resolve(false);
+      }
+    });
+    const { request_id, candidate_id, screening_revision, snapshot_key } = delivery;
+    check.stdin.end(JSON.stringify({ request_id, candidate_id, screening_revision, snapshot_key }));
+  });
+}
+
 function workflowArgs(envelope, useStdin, attachment) {
   return [
     hostTool, 'workflow', 'handle',
@@ -219,6 +241,10 @@ await channel.start(async (envelope, responder) => {
             const original = await readFile(result.resume_delivery.file_path);
             if (createHash('sha256').update(original).digest('hex') !== result.resume_delivery.fingerprint_sha256) {
               throw new Error('RESUME_DELIVERY_HASH_MISMATCH');
+            }
+            if (!await validateDelivery(envelope.senderId, result.resume_delivery)) {
+              await responder.reply?.('无法确认当前工单和已选候选人，已停止发送简历。');
+              return;
             }
             const receipt = await responder.sendFile({ filePath: result.resume_delivery.file_path, filename: result.resume_delivery.filename });
             // The adapter returns the DingTalk business response. Require an

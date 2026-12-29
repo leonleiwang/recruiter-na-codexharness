@@ -71,6 +71,10 @@ def _build_client() -> NotableClient | McpNotableClient:
     )
 
 
+def _sync_failed(summary):
+    return bool(summary.get("attachments", {}).get("failed") or summary.get("rejected_transitions"))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Sync recruiterdev MySQL and Policy 2.0 <-> DingTalk Notable")
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -94,7 +98,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.once:
                 summary = engine.sync_once(direction="both", dry_run=False)
                 print(json.dumps(summary, ensure_ascii=False))
-                return 0
+                return int(_sync_failed(summary))
         except Exception as exc:
             print(f"[policy-sync] error={type(exc).__name__}:{exc}", file=sys.stderr, flush=True)
             return 1
@@ -139,7 +143,7 @@ def main(argv: list[str] | None = None) -> int:
             if policy_summary is not None:
                 summary["policy_sync"] = policy_summary
             print(json.dumps(summary, ensure_ascii=False))
-            return 0
+            return int(policy_summary is None or _sync_failed(policy_summary))
     except Exception as exc:
         print(f"[notable-sync] error={type(exc).__name__}:{exc}", file=sys.stderr, flush=True)
         return 1

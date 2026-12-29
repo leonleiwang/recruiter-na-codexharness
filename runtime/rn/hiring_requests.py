@@ -36,6 +36,11 @@ STATUSES = {
 }
 
 
+class ScreeningSnapshotChanged(ValueError):
+    def __init__(self):
+        super().__init__("SCREENING_SNAPSHOT_CHANGED")
+
+
 class RequestCancelled(PermissionError):
     """A cancelled request may only be deleted, never resumed by a late write."""
 
@@ -302,13 +307,20 @@ class HiringRequestRepository:
                          jd: dict[str, Any] | None = None, status: str | None = None,
                          trace_dir: str | None = None, event_type: str = "REQUEST_UPDATED",
                          extra: dict[str, Any] | None = None,
-                         reset_screening: bool = False) -> dict[str, Any]:
+                         reset_screening: bool = False, expected_revision: int | None = None) -> dict[str, Any]:
         current = self.get_for_owner(owner_staff_id, request_id)
         if current is None:
             raise PermissionError("REQUEST_NOT_FOUND_OR_NOT_OWNED")
         if status is not None and status not in STATUSES:
             raise ValueError("REQUEST_STATUS_INVALID")
-        req = request if request is not None else current["request"]
+        revision = current["request"].get("screening_revision", 0)
+        req = dict(request if request is not None else current["request"])
+        if expected_revision is None:
+            expected_revision = req.get("screening_revision", 0)
+        if expected_revision != revision:
+            raise ScreeningSnapshotChanged()
+        if reset_screening:
+            req["screening_revision"] = revision + 1
         jd_value = jd if jd is not None else current["jd"]
         profile_match = req.get("profile_match") or {}
         fields = req.get("fields") or {}
@@ -329,19 +341,19 @@ class HiringRequestRepository:
             if old_snapshot:
                 req.setdefault("intake_snapshot_history", []).append(old_snapshot)
             for key in ("candidate_contact", "pending_evaluations", "screening_summary",
-                        "last_batch_candidate_ids", "trace_dirs"):
+                        "last_batch_candidate_ids", "trace_dirs", "temp_policy_confirmed_hash"):
                 req.pop(key, None)
             assignments.update({
                 "request_json": _j(req),
                 "selected_candidate_id": "",
                 "previous_status": "",
                 "sourcing_status": "",
+                "trace_dir": "",
                 "new_resume_count": 0,
                 "ranking_json": "[]",
                 "recommended_candidate_ids_json": "[]",
                 "recommendation_cursor": 0,
                 "last_screen_resume_count": 0,
-                "trace_dir": "",
             })
         if extra:
             allowed = {
@@ -353,22 +365,40 @@ class HiringRequestRepository:
                     assignments[key] = value
         sql = "UPDATE recruitment_requests SET " + ", ".join(f"{k}=?" for k in assignments) + " WHERE request_id=? AND owner_staff_id=? AND status!='DELETED'"
         with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            latest = self._locked_request(conn, owner_staff_id, request_id)
+            self._check_revision(latest, revision)
+            if event_type == "SCREENING_STARTED" and latest["status"] != current["status"]:
+                raise ScreeningSnapshotChanged()
             self._update_owned(conn, sql, [*assignments.values(), request_id, owner_staff_id])
             self._event(conn, request_id, owner_staff_id, event_type, {"status": assignments["status"]})
-        return self.get_for_owner(owner_staff_id, request_id) or {}
+            return self._locked_request(conn, owner_staff_id, request_id)
 
-    def bind_intake_snapshot(self, owner_staff_id, request_id, expected, binding):
+    def _locked_request(self, conn, owner, request_id):
+        row = self._row(conn.execute(
+            "SELECT * FROM recruitment_requests WHERE request_id=? AND owner_staff_id=? AND status!='DELETED'",
+            (request_id, owner),
+        ).fetchone())
+        if row is None:
+            raise PermissionError("REQUEST_NOT_FOUND_OR_NOT_OWNED")
+        return row
+
+    @staticmethod
+    def _check_revision(row, expected):
+        if row["status"] == "CANCELLED":
+            raise RequestCancelled("REQUEST_CANCELLED")
+        if expected is not None and row["request"].get("screening_revision", 0) != expected:
+            raise ScreeningSnapshotChanged()
+
+    def bind_intake_snapshot(self, owner_staff_id, request_id, expected, binding, *, expected_revision=0):
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
-            row = self._row(conn.execute(
-                "SELECT * FROM recruitment_requests WHERE request_id=? AND owner_staff_id=? AND status!='DELETED'",
-                (request_id,owner_staff_id)).fetchone())
-            if not row:
-                raise PermissionError("REQUEST_NOT_FOUND_OR_NOT_OWNED")
+            row = self._locked_request(conn, owner_staff_id, request_id)
+            self._check_revision(row, expected_revision)
             payload = row["request"]
             current = payload.get("intake_snapshot")
             if current != expected:
-                if current:
+                if current == binding:
                     return current
                 raise ValueError("SNAPSHOT_BIND_CONFLICT")
             if current:
@@ -383,11 +413,11 @@ class HiringRequestRepository:
     def bind_intake_pool(self, owner, request_id, binding, refs):
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
-            row = self._row(conn.execute("SELECT * FROM recruitment_requests WHERE request_id=? AND owner_staff_id=? AND status!='DELETED'",(request_id,owner)).fetchone())
-            if not row or row["request"].get("intake_snapshot",{}).get("key") != binding["key"]:
-                raise ValueError("SCREENING_SNAPSHOT_CHANGED")
+            row = self._locked_request(conn, owner, request_id)
+            current = row["request"].get("intake_snapshot") or {}
+            if not current or any(current.get(k) != v for k, v in binding.items() if k != "pool_refs"):
+                raise ScreeningSnapshotChanged()
             payload = row["request"]
-            current = payload["intake_snapshot"]
             if "pool_refs" not in current:
                 current["pool_refs"] = refs
                 self._update_owned(conn,"UPDATE recruitment_requests SET request_json=?,updated_at=? WHERE request_id=? AND owner_staff_id=? AND status!='DELETED'",
@@ -396,7 +426,8 @@ class HiringRequestRepository:
 
     def set_recommendations_for_owner(self, owner_staff_id: str, request_id: str, recommendations: list[dict[str, Any]], *, resume_count: int,
                                       trace_dir: str = "", pending_evaluations: list[dict[str, Any]] | None = None,
-                                      append: bool = False, intake_binding=None) -> dict[str, Any]:
+                                      append: bool = False, intake_binding=None, expected_revision=None,
+                                      preserve_shown: bool = False) -> dict[str, Any]:
         """Atomically persist results; targeted retries never reset the shown snapshot."""
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
@@ -406,16 +437,20 @@ class HiringRequestRepository:
             ).fetchone())
             if current is None:
                 raise PermissionError("REQUEST_NOT_FOUND_OR_NOT_OWNED")
-            if current["status"] == "CANCELLED":
-                raise RequestCancelled("REQUEST_CANCELLED")
+            self._check_revision(current, expected_revision)
             if intake_binding is not None:
                 if current["request"].get("intake_snapshot") != intake_binding:
-                    raise ValueError("SCREENING_SNAPSHOT_CHANGED")
+                    raise ScreeningSnapshotChanged()
                 if not append and current["status"] != "SCREENING":
                     raise ValueError("SCREENING_ALREADY_FINISHED")
-            cursor = int(current.get("recommendation_cursor") or 0) if append else 0
-            old_ranking = list(current["ranking"]) if append else []
-            shown_prefix = old_ranking[:cursor] if append else []
+            if preserve_shown and not append:
+                shown_ids = set(current["recommended_candidate_ids"])
+                old_ranking = [r for r in current["ranking"] if r["candidate_id"] in shown_ids]
+                cursor = len(old_ranking)
+            else:
+                cursor = int(current.get("recommendation_cursor") or 0) if append else 0
+                old_ranking = list(current["ranking"]) if append else []
+            shown_prefix = old_ranking[:cursor]
             unseen_tail = old_ranking[cursor:] if append else []
             known = {x["candidate_id"] for x in old_ranking}
             for item in recommendations:
@@ -437,7 +472,7 @@ class HiringRequestRepository:
             ]
             payload = dict(current["request"])
             if trace_dir:
-                if append:
+                if append or preserve_shown:
                     old_dirs = list(payload.get("trace_dirs") or [])
                     prev_dir = str(current.get("trace_dir") or "").strip()
                     if prev_dir and prev_dir not in old_dirs:
@@ -458,7 +493,7 @@ class HiringRequestRepository:
             )
             self._event(conn, request_id, owner_staff_id, "RECOMMENDATION_SNAPSHOT_CREATED",
                         {"count": len(ranking), "resume_count": resume_count})
-        return self.get_for_owner(owner_staff_id, request_id) or {}
+            return self._locked_request(conn, owner_staff_id, request_id)
 
     def set_ranking_for_owner(self, owner_staff_id: str, request_id: str, ranking: list[dict[str, Any]], *, resume_count: int,
                               trace_dir: str = "") -> dict[str, Any]:
@@ -476,35 +511,36 @@ class HiringRequestRepository:
             self._event(conn, request_id, owner_staff_id, "RANKING_SNAPSHOT_CREATED", {"count": len(ranking), "resume_count": resume_count})
         return self.get_for_owner(owner_staff_id, request_id) or {}
 
-    def next_batch(self, owner_staff_id: str, request_id: str, batch_size: int = 3) -> list[dict[str, Any]]:
-        current = self.get_for_owner(owner_staff_id, request_id)
-        if current is None:
-            raise PermissionError("REQUEST_NOT_FOUND_OR_NOT_OWNED")
-        if current.get("status") in {"CANCELLED", "DELETED"}:
-            return []
-        ranking = list(current["ranking"])
-        cursor = int(current.get("recommendation_cursor") or 0)
-        recommended = list(current["recommended_candidate_ids"])
-        seen = set(recommended)
-        batch = []
-        scan = cursor
-        wanted = max(1, int(batch_size))
-        while scan < len(ranking) and len(batch) < wanted:
-            item = ranking[scan]
-            scan += 1
-            cid = str(item.get("candidate_id") or "")
-            if not cid or cid in seen:
-                continue
-            batch.append(item)
-            seen.add(cid)
-            recommended.append(cid)
-        new_cursor = scan
-        new_status = "REVIEWING_CANDIDATES" if batch else (
-            "EVALUATION_PENDING" if current["request"].get("pending_evaluations") else "WAITING_HR_SOURCING")
-        payload = dict(current["request"])
-        if batch:
-            payload["last_batch_candidate_ids"] = [x["candidate_id"] for x in batch]
+    def next_batch(self, owner_staff_id: str, request_id: str, batch_size: int = 3, *, expected_revision=None) -> list[dict[str, Any]]:
         with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            current = self._locked_request(conn, owner_staff_id, request_id)
+            if current["status"] in {"CANCELLED", "SCREENING"}:
+                return []
+            self._check_revision(current, expected_revision)
+
+            ranking = list(current["ranking"])
+            cursor = int(current.get("recommendation_cursor") or 0)
+            recommended = list(current["recommended_candidate_ids"])
+            seen = set(recommended)
+            batch = []
+            scan = cursor
+            wanted = max(1, int(batch_size))
+            while scan < len(ranking) and len(batch) < wanted:
+                item = ranking[scan]
+                scan += 1
+                cid = str(item.get("candidate_id") or "")
+                if not cid or cid in seen:
+                    continue
+                batch.append(item)
+                seen.add(cid)
+                recommended.append(cid)
+            new_cursor = scan
+            new_status = "REVIEWING_CANDIDATES" if batch else (
+                "EVALUATION_PENDING" if current["request"].get("pending_evaluations") else "WAITING_HR_SOURCING")
+            payload = dict(current["request"])
+            if batch:
+                payload["last_batch_candidate_ids"] = [x["candidate_id"] for x in batch]
             self._update_owned(conn,
                 "UPDATE recruitment_requests SET recommendation_cursor=?, recommended_candidate_ids_json=?, request_json=?, status=?, sourcing_status=?, updated_at=? WHERE request_id=? AND owner_staff_id=? AND status!='DELETED'",
                 (new_cursor, _j(recommended), _j(payload), new_status, "WAITING_HR_SOURCING" if new_status == "WAITING_HR_SOURCING" else "", _now(), request_id, owner_staff_id),
@@ -512,22 +548,28 @@ class HiringRequestRepository:
             self._event(conn, request_id, owner_staff_id, "CANDIDATE_BATCH_SHOWN", {"candidate_ids": [x.get("candidate_id") for x in batch]})
         return batch
 
-    def select_candidate(self, owner_staff_id: str, request_id: str, candidate_id: str) -> dict[str, Any]:
-        current = self.get_for_owner(owner_staff_id, request_id)
-        if current is None:
-            raise PermissionError("REQUEST_NOT_FOUND_OR_NOT_OWNED")
-        if current["status"] == "CANCELLED":
-            raise RequestCancelled("REQUEST_CANCELLED")
-        shown = set(current["recommended_candidate_ids"])
-        if candidate_id not in shown:
-            raise ValueError("CANDIDATE_NOT_RECOMMENDED_TO_OWNER")
+    def select_candidate(self, owner_staff_id: str, request_id: str, candidate_id: str, *,
+                         expected_revision=None, contact_name: str | None = None) -> dict[str, Any]:
         with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            current = self._locked_request(conn, owner_staff_id, request_id)
+            self._check_revision(current, expected_revision)
+            if candidate_id not in current["recommended_candidate_ids"]:
+                raise ValueError("CANDIDATE_NOT_RECOMMENDED_TO_OWNER")
+            payload = current["request"]
+            if contact_name is not None:
+                payload["candidate_contact"] = {
+                    "status": "AWAITING_CONFIRMATION", "candidate_id": candidate_id, "candidate_name": contact_name,
+                }
             self._update_owned(conn,
-                "UPDATE recruitment_requests SET selected_candidate_id=?, status='SELECTED', updated_at=? WHERE request_id=? AND owner_staff_id=? AND status!='DELETED'",
-                (candidate_id, _now(), request_id, owner_staff_id),
+                "UPDATE recruitment_requests SET selected_candidate_id=?, request_json=?, status='SELECTED', "
+                "updated_at=? WHERE request_id=? AND owner_staff_id=? AND status!='DELETED'",
+                (candidate_id, _j(payload), _now(), request_id, owner_staff_id),
             )
             self._event(conn, request_id, owner_staff_id, "CANDIDATE_SELECTED", {"candidate_id": candidate_id})
-        return self.get_for_owner(owner_staff_id, request_id) or {}
+            if contact_name is not None:
+                self._event(conn, request_id, owner_staff_id, "CANDIDATE_CONTACT_PENDING_HR", {"status": "SELECTED"})
+            return self._locked_request(conn, owner_staff_id, request_id)
 
     def delete_for_owner(self, owner_staff_id: str, request_id: str) -> None:
         """Hide only this owner's request, retaining a deletion audit tombstone."""

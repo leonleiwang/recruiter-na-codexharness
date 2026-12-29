@@ -82,7 +82,7 @@ def _clean_name_candidate(token: str) -> str | None:
     text = _TRAILING_RESUME_RE.sub("", text).strip()
     if not _CJK_NAME_RE.match(text):
         return None
-    if text in _GENERIC_TITLES or text in _CITY_PROVINCE_NAMES:
+    if text in _GENERIC_TITLES or text in _CITY_PROVINCE_NAMES or text in {"个人资料", "基本资料", "个人信息"}:
         return None
     if text.endswith(("市", "省", "地区", "自治区", "自治州", "特别行政区")) and len(text) >= 3:
         return None
@@ -140,12 +140,14 @@ def identity_from_text(text, subject=None, filename=None):
     if not result.get("name"):
         if subject:
             subj_name = re.split(r"[|｜]", subject, maxsplit=1)[0].strip()
-            if 2 <= len(subj_name) <= 10 and subj_name in text:
+            if _clean_name_candidate(subj_name) and subj_name in text:
                 result["name"] = subj_name
         if not result.get("name"):
             m = re.search(r"(?m)^#{1,3}\s+([\u4e00-\u9fff]{2,4})(?:\s*[|｜/·]\s*.*)?$", text)
-            if m and m.group(1) not in _GENERIC_TITLES and not any(kw in m.group(1) for kw in _NON_NAME_KEYWORDS):
+            if m and _clean_name_candidate(m.group(1)):
                 result["name"] = m.group(1)
+    if not result.get("name") and (subject or filename):
+        result["name"] = extract_name_from_metadata(subject, filename)
     name, phone, email = contacts(result)
     return {"name": result["name"] if name else None, "phone": phone, "email": email}
 
@@ -385,12 +387,10 @@ class Pipeline:
         merged_id = dict(identity_from_text(clean_text, subject=subject, filename=filename))
         llm_raw = {k: (result[k]["value"] if result.get(k) else None) for k in extract.IDENTITY_SCALARS}
         lname, lphone, lemail = contacts(llm_raw)
-        if lname:
+        if lname and (not re.fullmatch(r"[\u4e00-\u9fff]+", llm_raw["name"].strip())
+                      or _clean_name_candidate(llm_raw["name"])):
             merged_id["name"] = llm_raw["name"].strip()
-        if not merged_id.get("name"):
-            meta_name = extract_name_from_metadata(subject=subject, filename=filename)
-            if meta_name and contacts({"name": meta_name})[0]:
-                merged_id["name"] = meta_name
+
         if lphone:
             merged_id["phone"] = lphone
         if lemail:
