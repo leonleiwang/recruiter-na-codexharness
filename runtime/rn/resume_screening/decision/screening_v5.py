@@ -872,6 +872,15 @@ class HiringDecisionScreeningService:
                 "decision": "fail",
                 "fail_reasons": item.get("fail_reasons") or [],
                 "veto_items": item.get("veto_items") or [],
+                **({"resume_id": str(item["resume_id"])} if item.get("resume_id") else {}),
+                "matched_tag_count": int(item.get("matched_tag_count") or 0),
+                "applicable_tag_count": int(item.get("applicable_tag_count") or 0),
+                "tag_statuses": list(item.get("tag_statuses") or []),
+                "hard_check_summary": item.get("hard_check_summary") or {},
+                "recommendation_reasons": item.get("recommendation_reasons") or [],
+                "needs_verification": item.get("needs_verification") or [],
+                "interview_focus": item.get("interview_focus") or [],
+                "summary": item.get("candidate_summary") or {},
             })
 
         screening_elapsed_ms = round((time.perf_counter() - screening_started) * 1000, 3)

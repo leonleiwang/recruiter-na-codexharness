@@ -29,6 +29,7 @@ from rn.policy_lifecycle import (
 from rn.hiring_requests import HiringRequestRepository, RequestCancelled, ScreeningSnapshotChanged
 from rn.hiring_workflow_v5 import ACTIVE_INPUT_STATUSES, STATUS_LABELS, _latest_batch
 from rn.notable_sync.record_links import NotableResumeLinkResolver
+from rn.notable_sync.screening_sync import ScreeningNotableWriter
 from rn.progress import emit_progress
 from rn.resume_delivery import ResumeDeliveryError
 from rn.resume_intake.recruitment import PositionRequired
@@ -540,6 +541,7 @@ class RecruiterToolKit:
         policy_builder_model: Any | None = None,
         policy_lifecycle: PolicyLifecycleService | None = None,
         notable_links: NotableResumeLinkResolver | None = None,
+        screening_notable_writer: ScreeningNotableWriter | None = None,
     ) -> None:
         self.requests = request_repo
         self.policy_registry = policy_registry
@@ -551,6 +553,26 @@ class RecruiterToolKit:
         self.policy_builder_model = policy_builder_model
         self.policy_lifecycle = policy_lifecycle or PolicyLifecycleService(registry=self.policy_registry)
         self.notable_links = notable_links if notable_links is not None else NotableResumeLinkResolver.from_env()
+        self.screening_notable_writer = (
+            screening_notable_writer
+            if screening_notable_writer is not None
+            else ScreeningNotableWriter.from_env()
+        )
+
+    def _sync_screening_to_notable(self, request: dict[str, Any], result: dict[str, Any]) -> None:
+        writer = self.screening_notable_writer
+        if writer is None or not getattr(writer, "enabled", False):
+            return
+        try:
+            report = writer.write_screening_result(request, result, notable_links=self.notable_links)
+            print(
+                f"[notable-screening-sync] ok request={request.get('request_id')} "
+                f"sheet={report.get('sheet_name')} written={report.get('written')}",
+                file=sys.stderr,
+                flush=True,
+            )
+        except Exception as exc:
+            _diagnose("notable_screening_write_failed", request=request.get("request_id"), error=type(exc).__name__)
 
     def _active_positions(self) -> list[dict[str, Any]]:
         if self.intake_source is None or not hasattr(self.intake_source, "store"):
@@ -1161,6 +1183,7 @@ class RecruiterToolKit:
         side_effects["trace_dir"] = str(result.get("trace_dir") or "")
         side_effects["canonical_markdown"] = markdown
         self.requests.focus_for_owner(owner, req_id)
+        self._sync_screening_to_notable(latest, result)
 
         return {
             "status": latest["status"],

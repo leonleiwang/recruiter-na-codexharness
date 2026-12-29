@@ -1,0 +1,297 @@
+"""Write complete screening recommendation results to DingTalk Notable."""
+from __future__ import annotations
+
+from datetime import datetime, timezone, timedelta
+import os
+import threading
+from typing import Any, Callable
+
+from rn.agent.renderer import (
+    _format_tag_status_line,
+    _merge_interview_focus,
+    clean_display_text,
+    display_candidate_name,
+)
+from rn.hiring_workflow_v5 import _hard_condition_line
+
+SCREENING_RESULT_SHEET_NAME = "筛选推荐记录表"
+SCREENING_RESULT_COLUMNS = (
+    "需求编号",
+    "筛选时间",
+    "岗位名称",
+    "发起人",
+    "推荐顺序",
+    "推荐结论",
+    "候选人姓名",
+    "简历ID",
+    "基础背景",
+    "硬门槛情况",
+    "判据匹配概览",
+    "全部判据匹配明细",
+    "简历原文依据",
+    "面试重点",
+    "未通过原因",
+    "简历表链接",
+)
+
+_SHANGHAI = timezone(timedelta(hours=8))
+_MAX_CELL_LEN = 2500
+
+
+def _clip_cell(text: str, limit: int = _MAX_CELL_LEN) -> str:
+    value = str(text or "").strip()
+    if len(value) <= limit:
+        return value
+    return value[: max(1, limit - 1)].rstrip() + "…"
+
+
+def _format_background(item: dict[str, Any]) -> str:
+    summary = item.get("summary") or item.get("candidate_summary") or {}
+    if not isinstance(summary, dict):
+        return ""
+    parts: list[str] = []
+    for key in ("education", "degree", "school", "college", "major", "work_years", "work_year", "current_city", "city"):
+        val = clean_display_text(summary.get(key) or "")
+        if val and val not in parts:
+            parts.append(val)
+    return " | ".join(parts)
+
+
+def _format_fail_reasons(item: dict[str, Any]) -> str:
+    lines: list[str] = []
+    for raw in (item.get("fail_reasons") or []):
+        if isinstance(raw, dict):
+            crit = clean_display_text(raw.get("criterion") or raw.get("item") or "")
+            detail = clean_display_text(raw.get("reason") or raw.get("detail") or raw.get("evidence") or "")
+            line = f"{crit}：{detail}" if crit and detail else (crit or detail)
+        else:
+            line = clean_display_text(raw)
+        if line:
+            lines.append(line)
+    for raw in (item.get("veto_items") or []):
+        if isinstance(raw, dict):
+            crit = clean_display_text(raw.get("criterion") or raw.get("item") or "")
+            detail = clean_display_text(raw.get("reason") or raw.get("detail") or "")
+            line = f"一票否决·{crit}：{detail}" if crit and detail else (crit or detail)
+        else:
+            line = clean_display_text(raw)
+        if line and line not in lines:
+            lines.append(line)
+    return _clip_cell("\n".join(lines))
+
+
+def _format_evidence_quotes(item: dict[str, Any]) -> str:
+    lines: list[str] = []
+    for raw in (item.get("recommendation_reasons") or []):
+        if isinstance(raw, dict):
+            crit = clean_display_text(raw.get("criterion") or raw.get("item") or "")
+            ev = clean_display_text(raw.get("evidence") or raw.get("quote") or raw.get("reason") or "")
+            if crit and ev:
+                lines.append(f"{crit}：{ev}")
+            elif crit or ev:
+                lines.append(crit or ev)
+        else:
+            ev = clean_display_text(raw)
+            if ev:
+                lines.append(ev)
+    return _clip_cell("\n".join(lines))
+
+
+def _format_tag_details(item: dict[str, Any]) -> str:
+    lines = [
+        line
+        for entry in (item.get("tag_statuses") or [])
+        if isinstance(entry, dict) and (line := _format_tag_status_line(entry))
+    ]
+    return _clip_cell("\n".join(lines))
+
+
+def _format_tag_overview(item: dict[str, Any]) -> str:
+    applicable = int(item.get("applicable_tag_count") or 0)
+    if applicable <= 0:
+        return ""
+    matched = int(item.get("matched_tag_count") or 0)
+    return f"{matched}/{applicable}"
+
+
+def _format_hard_conditions(item: dict[str, Any], *, rejected: bool = False) -> str:
+    line = clean_display_text(_hard_condition_line(item) or "")
+    if line:
+        return _clip_cell(line)
+    if rejected:
+        return _format_fail_reasons(item)
+    return ""
+
+
+def _build_record_fields(
+    *,
+    request: dict[str, Any],
+    item: dict[str, Any],
+    order_label: str,
+    conclusion: str,
+    screened_at: str,
+    rejected: bool = False,
+    notable_links: Any | None = None,
+) -> dict[str, str]:
+    req_id = str(request.get("request_id") or "")
+    position_title = clean_display_text(request.get("position_title") or "")
+    owner = str(request.get("owner_staff_id") or "")
+    resume_id = str(item.get("resume_id") or "")
+    fail_text = _format_fail_reasons(item) if rejected else ""
+    interview_lines = _merge_interview_focus(
+        item.get("needs_verification") or [],
+        item.get("interview_focus") or [],
+        limit=5,
+    )
+    link_url = ""
+    if notable_links is not None and getattr(notable_links, "enabled", False):
+        link_url = str(notable_links.url_for(item) or "")
+    return {
+        "需求编号": req_id,
+        "筛选时间": screened_at,
+        "岗位名称": position_title,
+        "发起人": owner,
+        "推荐顺序": order_label,
+        "推荐结论": conclusion,
+        "候选人姓名": display_candidate_name(item),
+        "简历ID": resume_id,
+        "基础背景": _format_background(item),
+        "硬门槛情况": _format_hard_conditions(item, rejected=rejected),
+        "判据匹配概览": _format_tag_overview(item),
+        "全部判据匹配明细": _format_tag_details(item),
+        "简历原文依据": _format_evidence_quotes(item),
+        "面试重点": _clip_cell("\n".join(interview_lines)),
+        "未通过原因": fail_text,
+        "简历表链接": link_url,
+    }
+
+
+def build_screening_result_records(
+    request: dict[str, Any],
+    result: dict[str, Any],
+    *,
+    screened_at: str | None = None,
+    notable_links: Any | None = None,
+) -> list[dict[str, str]]:
+    """Convert one completed screening result into flat Notable rows (pass + fail)."""
+    ts = screened_at or datetime.now(_SHANGHAI).strftime("%Y-%m-%d %H:%M:%S")
+    records: list[dict[str, str]] = []
+    for idx, item in enumerate(result.get("recommendations") or [], 1):
+        readiness = str(item.get("readiness") or "ready")
+        conclusion = "✅ 直接推荐" if readiness == "ready" else "⚠️ 待核实推荐"
+        order_label = str(item.get("recommendation_order") or idx)
+        records.append(
+            _build_record_fields(
+                request=request,
+                item=item,
+                order_label=order_label,
+                conclusion=conclusion,
+                screened_at=ts,
+                rejected=False,
+                notable_links=notable_links,
+            )
+        )
+    for idx, item in enumerate(result.get("rejected_candidates") or [], 1):
+        records.append(
+            _build_record_fields(
+                request=request,
+                item=item,
+                order_label=f"未通过-{idx}",
+                conclusion="❌ 硬门槛未通过",
+                screened_at=ts,
+                rejected=True,
+                notable_links=notable_links,
+            )
+        )
+    return records
+
+
+class ScreeningNotableWriter:
+    """Append complete screening results to the fixed 「筛选推荐记录表」 sheet."""
+
+    def __init__(
+        self,
+        base_id: str,
+        *,
+        sheet_name: str = SCREENING_RESULT_SHEET_NAME,
+        client_factory: Callable[[], Any] | None = None,
+    ) -> None:
+        self.base_id = str(base_id or "").strip()
+        self.sheet_name = str(sheet_name or SCREENING_RESULT_SHEET_NAME).strip()
+        self._client_factory = client_factory
+        self._lock = threading.Lock()
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.base_id and self._client_factory is not None)
+
+    @classmethod
+    def from_env(cls) -> ScreeningNotableWriter:
+        base_id = (os.environ.get("DINGTALK_NOTABLE_BASE_ID") or "").strip()
+        mcp_url = (os.environ.get("DINGTALK_NOTABLE_MCP_URL") or "").strip()
+        has_openapi = bool(
+            (os.environ.get("DINGTALK_CLIENT_ID") or "").strip()
+            and (os.environ.get("DINGTALK_CLIENT_SECRET") or "").strip()
+            and (
+                (os.environ.get("DINGTALK_NOTABLE_OPERATOR_ID") or "").strip()
+                or (os.environ.get("DINGTALK_NOTABLE_OPERATOR_STAFF_ID") or "").strip()
+            )
+        )
+        client_factory: Callable[[], Any] | None = None
+        if base_id and (mcp_url or has_openapi):
+            def _make_client() -> Any:
+                from rn.notable_sync.__main__ import _build_client
+
+                return _build_client()
+
+            client_factory = _make_client
+        return cls(base_id, client_factory=client_factory)
+
+    def _ensure_sheet_and_fields(self, client: Any) -> str:
+        sheets = client.list_sheets()
+        target = next(
+            (s for s in sheets if str(s.get("name") or "").strip() == self.sheet_name),
+            None,
+        )
+        if target is None:
+            field_defs = [{"name": col, "type": "text", "property": {}} for col in SCREENING_RESULT_COLUMNS]
+            created = client.create_sheet(self.sheet_name, field_defs)
+            sheet_id = str(created.get("id") or created.get("sheetId") or "").strip()
+            if not sheet_id:
+                sheets = client.list_sheets()
+                target = next(
+                    (s for s in sheets if str(s.get("name") or "").strip() == self.sheet_name),
+                    None,
+                )
+                sheet_id = str((target or {}).get("id") or "").strip()
+            if not sheet_id:
+                raise RuntimeError(f"NOTABLE_SHEET_ID_MISSING:{self.sheet_name}")
+            return sheet_id
+
+        sheet_id = str(target.get("id") or "").strip()
+        existing_fields = {
+            str(f.get("name") or "").strip()
+            for f in client.list_fields(sheet_id)
+        }
+        for col in SCREENING_RESULT_COLUMNS:
+            if col not in existing_fields:
+                client.create_field(sheet_id, col, field_type="text")
+        return sheet_id
+
+    def write_screening_result(
+        self,
+        request: dict[str, Any],
+        result: dict[str, Any],
+        *,
+        notable_links: Any | None = None,
+    ) -> dict[str, Any]:
+        if not self.enabled or self._client_factory is None:
+            return {"written": 0, "sheet_name": self.sheet_name, "sheet_id": ""}
+        records = build_screening_result_records(request, result, notable_links=notable_links)
+        if not records:
+            return {"written": 0, "sheet_name": self.sheet_name, "sheet_id": ""}
+        with self._lock:
+            client = self._client_factory()
+            sheet_id = self._ensure_sheet_and_fields(client)
+            written = client.create_records(sheet_id, records)
+        return {"written": int(written), "sheet_name": self.sheet_name, "sheet_id": sheet_id}

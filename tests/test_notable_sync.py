@@ -695,3 +695,143 @@ def test_notable_resume_link_resolver_handles_errors_gracefully() -> None:
         refresh_cooldown_seconds=300.0,
     )
     assert resolver.url_for({"candidate_id": "INTAKE-recruiterdev-103"}) is None
+
+
+def test_screening_notable_writer_creates_sheet_and_writes_all_candidates() -> None:
+    from rn.notable_sync.screening_sync import (
+        SCREENING_RESULT_COLUMNS,
+        SCREENING_RESULT_SHEET_NAME,
+        ScreeningNotableWriter,
+    )
+
+    state: dict[str, Any] = {"sheets": [], "fields": {}, "records": []}
+
+    class _FakeNotableClient:
+        def list_sheets(self):
+            return list(state["sheets"])
+
+        def create_sheet(self, name, fields):
+            sheet = {"id": "S_SCR", "name": name}
+            state["sheets"].append(sheet)
+            state["fields"]["S_SCR"] = list(fields)
+            return sheet
+
+        def list_fields(self, sheet_id):
+            return list(state["fields"].get(sheet_id, []))
+
+        def create_field(self, sheet_id, name, field_type="text"):
+            state["fields"].setdefault(sheet_id, []).append({"name": name, "type": field_type})
+
+        def create_records(self, sheet_id, records, *, batch_size=100):
+            assert sheet_id == "S_SCR"
+            state["records"].extend(records)
+            return len(records)
+
+    class _FakeLinks:
+        enabled = True
+
+        def url_for(self, candidate):
+            return f"https://alidocs.dingtalk.com/notable/record?rowId=ROW_{candidate.get('resume_id')}"
+
+    writer = ScreeningNotableWriter("base123", client_factory=lambda: _FakeNotableClient())
+    req = {"request_id": "REQ-1", "position_title": "HRSSC专员", "owner_staff_id": "dingtalk:alice"}
+    result = {
+        "recommendations": [
+            {
+                "recommendation_order": 1,
+                "candidate_id": "INTAKE-1",
+                "resume_id": "101",
+                "name": "甲",
+                "readiness": "ready",
+                "matched_tag_count": 2,
+                "applicable_tag_count": 3,
+                "tag_statuses": [
+                    {"name": "社保公积金", "status": "matched"},
+                    {"name": "SOP梳理", "status": "partial"},
+                    {"name": "人力分析", "status": "unknown"},
+                ],
+                "hard_check_summary": {"items": [{"label": "本科", "status": "satisfied"}]},
+                "recommendation_reasons": [{"criterion": "社保公积金", "evidence": "负责五省社保缴纳"}],
+                "interview_focus": [{"item": "人力分析", "question_direction": "核实报表经验"}],
+                "summary": {"education": "本科", "school": "样例大学", "work_years": "3年"},
+            },
+            {
+                "recommendation_order": 2,
+                "candidate_id": "INTAKE-2",
+                "resume_id": "102",
+                "name": "乙",
+                "readiness": "needs_verification",
+                "matched_tag_count": 1,
+                "applicable_tag_count": 3,
+                "tag_statuses": [{"name": "社保公积金", "status": "matched"}],
+                "recommendation_reasons": [],
+                "needs_verification": [{"item": "SSC交付", "reason": "需确认全流程经验"}],
+                "summary": {"education": "大专"},
+            },
+        ],
+        "rejected_candidates": [
+            {
+                "candidate_id": "INTAKE-3",
+                "resume_id": "103",
+                "name": "丙",
+                "decision": "fail",
+                "fail_reasons": [{"criterion": "本科及以上", "reason": "学历为中专"}],
+                "tag_statuses": [{"name": "社保公积金", "status": "not_satisfied"}],
+                "matched_tag_count": 0,
+                "applicable_tag_count": 3,
+                "summary": {"education": "中专"},
+            }
+        ],
+    }
+
+    report = writer.write_screening_result(req, result, notable_links=_FakeLinks())
+    assert report == {"written": 3, "sheet_name": SCREENING_RESULT_SHEET_NAME, "sheet_id": "S_SCR"}
+    assert [f["name"] for f in state["fields"]["S_SCR"]] == list(SCREENING_RESULT_COLUMNS)
+    assert [r["推荐顺序"] for r in state["records"]] == ["1", "2", "未通过-1"]
+    assert [r["推荐结论"] for r in state["records"]] == ["✅ 直接推荐", "⚠️ 待核实推荐", "❌ 硬门槛未通过"]
+    assert "社保公积金 ✅" in state["records"][0]["全部判据匹配明细"]
+    assert "负责五省社保缴纳" in state["records"][0]["简历原文依据"]
+    assert state["records"][0]["简历表链接"].endswith("ROW_101")
+    assert "学历为中专" in state["records"][2]["未通过原因"]
+    assert "社保公积金 ❌" in state["records"][2]["全部判据匹配明细"]
+
+
+def test_start_screening_writes_notable_and_swallows_errors(tmp_path: Path) -> None:
+    from rn.agent.tools import RecruiterToolKit
+    from rn.hiring_requests import HiringRequestRepository
+    from rn.resume_screening.decision.policy_registry import PolicyRegistry
+
+    class _BoomWriter:
+        enabled = True
+        called = 0
+
+        def write_screening_result(self, request, result, *, notable_links=None):
+            self.called += 1
+            raise RuntimeError("notable down")
+
+    class _FakeScreening:
+        def screen_request(self, req):
+            return {
+                "recommendations": [{"candidate_id": "C1", "name": "甲", "decision": "pass", "readiness": "ready"}],
+                "rejected_candidates": [],
+                "resume_count": 1,
+                "evaluated_count": 1,
+            }
+
+    repo = HiringRequestRepository(tmp_path / "req.sqlite3")
+    owner = "dingtalk:alice"
+    row = repo.create(owner, {"fields": {"position_title": "HRSSC专员", "position_id": 1}})
+    rid = row["request_id"]
+    repo.update_for_owner(owner, rid, status="JD_READY")
+
+    writer = _BoomWriter()
+    tk = RecruiterToolKit(
+        request_repo=repo,
+        policy_registry=PolicyRegistry(),
+        screening_service=_FakeScreening(),
+        screening_notable_writer=writer,
+    )
+    out = tk._start_screening(owner=owner, request_id=rid, side_effects={})
+    assert writer.called == 1
+    assert out["shown_count"] == 1
+    assert out["status"] == "REVIEWING_CANDIDATES"
