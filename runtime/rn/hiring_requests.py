@@ -391,31 +391,34 @@ class HiringRequestRepository:
             raise ScreeningSnapshotChanged()
 
     def bind_intake_snapshot(self, owner_staff_id, request_id, expected, binding, *, expected_revision=0):
+        normalized = json.loads(_j(binding))
+        expected_norm = json.loads(_j(expected)) if expected is not None else None
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             row = self._locked_request(conn, owner_staff_id, request_id)
             self._check_revision(row, expected_revision)
             payload = row["request"]
             current = payload.get("intake_snapshot")
-            if current != expected:
-                if current == binding:
+            if current != expected_norm:
+                if current == normalized:
                     return current
                 raise ValueError("SNAPSHOT_BIND_CONFLICT")
             if current:
                 payload.setdefault("intake_snapshot_history",[]).append(current)
-            payload["intake_snapshot"] = binding
-            payload.setdefault("fields", {})["position_id"] = binding["position_id"]
+            payload["intake_snapshot"] = normalized
+            payload.setdefault("fields", {})["position_id"] = normalized["position_id"]
             self._update_owned(conn, "UPDATE recruitment_requests SET request_json=?,status='SCREENING',updated_at=? WHERE request_id=? AND owner_staff_id=? AND status!='DELETED'",
                                (_j(payload),_now(),request_id,owner_staff_id))
-            self._event(conn,request_id,owner_staff_id,"INTAKE_SNAPSHOT_BOUND",{"key":binding["key"]})
-            return binding
+            self._event(conn,request_id,owner_staff_id,"INTAKE_SNAPSHOT_BOUND",{"key":normalized["key"]})
+            return normalized
 
     def bind_intake_pool(self, owner, request_id, binding, refs):
+        normalized = json.loads(_j(binding))
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             row = self._locked_request(conn, owner, request_id)
             current = row["request"].get("intake_snapshot") or {}
-            if not current or any(current.get(k) != v for k, v in binding.items() if k != "pool_refs"):
+            if not current or any(current.get(k) != v for k, v in normalized.items() if k != "pool_refs"):
                 raise ScreeningSnapshotChanged()
             payload = row["request"]
             if "pool_refs" not in current:

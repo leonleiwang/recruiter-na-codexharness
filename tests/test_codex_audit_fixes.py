@@ -578,3 +578,34 @@ def test_blocking_draft_cannot_start_or_replace_request(shown_request, monkeypat
                                            side_effects={}, position_title="岗位A", jd_text="测试")
     assert result["error"] == "TEMP_POLICY_BLOCKED"
     assert "temp_policy_snapshot" not in repo.get_for_owner(owner, rid)["request"]
+
+
+def test_bind_intake_snapshot_and_pool_accepts_dataclass_tuples(tmp_path):
+    from dataclasses import asdict
+    from rn.hiring_requests import HiringRequestRepository
+    from rn.resume_screening.decision.policy_registry import PolicyRoute
+
+    repo = HiringRequestRepository(tmp_path / "requests.sqlite3")
+    owner = "dingtalk:alice"
+    row = repo.create(owner, {"fields": {"position_title": "HRSSC专员"}})
+    rid = row["request_id"]
+    route = PolicyRoute(
+        policy_id="hrssc_v1",
+        version=1,
+        profile_ids=("P1", "P2"),
+        titles=("HRSSC专员",),
+        retrieval_queries=("HRSSC", "社保公积金"),
+    )
+    binding = {
+        "task_id": "t1",
+        "key": "k1",
+        "position_id": "12",
+        "policy_sha256": "abc",
+        "namespace": "ns",
+        "shown_candidate_ids": [],
+        "route": asdict(route),
+    }
+    stored = repo.bind_intake_snapshot(owner, rid, None, binding, expected_revision=0)
+    assert isinstance(stored["route"]["titles"], list)
+    pooled = repo.bind_intake_pool(owner, rid, binding, [{"resume_id": 1}])
+    assert pooled["pool_refs"] == [{"resume_id": 1}]
