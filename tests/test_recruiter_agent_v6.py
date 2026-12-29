@@ -382,12 +382,8 @@ def test_next_batch_exhaustion_and_select_redeliver(tmp_path: Path):
         AgentModelResponse(tool_calls=[ToolCall(id="c1", name="create_or_update_request", arguments={"position_title": "HRSSC专员", "position_id": 1})]),
         AgentModelResponse(tool_calls=[ToolCall(id="c2", name="start_screening", arguments={})]),
         AgentModelResponse(content="第1批"),
-        AgentModelResponse(tool_calls=[ToolCall(id="c3", name="get_next_candidates", arguments={})]),
-        AgentModelResponse(content="第2批"),
         AgentModelResponse(tool_calls=[ToolCall(id="c4", name="get_next_candidates", arguments={})]),
         AgentModelResponse(content="已全部推荐完"),
-        AgentModelResponse(tool_calls=[ToolCall(id="c5", name="select_candidate", arguments={"candidate_ref": "第1个"})]),
-        AgentModelResponse(content="已选中候选人丁"),
         AgentModelResponse(tool_calls=[ToolCall(id="c6", name="redeliver_resume", arguments={})]),
         AgentModelResponse(content="已补发简历"),
     ])
@@ -1264,3 +1260,75 @@ def test_temp_policy_requires_prior_turn_confirmation_of_same_snapshot(tmp_path)
     stored = repo.get_for_owner(owner, rid)["request"]
     assert stored["temp_policy_confirmed_hash"] == stored["temp_policy_snapshot"]["snapshot_sha256"]
     assert stored["temp_policy_snapshot"]["criteria"][0]["review_status"] == "approved"
+
+
+def test_deterministic_fast_path_skips_llm_and_falls_back_on_complex_text(tmp_path: Path):
+    llm = ScriptedLLM([])
+    wf, repo, memory, delivery, _ = _make_workflow(tmp_path, llm)
+    owner = "dingtalk:alice"
+    row = repo.create(owner, {"fields": {"position_title": "HRSSC专员", "position_id": 1}})
+    rid = row["request_id"]
+    repo.update_for_owner(owner, rid, status="JD_READY")
+
+    # Mismatched state ("第1个" during JD_READY) must fall back to LLM
+    llm._responses.append(AgentModelResponse(content="请先开始筛选。"))
+    fallback_state = wf.handle(owner, "第1个", "conv-fp")
+    assert fallback_state["message"] == "请先开始筛选。"
+    assert len(llm.calls) == 1
+
+    # 1. Start screening fast-path -> 0 LLM calls
+    r_start = wf.handle(owner, "开始筛选", "conv-fp")
+    assert len(llm.calls) == 1
+    assert len(r_start["candidates"]) == 3
+    assert r_start["state"] == "REVIEWING_CANDIDATES"
+
+    # Attach rejected candidate snapshot for rejected-review fast-path
+    run_dir = tmp_path / "trace-fp"
+    run_dir.mkdir()
+    (run_dir / "decision_snapshot.json").write_text(
+        json.dumps({
+            "rejected_candidates": [
+                {
+                    "candidate_id": "CAND-99",
+                    "name": "张三",
+                    "fail_reasons": [{"criterion": "本科及以上学历", "reason": "大专学历"}],
+                }
+            ]
+        }, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    repo.update_for_owner(owner, rid, trace_dir=str(run_dir))
+
+    # 2. Next batch fast-path -> 0 LLM calls
+    r_next = wf.handle(owner, "换一批", "conv-fp")
+    assert len(llm.calls) == 1
+    assert len(r_next["candidates"]) == 1
+    assert r_next["candidates"][0]["candidate_id"] == "CAND-4"
+
+    # 3. Select candidate fast-path -> 0 LLM calls
+    r_sel = wf.handle(owner, "选第1个", "conv-fp")
+    assert len(llm.calls) == 1
+    assert r_sel["state"] == "SELECTED"
+    assert r_sel["resume_delivery"]["filename"] == "CAND-4.pdf"
+    assert "补发简历" in r_sel["message"]
+
+    # 4. Redeliver resume fast-path -> 0 LLM calls
+    r_redel = wf.handle(owner, "补发简历", "conv-fp")
+    assert len(llm.calls) == 1
+    assert r_redel["resume_delivery"]["filename"] == "CAND-4.pdf"
+    assert delivery.prepared == ["CAND-4", "CAND-4"]
+
+    # 5. Rejected review fast-path -> 0 LLM calls
+    r_rej = wf.handle(owner, "未通过的人为什么没过", "conv-fp")
+    assert len(llm.calls) == 1
+    assert "张三" in r_rej["message"] and "本科及以上学历" in r_rej["message"]
+
+    # Complex / extra-condition text must still go through LLM
+    llm._responses.append(AgentModelResponse(content="已按硕士偏好记录。"))
+    r_complex = wf.handle(owner, "换一批，最好要硕士", "conv-fp")
+    assert len(llm.calls) == 2
+    assert r_complex["message"] == "已按硕士偏好记录。"
+
+    # Memory still records fast-path turns
+    turns = memory.recent_turns(owner, "conv-fp", limit=20)
+    assert any(t["role"] == "user" and t["content"] == "换一批" for t in turns)

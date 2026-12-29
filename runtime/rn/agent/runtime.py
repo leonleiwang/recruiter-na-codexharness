@@ -59,6 +59,54 @@ def _diagnose(event: str, **fields: Any) -> None:
     print(f"[agent] {event}{' ' + detail if detail else ''}", file=sys.stderr, flush=True)
 
 
+_FAST_NEXT_COMMANDS = frozenset({"换一批", "下一批"})
+_FAST_SELECT_COMMANDS = {
+    "选第1个": "1",
+    "选第2个": "2",
+    "选第3个": "3",
+    "第1个": "1",
+    "第2个": "2",
+    "第3个": "3",
+    "选第一个": "1",
+    "选第二个": "2",
+    "选第三个": "3",
+    "第一个": "1",
+    "第二个": "2",
+    "第三个": "3",
+    "选1": "1",
+    "选2": "2",
+    "选3": "3",
+}
+_FAST_REDELIVER_COMMANDS = frozenset({"补发简历", "重发简历", "重发链接", "重新发送简历"})
+_FAST_REJECTED_COMMANDS = frozenset({"未通过的人为什么没过", "查看未通过原因", "被淘汰的人为什么没过"})
+_FAST_START_COMMANDS = frozenset({"开始", "开始筛选", "确认标准并开始筛选"})
+_CANDIDATE_REVIEW_STATUSES = frozenset({"CANDIDATES_READY", "REVIEWING_CANDIDATES"})
+
+
+def _format_rejected_markdown(result: dict[str, Any]) -> str:
+    title = str(result.get("position_title") or "当前岗位").strip()
+    rows = list(result.get("rejected_candidates") or [])
+    if not rows:
+        return f"本轮「{title}」没有未通过的候选人。"
+    lines = [f"本轮「{title}」共 {len(rows)} 位未通过候选人："]
+    for idx, row in enumerate(rows, 1):
+        name = str(row.get("name") or f"候选人{idx}")
+        reasons: list[str] = []
+        for item in (row.get("fail_reasons") or []):
+            if isinstance(item, dict):
+                crit = str(item.get("criterion") or "").strip()
+                detail = str(item.get("reason") or item.get("detail") or "").strip()
+                text = f"{crit}（{detail}）" if crit and detail else (crit or detail)
+            else:
+                text = str(item or "").strip()
+            if text:
+                reasons.append(text)
+        summary = "；".join(reasons) if reasons else "未满足岗位硬门槛要求"
+        lines.append(f"{idx}. **{name}**：{summary}")
+    lines.append("如需对某位候选人进一步追问细节，直接回复姓名提问即可。")
+    return "\n".join(lines)
+
+
 def _format_live_context(requests_repo: HiringRequestRepository, owner: str) -> str:
     active = (
         requests_repo.focused_for_owner(owner, statuses=ACTIVE_INPUT_STATUSES)
@@ -142,6 +190,110 @@ class RecruiterAgentWorkflow:
             policy_lifecycle=policy_lifecycle,
         )
 
+    def _try_fast_path(
+        self,
+        *,
+        owner: str,
+        conv: str,
+        user_text: str,
+        side_effects: dict[str, Any],
+        executed_tools: list[dict[str, Any]],
+    ) -> str | None:
+        cmd = user_text.strip().rstrip("。！!？?").strip()
+        if not cmd:
+            return None
+
+        if cmd in _FAST_NEXT_COMMANDS:
+            req = self.toolkit._resolve_target_request(owner, "")
+            if req is None or req.get("status") not in _CANDIDATE_REVIEW_STATUSES:
+                return None
+            result = self.toolkit.execute(
+                "get_next_candidates", {}, owner=owner, conversation_id=conv, side_effects=side_effects
+            )
+            executed_tools.append({"name": "get_next_candidates", "ok": "error" not in result})
+            return str(side_effects.get("canonical_markdown") or result.get("message") or "已为你获取下一批候选人。")
+
+        ordinal = _FAST_SELECT_COMMANDS.get(cmd)
+        if ordinal is not None:
+            req = self.toolkit._resolve_target_request(owner, "", allow_selected=True)
+            if req is None or req.get("status") not in (_CANDIDATE_REVIEW_STATUSES | {"SELECTED", "WAITING_HR_SOURCING"}):
+                return None
+            if self.toolkit._resolve_shown_candidate(req, ordinal) is None:
+                return None
+            result = self.toolkit.execute(
+                "select_candidate",
+                {"candidate_ref": ordinal},
+                owner=owner,
+                conversation_id=conv,
+                side_effects=side_effects,
+            )
+            executed_tools.append({"name": "select_candidate", "ok": "error" not in result})
+            if "error" in result:
+                return str(result.get("message") or "未能选定该候选人，请重试。")
+            selected_name = str(result.get("selected_name") or f"第 {ordinal} 位候选人")
+            req_id = str(result.get("request_id") or req["request_id"])
+            return (
+                f"✅ 已选定 **{selected_name}**（第 {ordinal} 位）\n"
+                f"需求单：`{req_id}`｜状态：已选定\n"
+                "如需重发简历，回复「补发简历」即可；如需查看其他候选人，可回复「换一批」。"
+            )
+
+        if cmd in _FAST_REDELIVER_COMMANDS:
+            req = self.requests.focused_for_owner(owner)
+            if req is None:
+                selected_list = self.requests.list_for_owner(owner, statuses={"SELECTED"}, limit=1)
+                req = selected_list[0] if selected_list else None
+            if (
+                req is None
+                or req.get("status") in {"CANCELLED", "DELETED"}
+                or not req.get("selected_candidate_id")
+            ):
+                return None
+            result = self.toolkit.execute(
+                "redeliver_resume", {}, owner=owner, conversation_id=conv, side_effects=side_effects
+            )
+            executed_tools.append({"name": "redeliver_resume", "ok": "error" not in result})
+            if "error" in result:
+                return str(result.get("message") or "当前没有可补发的已选候选人简历。")
+            return f"已为需求单 `{result['request_id']}` 重新准备已选候选人的原件简历。"
+
+        if cmd in _FAST_REJECTED_COMMANDS:
+            req = self.toolkit._resolve_target_request(owner, "", allow_selected=True)
+            if req is None or req.get("status") not in (_CANDIDATE_REVIEW_STATUSES | {"SELECTED", "WAITING_HR_SOURCING"}):
+                return None
+            req_payload = req.get("request") or {}
+            if not (req.get("trace_dir") or (req_payload.get("trace_dirs") or [])):
+                return None
+            result = self.toolkit.execute(
+                "list_rejected_candidates", {}, owner=owner, conversation_id=conv, side_effects=side_effects
+            )
+            executed_tools.append({"name": "list_rejected_candidates", "ok": "error" not in result})
+            side_effects["request_id"] = req["request_id"]
+            side_effects["state"] = req["status"]
+            if "error" in result:
+                return str(result.get("message") or "当前暂无未通过复核记录。")
+            return _format_rejected_markdown(result)
+
+        if cmd in _FAST_START_COMMANDS:
+            req = self.toolkit._resolve_target_request(owner, "")
+            if req is None or req.get("status") not in {"JD_READY", "WAITING_HR_SOURCING"}:
+                return None
+            payload = req.get("request") or {}
+            snapshot = payload.get("temp_policy_snapshot")
+            if snapshot:
+                if contains_sensitive_criteria(snapshot):
+                    return None
+                digest = snapshot.get("snapshot_sha256")
+                if not digest or payload.get("temp_policy_confirmed_hash") != digest:
+                    return None
+            result = self.toolkit.execute(
+                "start_screening", {}, owner=owner, conversation_id=conv, side_effects=side_effects
+            )
+            executed_tools.append({"name": "start_screening", "ok": "error" not in result})
+            return str(side_effects.get("canonical_markdown") or result.get("message") or "已开始筛选，请稍候。")
+
+        return None
+
     def _finalize_message(self, model_content: str, side_effects: dict[str, Any]) -> str:
         canonical = str(side_effects.get("canonical_markdown") or "").strip()
         text = str(model_content or "").strip()
@@ -194,55 +346,65 @@ class RecruiterAgentWorkflow:
         executed_tools: list[dict[str, Any]] = []
         final_content = ""
 
-        try:
-            for _step in range(self.max_steps):
-                resp = self.llm.chat(messages, tools=TOOL_DEFINITIONS)
-                if not resp.tool_calls:
-                    final_content = resp.content
-                    break
+        fast_reply = self._try_fast_path(
+            owner=owner,
+            conv=conv,
+            user_text=user_text,
+            side_effects=side_effects,
+            executed_tools=executed_tools,
+        )
+        if fast_reply is not None:
+            final_content = fast_reply
+        else:
+            try:
+                for _step in range(self.max_steps):
+                    resp = self.llm.chat(messages, tools=TOOL_DEFINITIONS)
+                    if not resp.tool_calls:
+                        final_content = resp.content
+                        break
 
-                messages.append(resp.raw_message or {
-                    "role": "assistant",
-                    "content": resp.content or None,
-                    "tool_calls": [
-                        {
-                            "id": tc.id,
-                            "type": "function",
-                            "function": {"name": tc.name, "arguments": tc.raw_arguments or json.dumps(tc.arguments, ensure_ascii=False)},
-                        }
-                        for tc in resp.tool_calls
-                    ],
-                })
-                for tc in resp.tool_calls:
-                    if tc.parse_error:
-                        tool_result: dict[str, Any] = {"error": tc.parse_error}
-                    else:
-                        tool_result = self.toolkit.execute(
-                            tc.name,
-                            tc.arguments,
-                            owner=owner,
-                            conversation_id=conv,
-                            side_effects=side_effects,
-                        )
-                    executed_tools.append({"name": tc.name, "ok": "error" not in tool_result})
-                    messages.append({
-                        "role": "tool",
-                        "tool_call_id": tc.id,
-                        "content": json.dumps(tool_result, ensure_ascii=False),
+                    messages.append(resp.raw_message or {
+                        "role": "assistant",
+                        "content": resp.content or None,
+                        "tool_calls": [
+                            {
+                                "id": tc.id,
+                                "type": "function",
+                                "function": {"name": tc.name, "arguments": tc.raw_arguments or json.dumps(tc.arguments, ensure_ascii=False)},
+                            }
+                            for tc in resp.tool_calls
+                        ],
                     })
-            else:
-                _diagnose("max_steps_reached", owner=owner, tools=len(executed_tools))
-                final_content = ""
-        except AgentLLMError as exc:
-            _diagnose("llm_error", error=str(exc))
-            if side_effects.get("canonical_markdown"):
-                final_content = side_effects["canonical_markdown"]
-            else:
-                return {
-                    "handled": True,
-                    "error": str(exc),
-                    "message": "对话服务当前繁忙，请稍后重试。",
-                }
+                    for tc in resp.tool_calls:
+                        if tc.parse_error:
+                            tool_result: dict[str, Any] = {"error": tc.parse_error}
+                        else:
+                            tool_result = self.toolkit.execute(
+                                tc.name,
+                                tc.arguments,
+                                owner=owner,
+                                conversation_id=conv,
+                                side_effects=side_effects,
+                            )
+                        executed_tools.append({"name": tc.name, "ok": "error" not in tool_result})
+                        messages.append({
+                            "role": "tool",
+                            "tool_call_id": tc.id,
+                            "content": json.dumps(tool_result, ensure_ascii=False),
+                        })
+                else:
+                    _diagnose("max_steps_reached", owner=owner, tools=len(executed_tools))
+                    final_content = ""
+            except AgentLLMError as exc:
+                _diagnose("llm_error", error=str(exc))
+                if side_effects.get("canonical_markdown"):
+                    final_content = side_effects["canonical_markdown"]
+                else:
+                    return {
+                        "handled": True,
+                        "error": str(exc),
+                        "message": "对话服务当前繁忙，请稍后重试。",
+                    }
 
         reply = self._finalize_message(final_content, side_effects)
         review_hash = None
