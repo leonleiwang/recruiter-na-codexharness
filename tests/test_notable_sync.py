@@ -724,7 +724,9 @@ def test_screening_notable_writer_creates_sheet_and_writes_all_candidates() -> N
 
         def create_records(self, sheet_id, records, *, batch_size=100):
             assert sheet_id == "S_SCR"
-            state["records"].extend(records)
+            for item in records:
+                assert isinstance(item, dict) and isinstance(item.get("fields"), dict)
+                state["records"].append(item["fields"])
             return len(records)
 
     class _FakeLinks:

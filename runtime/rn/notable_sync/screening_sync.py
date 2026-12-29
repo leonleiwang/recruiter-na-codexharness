@@ -6,13 +6,17 @@ import os
 import threading
 from typing import Any, Callable
 
-from rn.agent.renderer import (
-    _format_tag_status_line,
-    _merge_interview_focus,
-    clean_display_text,
-    display_candidate_name,
-)
 from rn.hiring_workflow_v5 import _hard_condition_line
+
+
+def _renderer_helpers():
+    from rn.agent.renderer import (
+        _format_tag_status_line,
+        _merge_interview_focus,
+        clean_display_text,
+        display_candidate_name,
+    )
+    return _format_tag_status_line, _merge_interview_focus, clean_display_text, display_candidate_name
 
 SCREENING_RESULT_SHEET_NAME = "筛选推荐记录表"
 SCREENING_RESULT_COLUMNS = (
@@ -46,6 +50,7 @@ def _clip_cell(text: str, limit: int = _MAX_CELL_LEN) -> str:
 
 
 def _format_background(item: dict[str, Any]) -> str:
+    _, _, clean_display_text, _ = _renderer_helpers()
     summary = item.get("summary") or item.get("candidate_summary") or {}
     if not isinstance(summary, dict):
         return ""
@@ -58,6 +63,7 @@ def _format_background(item: dict[str, Any]) -> str:
 
 
 def _format_fail_reasons(item: dict[str, Any]) -> str:
+    _, _, clean_display_text, _ = _renderer_helpers()
     lines: list[str] = []
     for raw in (item.get("fail_reasons") or []):
         if isinstance(raw, dict):
@@ -81,6 +87,7 @@ def _format_fail_reasons(item: dict[str, Any]) -> str:
 
 
 def _format_evidence_quotes(item: dict[str, Any]) -> str:
+    _, _, clean_display_text, _ = _renderer_helpers()
     lines: list[str] = []
     for raw in (item.get("recommendation_reasons") or []):
         if isinstance(raw, dict):
@@ -98,6 +105,7 @@ def _format_evidence_quotes(item: dict[str, Any]) -> str:
 
 
 def _format_tag_details(item: dict[str, Any]) -> str:
+    _format_tag_status_line, _, _, _ = _renderer_helpers()
     lines = [
         line
         for entry in (item.get("tag_statuses") or [])
@@ -115,6 +123,7 @@ def _format_tag_overview(item: dict[str, Any]) -> str:
 
 
 def _format_hard_conditions(item: dict[str, Any], *, rejected: bool = False) -> str:
+    _, _, clean_display_text, _ = _renderer_helpers()
     line = clean_display_text(_hard_condition_line(item) or "")
     if line:
         return _clip_cell(line)
@@ -133,6 +142,7 @@ def _build_record_fields(
     rejected: bool = False,
     notable_links: Any | None = None,
 ) -> dict[str, str]:
+    _, _merge_interview_focus, clean_display_text, display_candidate_name = _renderer_helpers()
     req_id = str(request.get("request_id") or "")
     position_title = clean_display_text(request.get("position_title") or "")
     owner = str(request.get("owner_staff_id") or "")
@@ -293,5 +303,5 @@ class ScreeningNotableWriter:
         with self._lock:
             client = self._client_factory()
             sheet_id = self._ensure_sheet_and_fields(client)
-            written = client.create_records(sheet_id, records)
+            written = client.create_records(sheet_id, [{"fields": row} for row in records])
         return {"written": int(written), "sheet_name": self.sheet_name, "sheet_id": sheet_id}
