@@ -1103,7 +1103,7 @@ def test_download_links_prefer_notable_record_url_with_fallback(tmp_path: Path):
         ],
     )
     assert links["INTAKE-recruiterdev-103"] == (
-        "https://alidocs.dingtalk.com/notable/record?dentryUuid=base-demo&rowId=ROW_103&sheetId=S_RES&viewId=view-demo"
+        "https://alidocs.dingtalk.com/notable/record?dentryUuid=base-demo&rowId=ROW_103&sheetId=S_RES&viewId=view-demo&ddtab=true#row=ROW_103"
     )
     assert links["CAND-FALLBACK"].startswith("https://dl.example.test/")
 

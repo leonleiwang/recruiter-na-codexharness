@@ -639,10 +639,10 @@ def test_notable_resume_link_resolver_lookup_cache_and_tie_break() -> None:
     )
 
     assert build_notable_record_url("base123", "sheet456", "row789") == (
-        "https://alidocs.dingtalk.com/notable/record?dentryUuid=base123&rowId=row789&sheetId=sheet456"
+        "https://alidocs.dingtalk.com/notable/record?dentryUuid=base123&rowId=row789&sheetId=sheet456&ddtab=true#row=row789"
     )
     assert build_notable_record_url("base123", "sheet456", "row789", "view001") == (
-        "https://alidocs.dingtalk.com/notable/record?dentryUuid=base123&rowId=row789&sheetId=sheet456&viewId=view001"
+        "https://alidocs.dingtalk.com/notable/record?dentryUuid=base123&rowId=row789&sheetId=sheet456&viewId=view001&ddtab=true#row=row789"
     )
     assert extract_intake_candidate_id("INTAKE-recruiterdev-103") == "103"
     assert extract_intake_candidate_id("42") == "42"
@@ -672,11 +672,11 @@ def test_notable_resume_link_resolver_lookup_cache_and_tie_break() -> None:
     )
     # Exact resume_id lookup
     assert resolver.url_for({"candidate_id": "INTAKE-recruiterdev-103", "resume_id": "201"}) == (
-        "https://alidocs.dingtalk.com/notable/record?dentryUuid=base123&rowId=R_OLD&sheetId=S_RES&viewId=view001"
+        "https://alidocs.dingtalk.com/notable/record?dentryUuid=base123&rowId=R_OLD&sheetId=S_RES&viewId=view001&ddtab=true#row=R_OLD"
     )
     # Candidate fallback chooses latest numeric 简历ID (205 -> R_NEW) and hits cache
     assert resolver.url_for({"candidate_id": "INTAKE-recruiterdev-103"}) == (
-        "https://alidocs.dingtalk.com/notable/record?dentryUuid=base123&rowId=R_NEW&sheetId=S_RES&viewId=view001"
+        "https://alidocs.dingtalk.com/notable/record?dentryUuid=base123&rowId=R_NEW&sheetId=S_RES&viewId=view001&ddtab=true#row=R_NEW"
     )
     assert resolver.url_for({"candidate_id": "MISSING"}) is None
     assert calls["list"] == 1

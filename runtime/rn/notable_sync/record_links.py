@@ -7,7 +7,7 @@ import sys
 import threading
 import time
 from typing import Any, Callable
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 _NOTABLE_RECORD_URL = "https://alidocs.dingtalk.com/notable/record"
 _INTAKE_CID_RE = re.compile(r"^INTAKE-[^-]+-(\d+)$")
@@ -46,7 +46,8 @@ def build_notable_record_url(
     }
     if view:
         params["viewId"] = view
-    return f"{_NOTABLE_RECORD_URL}?{urlencode(params)}"
+    params["ddtab"] = "true"
+    return f"{_NOTABLE_RECORD_URL}?{urlencode(params)}#row={quote(row, safe='')}"
 
 
 def extract_intake_candidate_id(candidate_id: str) -> str:
