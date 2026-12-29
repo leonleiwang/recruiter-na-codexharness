@@ -306,7 +306,9 @@ def test_pipeline_date_completeness_checks():
     with pytest.raises(StageFailure, match="DATE_EXTRACTION_INCOMPLETE"):
         pipe.facts({"complete": True, "text": valid_text}, missing_end)
 
-    # Rule B: inverted start_date > end_date -> DATE_RANGE_INVALID
+    # Rule B: inverted start_date > end_date clears that row's dates instead of rejecting the resume
+    from datetime import datetime, timezone
+    from rn.resume_intake.db.facts import prepare
     inverted_text = SYNTHETIC_TEXT.replace("2021年", "2024.03 - 2022.01")
     inverted_out = deepcopy(GOOD_OUTPUT)
     inverted_out["work_experiences"][0].update(
@@ -314,10 +316,35 @@ def test_pipeline_date_completeness_checks():
         start_date="2024.03",
         end_date="2022.01",
     )
-    with pytest.raises(StageFailure, match="DATE_RANGE_INVALID"):
-        pipe.facts({"complete": True, "text": inverted_text}, inverted_out)
+    inverted_facts = pipe.facts({"complete": True, "text": inverted_text}, inverted_out)
+    assert inverted_facts["validated"] is True
+    assert inverted_facts["job_exp_objs"][0]["start"] is None
+    assert inverted_facts["job_exp_objs"][0]["end"] is None
+    prepared_inverted = prepare(inverted_facts, datetime(2026, 6, 1, tzinfo=timezone.utc).replace(tzinfo=None))
+    assert prepared_inverted["work_year"] is None
+    assert prepared_inverted["work_year_basis"]["uncertain_rows"] == [0]
 
-    # Rule C: unattributed range in full text while work experience has no dates -> WORK_DATE_MISSING
+    # Inverted date in a project does not reject the resume or corrupt valid work experience years
+    proj_inverted_text = valid_text + "\n某项目 | 2026.03 - 2025.05\n"
+    proj_inverted_out = deepcopy(valid_out)
+    proj_inverted_out["projects"] = [{
+        "name": "某项目",
+        "role": None,
+        "start_date": "2026.03",
+        "end_date": "2025.05",
+        "description": None,
+        "quote": "某项目 | 2026.03 - 2025.05",
+    }]
+    proj_inverted_facts = pipe.facts({"complete": True, "text": proj_inverted_text}, proj_inverted_out)
+    assert proj_inverted_facts["validated"] is True
+    assert proj_inverted_facts["proj_exp_objs"][0]["start"] is None
+    assert proj_inverted_facts["proj_exp_objs"][0]["end"] is None
+    proj_inverted_facts["job_exp_objs"][0]["nature"] = "全职"
+    prepared_proj_inv = prepare(proj_inverted_facts, datetime(2026, 6, 1, tzinfo=timezone.utc).replace(tzinfo=None))
+    assert prepared_proj_inv["work_year"] is not None
+    assert prepared_proj_inv["work_year_basis"]["uncertain_rows"] == []
+
+    # Rule C: unattributed range in full text while work experience has no dates passes with uncertain work_year
     detached_text = SYNTHETIC_TEXT.replace("2021年", "2020.01 - 2022.06") + "\n2021.03 - 2023.06\n"
     detached_out = deepcopy(GOOD_OUTPUT)
     detached_out["work_experiences"][0].update(
@@ -325,8 +352,11 @@ def test_pipeline_date_completeness_checks():
         start_date=None,
         end_date=None,
     )
-    with pytest.raises(StageFailure, match="WORK_DATE_MISSING"):
-        pipe.facts({"complete": True, "text": detached_text}, detached_out)
+    detached_facts = pipe.facts({"complete": True, "text": detached_text}, detached_out)
+    assert detached_facts["validated"] is True
+    prepared_detached = prepare(detached_facts, datetime(2026, 6, 1, tzinfo=timezone.utc).replace(tzinfo=None))
+    assert prepared_detached["work_year"] is None
+    assert prepared_detached["work_year_basis"]["uncertain_rows"] == [0]
 
 
 def test_extract_boss_title_and_dkim_proof():

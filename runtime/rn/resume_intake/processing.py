@@ -163,14 +163,13 @@ def _normalize_date_for_compare(value):
 
 
 def check_date_completeness(text, result):
-    """Validate structured experience date completeness and ordering."""
+    """Validate structured experience date completeness and collect inverted ranges."""
     groups = ("work_experiences", "education", "projects")
-    covered_ranges = set()
+    inverted = set()
     for group in groups:
-        for item in result.get(group) or []:
+        for idx, item in enumerate(result.get(group) or []):
             quote = item.get("quote") or ""
             quote_ranges = extract_date_ranges(quote)
-            covered_ranges.update(quote_ranges)
             start_raw = item.get("start_date")
             end_raw = item.get("end_date")
             has_start = isinstance(start_raw, str) and bool(start_raw.strip())
@@ -182,16 +181,8 @@ def check_date_completeness(text, result):
                 start_m = month_number(_normalize_date_for_compare(start_raw))
                 end_m = month_number(_normalize_date_for_compare(end_raw))
                 if start_m is not None and end_m is not None and start_m > end_m:
-                    raise StageFailure("AMBIGUOUS", "DATE_RANGE_INVALID")
-    text_ranges = extract_date_ranges(text)
-    if text_ranges - covered_ranges:
-        for item in result.get("work_experiences") or []:
-            start_raw = item.get("start_date")
-            end_raw = item.get("end_date")
-            has_start = isinstance(start_raw, str) and bool(start_raw.strip())
-            has_end = isinstance(end_raw, str) and bool(end_raw.strip())
-            if not has_start and not has_end:
-                raise StageFailure("AMBIGUOUS", "WORK_DATE_MISSING")
+                    inverted.add((group, idx))
+    return inverted
 
 
 def _degree_rank(value):
@@ -398,13 +389,19 @@ class Pipeline:
         facts = dict(merged_id, raw_text=clean_text, complete=True, validated=True,
                      parser_engine="mineru+structured", parser_version=self.version, schema_version=SCHEMA,
                      evidence=result)
+        inverted = check_date_completeness(data["text"], result)
         for dst, src in {"education_objs":"education", "job_exp_objs":"work_experiences",
                          "proj_exp_objs":"projects"}.items():
             entries = []
-            for item in result[src]:
+            for idx, item in enumerate(result[src]):
                 mapped = {("start" if k=="start_date" else "end" if k=="end_date" else k): v
                           for k,v in item.items() if k != "quote"}
-                if dst == "job_exp_objs":
+                if (src, idx) in inverted:
+                    mapped["start"] = None
+                    mapped["end"] = None
+                    if dst == "job_exp_objs":
+                        mapped.pop("ongoing", None)
+                elif dst == "job_exp_objs":
                     end_val = (mapped.get("end") or "").strip().casefold() if isinstance(mapped.get("end"), str) else ""
                     qr = extract_date_ranges(item.get("quote") or "")
                     if end_val in _PRESENT_WORDS or (not end_val and any(t == "PRESENT" for _, t in qr)):
@@ -421,7 +418,6 @@ class Pipeline:
             facts.update(summarize_education(education))
         facts["skills_objs"] = [{"skill_name":item["value"]} for item in result["skills"]]
         facts["cert_objs"] = [{"cert_name":item["value"]} for item in result["certifications"]]
-        check_date_completeness(data["text"], result)
 
         prepare(facts, datetime.now(timezone.utc).replace(tzinfo=None))
         return facts
