@@ -125,10 +125,29 @@ def identity_from_text(text, subject=None, filename=None):
     result = {}
     for key, labels in {"name": "姓名", "phone": "手机号码|手机号|手机|联系电话|电话",
                         "email": "电子邮箱|邮箱|email"}.items():
-        matches = set(re.findall(r"(?im)^\s*(?:" + labels + r")\s*[:：]\s*([^\r\n]+)", text))
-        if len(matches) > 1:
+        raw_matches = re.findall(r"(?im)^\s*(?:" + labels + r")\s*[:：]\s*([^\r\n]+)", text)
+        norm_values = {}
+        for raw in raw_matches:
+            seg = re.split(r"\s*[|｜]\s*|\t+", raw.strip(), maxsplit=1)[0].strip()
+            if not seg:
+                continue
+            if key == "phone":
+                pm = _PHONE_FALLBACK_RE.search(seg)
+                val = re.sub(r"[\s-]", "", pm.group(0)) if pm else contacts({"phone": seg})[1]
+                if val:
+                    norm_values[val] = val
+            elif key == "email":
+                em = _EMAIL_FALLBACK_RE.search(seg)
+                val = em.group(0).lower() if em else contacts({"email": seg})[2]
+                if val:
+                    norm_values[val] = val
+            else:
+                val = contacts({"name": seg})[0]
+                if val:
+                    norm_values[val] = seg
+        if len(norm_values) > 1:
             raise ReviewRequired("IDENTITY_AMBIGUOUS")
-        result[key] = next(iter(matches), None)
+        result[key] = next(iter(norm_values.values()), None)
     if not result.get("phone"):
         phones = {re.sub(r"[\s-]", "", m) for m in _PHONE_FALLBACK_RE.findall(text)}
         if len(phones) == 1:

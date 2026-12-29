@@ -481,6 +481,13 @@ def test_mineru_markdown_and_table_normalization():
     with pytest.raises(extract.ExtractionContractError, match="QUOTE_NOT_IN_SOURCE"):
         extract._quote("编造大学", raw_table, "education")
 
+    raw_img = "2017.06 - 2019.06\n甲样例生物科技有限公司\n![](images/abc123.jpg)\n实验技术员 | 肿瘤IVD"
+    norm_img = normalize_mineru_markdown(raw_img)
+    assert "![](images/" not in norm_img
+    assert "甲样例生物科技有限公司" in norm_img
+    assert "实验技术员 | 肿瘤IVD" in norm_img
+    extract._quote("甲样例生物科技有限公司 实验技术员 | 肿瘤IVD", norm_img, "work_experiences")
+
 
 def test_fragmented_education_summary():
     from rn.resume_intake.processing import summarize_education
@@ -498,3 +505,32 @@ def test_fragmented_education_summary():
         "grad_time": "2026年12月",
     }
     assert summarize_education([]) == {"degree": None, "college": None, "major": None, "grad_time": None}
+
+
+def test_identity_from_text_deduplicates_and_detects_real_conflict():
+    from rn.resume_intake.db.facts import ReviewRequired
+    from rn.resume_intake.processing import identity_from_text
+
+    # Same phone/email formatted differently or with trailing pipe metadata -> single identity
+    dup_text = (
+        "姓名：张三\n"
+        "电话：138 1234 5678 | 邮箱：ZhangSan@Example.COM | 现居城市：杭州\n"
+        "手机：138-1234-5678\n"
+        "邮箱：zhangsan@example.com\n"
+        "姓名：张三 | 杭州\n"
+    )
+    assert identity_from_text(dup_text) == {
+        "name": "张三",
+        "phone": "13812345678",
+        "email": "zhangsan@example.com",
+    }
+
+    # Truly distinct phone numbers -> IDENTITY_AMBIGUOUS
+    conflict_phone = "电话：13812345678\n联系电话：13987654321\n"
+    with pytest.raises(ReviewRequired, match="IDENTITY_AMBIGUOUS"):
+        identity_from_text(conflict_phone)
+
+    # Truly distinct emails -> IDENTITY_AMBIGUOUS
+    conflict_email = "邮箱：a@example.com\n电子邮箱：b@example.com\n"
+    with pytest.raises(ReviewRequired, match="IDENTITY_AMBIGUOUS"):
+        identity_from_text(conflict_email)

@@ -108,6 +108,7 @@ def _url(value, *, upload):
 
 
 _MD_ESCAPE_RE = re.compile(r"\\([_\-*#.|\[\]()+&/~])")
+_MD_MINERU_IMG_RE = re.compile(r"!\[[^\]]*\]\(images/[^\)]+\)")
 _HTML_TABLE_RE = re.compile(r"<table\b[^>]*>(.*?)</table>", re.IGNORECASE | re.DOTALL)
 _HTML_TR_RE = re.compile(r"<tr\b[^>]*>(.*?)</tr>", re.IGNORECASE | re.DOTALL)
 _HTML_CELL_RE = re.compile(r"<(?:td|th)\b[^>]*>(.*?)</(?:td|th)>", re.IGNORECASE | re.DOTALL)
@@ -135,6 +136,7 @@ def normalize_mineru_markdown(text: str) -> str:
 
     text = _HTML_TABLE_RE.sub(_convert_table, text)
     text = _MD_ESCAPE_RE.sub(r"\1", text)
+    text = _MD_MINERU_IMG_RE.sub("", text)
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()
 
