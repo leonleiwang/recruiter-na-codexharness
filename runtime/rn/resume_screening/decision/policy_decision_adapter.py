@@ -300,7 +300,7 @@ def decide_from_policy_report(
                 tag_status = "partial"
             else:
                 tag_status = "unknown"
-            tag_statuses.append({"name": name, "status": tag_status})
+            tag_statuses.append({"name": name, "status": tag_status, "evidence": quote, "reason": reason})
 
         if dimension != "trait" and "resume" in methods:
             if not is_hard and level == "must" and _is_confirmed_contradiction(row):

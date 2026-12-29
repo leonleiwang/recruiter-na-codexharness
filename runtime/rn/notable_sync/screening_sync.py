@@ -1,25 +1,15 @@
 """Write complete screening recommendation results to DingTalk Notable."""
 from __future__ import annotations
 
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 import os
 import threading
 from typing import Any, Callable
 
 from rn.hiring_workflow_v5 import _hard_condition_line
 
-
-def _renderer_helpers():
-    from rn.agent.renderer import (
-        _format_tag_status_line,
-        _merge_interview_focus,
-        clean_display_text,
-        display_candidate_name,
-    )
-    return _format_tag_status_line, _merge_interview_focus, clean_display_text, display_candidate_name
-
-SCREENING_RESULT_SHEET_NAME = "筛选推荐记录表"
-SCREENING_RESULT_COLUMNS = (
+SCREENING_RESULT_SHEET_NAME = "筛选推荐结果表"
+SCREENING_RESULT_PREFIX_COLUMNS = (
     "需求编号",
     "筛选时间",
     "岗位名称",
@@ -30,16 +20,27 @@ SCREENING_RESULT_COLUMNS = (
     "简历ID",
     "基础背景",
     "硬门槛情况",
+    "硬门槛简历引文",
     "判据匹配概览",
-    "全部判据匹配明细",
-    "简历原文依据",
-    "面试重点",
-    "未通过原因",
-    "简历表链接",
 )
+SCREENING_RESULT_SUFFIX_COLUMNS = (
+    ("面试重点", "text"),
+    ("未通过原因", "text"),
+    ("简历表链接", "url"),
+)
+RESUME_LINK_COLUMN = "简历表链接"
 
 _SHANGHAI = timezone(timedelta(hours=8))
 _MAX_CELL_LEN = 2500
+
+
+def _renderer_helpers():
+    from rn.agent.renderer import (
+        _merge_interview_focus,
+        clean_display_text,
+        display_candidate_name,
+    )
+    return _merge_interview_focus, clean_display_text, display_candidate_name
 
 
 def _clip_cell(text: str, limit: int = _MAX_CELL_LEN) -> str:
@@ -50,7 +51,7 @@ def _clip_cell(text: str, limit: int = _MAX_CELL_LEN) -> str:
 
 
 def _format_background(item: dict[str, Any]) -> str:
-    _, _, clean_display_text, _ = _renderer_helpers()
+    _, clean_display_text, _ = _renderer_helpers()
     summary = item.get("summary") or item.get("candidate_summary") or {}
     if not isinstance(summary, dict):
         return ""
@@ -63,7 +64,7 @@ def _format_background(item: dict[str, Any]) -> str:
 
 
 def _format_fail_reasons(item: dict[str, Any]) -> str:
-    _, _, clean_display_text, _ = _renderer_helpers()
+    _, clean_display_text, _ = _renderer_helpers()
     lines: list[str] = []
     for raw in (item.get("fail_reasons") or []):
         if isinstance(raw, dict):
@@ -86,34 +87,6 @@ def _format_fail_reasons(item: dict[str, Any]) -> str:
     return _clip_cell("\n".join(lines))
 
 
-def _format_evidence_quotes(item: dict[str, Any]) -> str:
-    _, _, clean_display_text, _ = _renderer_helpers()
-    lines: list[str] = []
-    for raw in (item.get("recommendation_reasons") or []):
-        if isinstance(raw, dict):
-            crit = clean_display_text(raw.get("criterion") or raw.get("item") or "")
-            ev = clean_display_text(raw.get("evidence") or raw.get("quote") or raw.get("reason") or "")
-            if crit and ev:
-                lines.append(f"{crit}：{ev}")
-            elif crit or ev:
-                lines.append(crit or ev)
-        else:
-            ev = clean_display_text(raw)
-            if ev:
-                lines.append(ev)
-    return _clip_cell("\n".join(lines))
-
-
-def _format_tag_details(item: dict[str, Any]) -> str:
-    _format_tag_status_line, _, _, _ = _renderer_helpers()
-    lines = [
-        line
-        for entry in (item.get("tag_statuses") or [])
-        if isinstance(entry, dict) and (line := _format_tag_status_line(entry))
-    ]
-    return _clip_cell("\n".join(lines))
-
-
 def _format_tag_overview(item: dict[str, Any]) -> str:
     applicable = int(item.get("applicable_tag_count") or 0)
     if applicable <= 0:
@@ -123,13 +96,98 @@ def _format_tag_overview(item: dict[str, Any]) -> str:
 
 
 def _format_hard_conditions(item: dict[str, Any], *, rejected: bool = False) -> str:
-    _, _, clean_display_text, _ = _renderer_helpers()
-    line = clean_display_text(_hard_condition_line(item) or "")
+    _, clean_display_text, _ = _renderer_helpers()
+    hard_summary = item.get("hard_check_summary") or {}
+    items = hard_summary.get("items") or []
+    if items:
+        lines: list[str] = []
+        for entry in items:
+            if not isinstance(entry, dict):
+                continue
+            label = clean_display_text(entry.get("name") or entry.get("label") or entry.get("criterion_id") or "")
+            status = str(entry.get("status") or "unknown").strip()
+            if not label:
+                continue
+            if status in {"pass", "satisfied"}:
+                lines.append(f"· {label} ✅")
+            elif status in {"fail", "not_satisfied"}:
+                lines.append(f"· {label} ❌")
+            else:
+                lines.append(f"· {label} ⚠️（待核实）")
+        if lines:
+            return _clip_cell("\n".join(lines))
+    line = clean_display_text(_hard_condition_line(hard_summary) or "")
+    line = line.replace("**硬性条件：**", "").strip()
     if line:
         return _clip_cell(line)
     if rejected:
         return _format_fail_reasons(item)
     return ""
+
+
+def _format_hard_evidence(item: dict[str, Any]) -> str:
+    _, clean_display_text, _ = _renderer_helpers()
+    hard_summary = item.get("hard_check_summary") or {}
+    lines: list[str] = []
+    for entry in (hard_summary.get("items") or []):
+        if not isinstance(entry, dict):
+            continue
+        label = clean_display_text(entry.get("name") or entry.get("label") or entry.get("criterion_id") or "")
+        ev = clean_display_text(entry.get("evidence") or "")
+        reason = clean_display_text(entry.get("reason") or "")
+        if not label:
+            continue
+        if ev:
+            lines.append(f"{label}：{ev}")
+        elif reason:
+            lines.append(f"{label}（{reason}）")
+    if not lines and (item.get("fail_reasons") or []):
+        for raw in (item.get("fail_reasons") or []):
+            if isinstance(raw, dict):
+                label = clean_display_text(raw.get("criterion") or raw.get("item") or "")
+                ev = clean_display_text(raw.get("evidence") or raw.get("reason") or "")
+                if label and ev:
+                    lines.append(f"{label}：{ev}")
+    return _clip_cell("\n".join(lines))
+
+
+def _format_criterion_cell(entry: dict[str, Any]) -> str:
+    _, clean_display_text, _ = _renderer_helpers()
+    status = str(entry.get("status") or "unknown").strip()
+    if status == "matched":
+        head = "✅ 满足"
+    elif status == "partial":
+        head = "⚠️ 部分匹配"
+    elif status == "not_satisfied":
+        head = "❌ 不满足"
+    else:
+        head = "❓ 简历未提及"
+    ev = clean_display_text(entry.get("evidence") or "")
+    reason = clean_display_text(entry.get("reason") or "")
+    if ev:
+        return _clip_cell(f"{head}\n引文：{ev}")
+    if reason:
+        return _clip_cell(f"{head}\n说明：{reason}")
+    return head
+
+
+def collect_criterion_columns(result: dict[str, Any]) -> list[str]:
+    """Collect ordered unique criterion column names across all evaluated candidates."""
+    _, clean_display_text, _ = _renderer_helpers()
+    seen: set[str] = set()
+    columns: list[str] = []
+    for bucket in (result.get("recommendations") or [], result.get("rejected_candidates") or []):
+        for item in bucket:
+            if not isinstance(item, dict):
+                continue
+            for entry in (item.get("tag_statuses") or []):
+                if not isinstance(entry, dict):
+                    continue
+                name = clean_display_text(entry.get("name") or "")
+                if name and name not in seen:
+                    seen.add(name)
+                    columns.append(name)
+    return columns
 
 
 def _build_record_fields(
@@ -139,10 +197,11 @@ def _build_record_fields(
     order_label: str,
     conclusion: str,
     screened_at: str,
+    criterion_columns: list[str],
     rejected: bool = False,
     notable_links: Any | None = None,
-) -> dict[str, str]:
-    _, _merge_interview_focus, clean_display_text, display_candidate_name = _renderer_helpers()
+) -> dict[str, Any]:
+    _merge_interview_focus, clean_display_text, display_candidate_name = _renderer_helpers()
     req_id = str(request.get("request_id") or "")
     position_title = clean_display_text(request.get("position_title") or "")
     owner = str(request.get("owner_staff_id") or "")
@@ -153,10 +212,16 @@ def _build_record_fields(
         item.get("interview_focus") or [],
         limit=5,
     )
-    link_url = ""
-    if notable_links is not None and getattr(notable_links, "enabled", False):
-        link_url = str(notable_links.url_for(item) or "")
-    return {
+
+    tag_map: dict[str, dict[str, Any]] = {}
+    for entry in (item.get("tag_statuses") or []):
+        if not isinstance(entry, dict):
+            continue
+        name = clean_display_text(entry.get("name") or "")
+        if name and name not in tag_map:
+            tag_map[name] = entry
+
+    fields: dict[str, Any] = {
         "需求编号": req_id,
         "筛选时间": screened_at,
         "岗位名称": position_title,
@@ -167,13 +232,20 @@ def _build_record_fields(
         "简历ID": resume_id,
         "基础背景": _format_background(item),
         "硬门槛情况": _format_hard_conditions(item, rejected=rejected),
+        "硬门槛简历引文": _format_hard_evidence(item),
         "判据匹配概览": _format_tag_overview(item),
-        "全部判据匹配明细": _format_tag_details(item),
-        "简历原文依据": _format_evidence_quotes(item),
-        "面试重点": _clip_cell("\n".join(interview_lines)),
-        "未通过原因": fail_text,
-        "简历表链接": link_url,
     }
+    for col in criterion_columns:
+        entry = tag_map.get(col)
+        fields[col] = _format_criterion_cell(entry) if entry is not None else ""
+    fields["面试重点"] = _clip_cell("\n".join(interview_lines))
+    fields["未通过原因"] = fail_text
+
+    if notable_links is not None and getattr(notable_links, "enabled", False):
+        link_url = str(notable_links.url_for(item) or "").strip()
+        if link_url:
+            fields[RESUME_LINK_COLUMN] = {"link": link_url, "text": "查看简历"}
+    return fields
 
 
 def build_screening_result_records(
@@ -182,10 +254,11 @@ def build_screening_result_records(
     *,
     screened_at: str | None = None,
     notable_links: Any | None = None,
-) -> list[dict[str, str]]:
-    """Convert one completed screening result into flat Notable rows (pass + fail)."""
+) -> tuple[list[str], list[dict[str, Any]]]:
+    """Convert one completed screening result into ordered columns and Notable rows."""
     ts = screened_at or datetime.now(_SHANGHAI).strftime("%Y-%m-%d %H:%M:%S")
-    records: list[dict[str, str]] = []
+    criterion_columns = collect_criterion_columns(result)
+    records: list[dict[str, Any]] = []
     for idx, item in enumerate(result.get("recommendations") or [], 1):
         readiness = str(item.get("readiness") or "ready")
         conclusion = "✅ 直接推荐" if readiness == "ready" else "⚠️ 待核实推荐"
@@ -197,6 +270,7 @@ def build_screening_result_records(
                 order_label=order_label,
                 conclusion=conclusion,
                 screened_at=ts,
+                criterion_columns=criterion_columns,
                 rejected=False,
                 notable_links=notable_links,
             )
@@ -209,15 +283,16 @@ def build_screening_result_records(
                 order_label=f"未通过-{idx}",
                 conclusion="❌ 硬门槛未通过",
                 screened_at=ts,
+                criterion_columns=criterion_columns,
                 rejected=True,
                 notable_links=notable_links,
             )
         )
-    return records
+    return criterion_columns, records
 
 
 class ScreeningNotableWriter:
-    """Append complete screening results to the fixed 「筛选推荐记录表」 sheet."""
+    """Append complete screening results to the fixed 「筛选推荐结果表」 sheet."""
 
     def __init__(
         self,
@@ -257,14 +332,21 @@ class ScreeningNotableWriter:
             client_factory = _make_client
         return cls(base_id, client_factory=client_factory)
 
-    def _ensure_sheet_and_fields(self, client: Any) -> str:
+    def _desired_field_defs(self, criterion_columns: list[str]) -> list[tuple[str, str]]:
+        defs = [(col, "text") for col in SCREENING_RESULT_PREFIX_COLUMNS]
+        defs.extend((col, "text") for col in criterion_columns)
+        defs.extend(SCREENING_RESULT_SUFFIX_COLUMNS)
+        return defs
+
+    def _ensure_sheet_and_fields(self, client: Any, criterion_columns: list[str]) -> str:
+        desired = self._desired_field_defs(criterion_columns)
         sheets = client.list_sheets()
         target = next(
             (s for s in sheets if str(s.get("name") or "").strip() == self.sheet_name),
             None,
         )
         if target is None:
-            field_defs = [{"name": col, "type": "text", "property": {}} for col in SCREENING_RESULT_COLUMNS]
+            field_defs = [{"name": col, "type": ftype, "property": {}} for col, ftype in desired]
             created = client.create_sheet(self.sheet_name, field_defs)
             sheet_id = str(created.get("id") or created.get("sheetId") or "").strip()
             if not sheet_id:
@@ -283,9 +365,9 @@ class ScreeningNotableWriter:
             str(f.get("name") or "").strip()
             for f in client.list_fields(sheet_id)
         }
-        for col in SCREENING_RESULT_COLUMNS:
+        for col, ftype in desired:
             if col not in existing_fields:
-                client.create_field(sheet_id, col, field_type="text")
+                client.create_field(sheet_id, col, field_type=ftype)
         return sheet_id
 
     def write_screening_result(
@@ -297,11 +379,13 @@ class ScreeningNotableWriter:
     ) -> dict[str, Any]:
         if not self.enabled or self._client_factory is None:
             return {"written": 0, "sheet_name": self.sheet_name, "sheet_id": ""}
-        records = build_screening_result_records(request, result, notable_links=notable_links)
+        criterion_columns, records = build_screening_result_records(
+            request, result, notable_links=notable_links
+        )
         if not records:
             return {"written": 0, "sheet_name": self.sheet_name, "sheet_id": ""}
         with self._lock:
             client = self._client_factory()
-            sheet_id = self._ensure_sheet_and_fields(client)
+            sheet_id = self._ensure_sheet_and_fields(client, criterion_columns)
             written = client.create_records(sheet_id, [{"fields": row} for row in records])
         return {"written": int(written), "sheet_name": self.sheet_name, "sheet_id": sheet_id}

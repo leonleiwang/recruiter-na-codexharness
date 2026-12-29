@@ -699,8 +699,10 @@ def test_notable_resume_link_resolver_handles_errors_gracefully() -> None:
 
 def test_screening_notable_writer_creates_sheet_and_writes_all_candidates() -> None:
     from rn.notable_sync.screening_sync import (
-        SCREENING_RESULT_COLUMNS,
+        RESUME_LINK_COLUMN,
+        SCREENING_RESULT_PREFIX_COLUMNS,
         SCREENING_RESULT_SHEET_NAME,
+        SCREENING_RESULT_SUFFIX_COLUMNS,
         ScreeningNotableWriter,
     )
 
@@ -748,12 +750,13 @@ def test_screening_notable_writer_creates_sheet_and_writes_all_candidates() -> N
                 "matched_tag_count": 2,
                 "applicable_tag_count": 3,
                 "tag_statuses": [
-                    {"name": "社保公积金", "status": "matched"},
-                    {"name": "SOP梳理", "status": "partial"},
-                    {"name": "人力分析", "status": "unknown"},
+                    {"name": "社保公积金", "status": "matched", "evidence": "负责五省社保缴纳", "reason": ""},
+                    {"name": "SOP梳理", "status": "partial", "evidence": "参与过制度修订", "reason": ""},
+                    {"name": "人力分析", "status": "unknown", "evidence": "", "reason": "未提及"},
                 ],
-                "hard_check_summary": {"items": [{"label": "本科", "status": "satisfied"}]},
-                "recommendation_reasons": [{"criterion": "社保公积金", "evidence": "负责五省社保缴纳"}],
+                "hard_check_summary": {
+                    "items": [{"name": "本科及以上", "status": "pass", "evidence": "样例大学 本科"}]
+                },
                 "interview_focus": [{"item": "人力分析", "question_direction": "核实报表经验"}],
                 "summary": {"education": "本科", "school": "样例大学", "work_years": "3年"},
             },
@@ -765,8 +768,10 @@ def test_screening_notable_writer_creates_sheet_and_writes_all_candidates() -> N
                 "readiness": "needs_verification",
                 "matched_tag_count": 1,
                 "applicable_tag_count": 3,
-                "tag_statuses": [{"name": "社保公积金", "status": "matched"}],
-                "recommendation_reasons": [],
+                "tag_statuses": [{"name": "社保公积金", "status": "matched", "evidence": "处理杭州社保"}],
+                "hard_check_summary": {
+                    "items": [{"name": "本科及以上", "status": "unknown", "reason": "学历未写明"}]
+                },
                 "needs_verification": [{"item": "SSC交付", "reason": "需确认全流程经验"}],
                 "summary": {"education": "大专"},
             },
@@ -777,8 +782,11 @@ def test_screening_notable_writer_creates_sheet_and_writes_all_candidates() -> N
                 "resume_id": "103",
                 "name": "丙",
                 "decision": "fail",
+                "hard_check_summary": {
+                    "items": [{"name": "本科及以上", "status": "fail", "evidence": "中专学历"}]
+                },
                 "fail_reasons": [{"criterion": "本科及以上", "reason": "学历为中专"}],
-                "tag_statuses": [{"name": "社保公积金", "status": "not_satisfied"}],
+                "tag_statuses": [{"name": "社保公积金", "status": "not_satisfied", "evidence": "无相关经验"}],
                 "matched_tag_count": 0,
                 "applicable_tag_count": 3,
                 "summary": {"education": "中专"},
@@ -788,14 +796,31 @@ def test_screening_notable_writer_creates_sheet_and_writes_all_candidates() -> N
 
     report = writer.write_screening_result(req, result, notable_links=_FakeLinks())
     assert report == {"written": 3, "sheet_name": SCREENING_RESULT_SHEET_NAME, "sheet_id": "S_SCR"}
-    assert [f["name"] for f in state["fields"]["S_SCR"]] == list(SCREENING_RESULT_COLUMNS)
+    expected_cols = [
+        *SCREENING_RESULT_PREFIX_COLUMNS,
+        "社保公积金",
+        "SOP梳理",
+        "人力分析",
+        *[c for c, _ in SCREENING_RESULT_SUFFIX_COLUMNS],
+    ]
+    assert [f["name"] for f in state["fields"]["S_SCR"]] == expected_cols
+    link_field = next(f for f in state["fields"]["S_SCR"] if f["name"] == RESUME_LINK_COLUMN)
+    assert link_field["type"] == "url"
     assert [r["推荐顺序"] for r in state["records"]] == ["1", "2", "未通过-1"]
     assert [r["推荐结论"] for r in state["records"]] == ["✅ 直接推荐", "⚠️ 待核实推荐", "❌ 硬门槛未通过"]
-    assert "社保公积金 ✅" in state["records"][0]["全部判据匹配明细"]
-    assert "负责五省社保缴纳" in state["records"][0]["简历原文依据"]
-    assert state["records"][0]["简历表链接"].endswith("ROW_101")
+    assert "本科及以上 ✅" in state["records"][0]["硬门槛情况"]
+    assert "样例大学 本科" in state["records"][0]["硬门槛简历引文"]
+    assert "本科及以上 ⚠️（待核实）" in state["records"][1]["硬门槛情况"]
+    assert "本科及以上 ❌" in state["records"][2]["硬门槛情况"]
+    assert "负责五省社保缴纳" in state["records"][0]["社保公积金"]
+    assert "⚠️ 部分匹配" in state["records"][0]["SOP梳理"]
+    assert "❓ 简历未提及" in state["records"][0]["人力分析"]
+    assert state["records"][0][RESUME_LINK_COLUMN] == {
+        "link": "https://alidocs.dingtalk.com/notable/record?rowId=ROW_101",
+        "text": "查看简历",
+    }
     assert "学历为中专" in state["records"][2]["未通过原因"]
-    assert "社保公积金 ❌" in state["records"][2]["全部判据匹配明细"]
+    assert "❌ 不满足" in state["records"][2]["社保公积金"]
 
 
 def test_start_screening_writes_notable_and_swallows_errors(tmp_path: Path) -> None:
