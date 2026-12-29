@@ -823,6 +823,49 @@ def test_screening_notable_writer_creates_sheet_and_writes_all_candidates() -> N
     assert "❌ 不满足" in state["records"][2]["社保公积金"]
 
 
+def test_screening_notable_writer_url_string_retry_fallback() -> None:
+    from rn.notable_sync.client import NotableApiError
+    from rn.notable_sync.screening_sync import RESUME_LINK_COLUMN, ScreeningNotableWriter
+
+    saved: list[dict[str, Any]] = []
+    attempts = {"count": 0}
+
+    class _StrictUrlStringClient:
+        def list_sheets(self):
+            return [{"id": "S_SCR", "name": "筛选推荐结果表"}]
+
+        def list_fields(self, sheet_id):
+            return [{"name": RESUME_LINK_COLUMN, "type": "url"}]
+
+        def create_field(self, sheet_id, name, field_type="text"):
+            return {"name": name, "type": field_type}
+
+        def create_records(self, sheet_id, records, *, batch_size=100):
+            attempts["count"] += 1
+            for rec in records:
+                val = rec["fields"].get(RESUME_LINK_COLUMN)
+                if isinstance(val, dict):
+                    raise NotableApiError("NOTABLE_MCP_TOOL_ERROR:create_records:INVALID_URL")
+            saved.extend(rec["fields"] for rec in records)
+            return len(records)
+
+    class _FakeLinks:
+        enabled = True
+
+        def url_for(self, candidate):
+            return "https://alidocs.dingtalk.com/notable/record?rowId=ROW_1"
+
+    writer = ScreeningNotableWriter("base123", client_factory=lambda: _StrictUrlStringClient())
+    report = writer.write_screening_result(
+        {"request_id": "REQ-2", "position_title": "HRSSC专员", "owner_staff_id": "dingtalk:alice"},
+        {"recommendations": [{"candidate_id": "C1", "name": "甲", "readiness": "ready"}]},
+        notable_links=_FakeLinks(),
+    )
+    assert attempts["count"] == 2
+    assert report["written"] == 1
+    assert saved[0][RESUME_LINK_COLUMN] == "https://alidocs.dingtalk.com/notable/record?rowId=ROW_1"
+
+
 def test_start_screening_writes_notable_and_swallows_errors(tmp_path: Path) -> None:
     from rn.agent.tools import RecruiterToolKit
     from rn.hiring_requests import HiringRequestRepository

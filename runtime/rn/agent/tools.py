@@ -572,7 +572,7 @@ class RecruiterToolKit:
                 flush=True,
             )
         except Exception as exc:
-            _diagnose("notable_screening_write_failed", request=request.get("request_id"), error=type(exc).__name__)
+            _diagnose("notable_screening_write_failed", request=request.get("request_id"), error=f"{type(exc).__name__}:{exc}")
 
     def _active_positions(self) -> list[dict[str, Any]]:
         if self.intake_source is None or not hasattr(self.intake_source, "store"):

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 import os
+import sys
 import threading
 from typing import Any, Callable
 
@@ -338,7 +339,7 @@ class ScreeningNotableWriter:
         defs.extend(SCREENING_RESULT_SUFFIX_COLUMNS)
         return defs
 
-    def _ensure_sheet_and_fields(self, client: Any, criterion_columns: list[str]) -> str:
+    def _ensure_sheet_and_fields(self, client: Any, criterion_columns: list[str]) -> tuple[str, str]:
         desired = self._desired_field_defs(criterion_columns)
         sheets = client.list_sheets()
         target = next(
@@ -346,8 +347,12 @@ class ScreeningNotableWriter:
             None,
         )
         if target is None:
-            field_defs = [{"name": col, "type": ftype, "property": {}} for col, ftype in desired]
-            created = client.create_sheet(self.sheet_name, field_defs)
+            text_defs = [
+                {"name": col, "type": "text", "property": {}}
+                for col, ftype in desired
+                if col != RESUME_LINK_COLUMN
+            ]
+            created = client.create_sheet(self.sheet_name, text_defs)
             sheet_id = str(created.get("id") or created.get("sheetId") or "").strip()
             if not sheet_id:
                 sheets = client.list_sheets()
@@ -358,17 +363,58 @@ class ScreeningNotableWriter:
                 sheet_id = str((target or {}).get("id") or "").strip()
             if not sheet_id:
                 raise RuntimeError(f"NOTABLE_SHEET_ID_MISSING:{self.sheet_name}")
-            return sheet_id
+            link_type = "url"
+            try:
+                client.create_field(sheet_id, RESUME_LINK_COLUMN, field_type="url")
+            except Exception as exc:
+                print(
+                    f"[notable-screening-sync] url_field_fallback err={type(exc).__name__}:{exc}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                client.create_field(sheet_id, RESUME_LINK_COLUMN, field_type="text")
+                link_type = "text"
+            return sheet_id, link_type
 
         sheet_id = str(target.get("id") or "").strip()
-        existing_fields = {
-            str(f.get("name") or "").strip()
-            for f in client.list_fields(sheet_id)
+        field_list = list(client.list_fields(sheet_id))
+        field_types = {
+            str(f.get("name") or "").strip(): str(f.get("type") or "text").strip().lower()
+            for f in field_list
         }
         for col, ftype in desired:
-            if col not in existing_fields:
-                client.create_field(sheet_id, col, field_type=ftype)
-        return sheet_id
+            if col not in field_types:
+                if col == RESUME_LINK_COLUMN and ftype == "url":
+                    try:
+                        client.create_field(sheet_id, col, field_type="url")
+                        field_types[col] = "url"
+                    except Exception as exc:
+                        print(
+                            f"[notable-screening-sync] url_field_fallback err={type(exc).__name__}:{exc}",
+                            file=sys.stderr,
+                            flush=True,
+                        )
+                        client.create_field(sheet_id, col, field_type="text")
+                        field_types[col] = "text"
+                else:
+                    client.create_field(sheet_id, col, field_type=ftype)
+                    field_types[col] = ftype
+        return sheet_id, field_types.get(RESUME_LINK_COLUMN, "text")
+
+    @staticmethod
+    def _coerce_link_records(records: list[dict[str, Any]], *, as_text: bool) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for row in records:
+            copied = dict(row)
+            val = copied.get(RESUME_LINK_COLUMN)
+            if isinstance(val, dict) and as_text:
+                link = str(val.get("link") or "").strip()
+                if link:
+                    copied[RESUME_LINK_COLUMN] = link
+                else:
+                    copied.pop(RESUME_LINK_COLUMN, None)
+            out.append({"fields": copied})
+        return out
 
     def write_screening_result(
         self,
@@ -386,6 +432,17 @@ class ScreeningNotableWriter:
             return {"written": 0, "sheet_name": self.sheet_name, "sheet_id": ""}
         with self._lock:
             client = self._client_factory()
-            sheet_id = self._ensure_sheet_and_fields(client, criterion_columns)
-            written = client.create_records(sheet_id, [{"fields": row} for row in records])
+            sheet_id, link_type = self._ensure_sheet_and_fields(client, criterion_columns)
+            if link_type in {"url", "link"}:
+                try:
+                    written = client.create_records(sheet_id, self._coerce_link_records(records, as_text=False))
+                except Exception as exc:
+                    print(
+                        f"[notable-screening-sync] url_cell_fallback err={type(exc).__name__}:{exc}",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                    written = client.create_records(sheet_id, self._coerce_link_records(records, as_text=True))
+            else:
+                written = client.create_records(sheet_id, self._coerce_link_records(records, as_text=True))
         return {"written": int(written), "sheet_name": self.sheet_name, "sheet_id": sheet_id}
