@@ -287,19 +287,30 @@ def render_candidate_batch(
         else ""
     )
 
+    tier_labels = {"T1": "第一梯队（优先推荐）", "T2": "第二梯队（达标备选）", "T3": "特例潜力"}
+    tier_emojis = {"T1": "🏆", "T2": "👍", "T3": "💡"}
+    numerals = "①②③④⑤⑥⑦⑧⑨⑩"
+
     if not batch and pending:
         blocks.append(notice)
         return "\n\n".join(blocks)
     if not batch:
+        if active_tier_view and active_tier_view.get("empty_tier"):
+            cur_tier = str(active_tier_view.get("tier") or "").upper()
+            empty_lines = [
+                f"当前岗位「{position_title}」本轮暂无「{tier_labels.get(cur_tier, cur_tier)}」候选人。"
+            ]
+            map_block = _tier_map_block(summary, cur_tier)
+            if map_block:
+                empty_lines.append(map_block)
+            empty_lines.append("可回复「看优先推荐」「看达标备选」「看特例潜力」或「换一批」查看其他梯队。")
+            blocks.append("\n\n".join(empty_lines))
+            return "\n\n".join(blocks)
         blocks.append(
             "当前简历库中与这个招聘需求相关、且尚未推荐过的候选人已经全部推荐完了。"
             "该需求已进入 **等待 HR 寻源** 状态；后续有新简历进入后可以继续推荐。"
         )
         return "\n\n".join(blocks)
-
-    tier_labels = {"T1": "第一梯队（优先推荐）", "T2": "第二梯队（达标备选）", "T3": "特例潜力"}
-    tier_emojis = {"T1": "🏆", "T2": "👍", "T3": "💡"}
-    numerals = "①②③④⑤⑥⑦⑧⑨⑩"
 
     if active_tier_view:
         cur_tier = str(active_tier_view.get("tier") or "T1").upper()

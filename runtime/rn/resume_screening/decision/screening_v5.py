@@ -423,8 +423,12 @@ class HiringDecisionScreeningService:
         # expensive semantic-evidence queue for this turn.
         if pool_limit:
             self.pool_limit = max(1, int(pool_limit))
-        elif intake_source is not None and not (os.environ.get("RECRUITER_SCREEN_POOL_LIMIT") or "").strip():
-            self.pool_limit = 30
+        elif intake_source is not None:
+            intake_env = (os.environ.get("RECRUITER_INTAKE_POOL_LIMIT") or "").strip()
+            if intake_env:
+                self.pool_limit = _positive_int_env("RECRUITER_INTAKE_POOL_LIMIT", 30)
+            else:
+                self.pool_limit = max(30, _positive_int_env("RECRUITER_SCREEN_POOL_LIMIT", 30))
         else:
             self.pool_limit = _positive_int_env("RECRUITER_SCREEN_POOL_LIMIT", 12)
         keyword_slots = int(os.environ.get("RECRUITER_SCREEN_KEYWORD_SLOTS") or "2") if keyword_slots is None else keyword_slots
@@ -899,6 +903,12 @@ class HiringDecisionScreeningService:
             position_title=str(request.get("position_title") or ""),
             llm_refine=tier_llm_enabled,
         )
+        _tier_rank = {"T1": 0, "T2": 1, "T3": 2}
+        recommendations.sort(
+            key=lambda item: _tier_rank.get(str(item.get("final_tier") or "T2").upper(), 3)
+        )
+        for idx, item in enumerate(recommendations, 1):
+            item["recommendation_order"] = idx
         screening_elapsed_ms = round((time.perf_counter() - screening_started) * 1000, 3)
         performance = {
             "worker_count": min(workers, len(pool)) if pool else 0,

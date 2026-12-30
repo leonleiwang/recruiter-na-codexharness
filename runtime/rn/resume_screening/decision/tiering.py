@@ -30,7 +30,7 @@ TIER_BADGES: dict[str, str] = {
     "T3": "💡 特例潜力",
     "REJECTED": "❌ 硬门槛未通过",
 }
-_COUNTED_DIMENSIONS = {"capability", "experience", "qualification", "other"}
+_COUNTED_DIMENSIONS = {"capability", "experience"}
 
 _LLM_REFINE_TASK = (
     "你是招聘横向分档复核助手。下面是同一岗位的匿名候选人（C01/C02…），已按硬性/必选判据完成了基础分档（T1/T2）。\n"
@@ -90,10 +90,14 @@ def _estimate_total_must(
     policy_snapshot: dict[str, Any] | None,
 ) -> int:
     if isinstance(policy_snapshot, dict) and isinstance(policy_snapshot.get("criteria"), list):
-        hard_ids = set(policy_snapshot.get("hard_filter_ids") or []) | set(policy_snapshot.get("red_line_ids") or [])
+        hard_ids = set(policy_snapshot.get("hard_filter_ids") or [])
+        red_ids = set(policy_snapshot.get("red_line_ids") or [])
         count = 0
         for crit in policy_snapshot["criteria"]:
             if not isinstance(crit, dict):
+                continue
+            cid = str(crit.get("criterion_id") or "")
+            if cid in red_ids:
                 continue
             dim = str(crit.get("dimension") or "").strip().lower()
             if dim not in _COUNTED_DIMENSIONS:
@@ -101,7 +105,6 @@ def _estimate_total_must(
             methods = crit.get("verification_methods")
             if methods is not None and "resume" not in methods:
                 continue
-            cid = str(crit.get("criterion_id") or "")
             level = str(crit.get("level") or "").strip().lower()
             if level == "must" or cid in hard_ids:
                 count += 1

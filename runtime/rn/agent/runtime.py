@@ -60,22 +60,26 @@ def _diagnose(event: str, **fields: Any) -> None:
 
 
 _FAST_NEXT_COMMANDS = frozenset({"换一批", "下一批"})
+_FAST_TIER_COMMANDS = {
+    "看优先推荐": "T1",
+    "看第一梯队": "T1",
+    "查看优先推荐": "T1",
+    "查看第一梯队": "T1",
+    "看达标备选": "T2",
+    "看第二梯队": "T2",
+    "查看达标备选": "T2",
+    "查看第二梯队": "T2",
+    "看特例潜力": "T3",
+    "看第三梯队": "T3",
+    "查看特例潜力": "T3",
+    "查看第三梯队": "T3",
+}
 _FAST_SELECT_COMMANDS = {
-    "选第1个": "1",
-    "选第2个": "2",
-    "选第3个": "3",
-    "第1个": "1",
-    "第2个": "2",
-    "第3个": "3",
-    "选第一个": "1",
-    "选第二个": "2",
-    "选第三个": "3",
-    "第一个": "1",
-    "第二个": "2",
-    "第三个": "3",
-    "选1": "1",
-    "选2": "2",
-    "选3": "3",
+    **{f"选第{n}个": str(n) for n in range(1, 9)},
+    **{f"第{n}个": str(n) for n in range(1, 9)},
+    **{f"选{n}": str(n) for n in range(1, 9)},
+    **{f"选第{cn}个": str(i) for i, cn in enumerate("一二三四五六七八", 1)},
+    **{f"第{cn}个": str(i) for i, cn in enumerate("一二三四五六七八", 1)},
 }
 _FAST_REDELIVER_COMMANDS = frozenset({"补发简历", "重发简历", "重发链接", "重新发送简历"})
 _FAST_REJECTED_COMMANDS = frozenset({"未通过的人为什么没过", "查看未通过原因", "被淘汰的人为什么没过"})
@@ -128,12 +132,28 @@ def _format_live_context(requests_repo: HiringRequestRepository, owner: str) -> 
         if extras:
             lines.append(f"- 本轮额外关注项：{'；'.join(str(x) for x in extras)}")
         if summary:
-            lines.append(
-                f"- 最近筛选总览：评估 {summary.get('evaluated_count', 0)} 人 / "
-                f"直接推荐 {summary.get('ready_count', 0)} 人 / "
-                f"待核实推荐 {summary.get('needs_verification_count', 0)} 人 / "
-                f"未通过 {summary.get('reject_count', 0)} 人"
-            )
+            tier_counts = summary.get("tier_counts")
+            if summary.get("tier_mode") and isinstance(tier_counts, dict):
+                view = (active.get("request") or {}).get("last_tier_view") or {}
+                tier_desc = ""
+                if view.get("tier"):
+                    page_info = f" 第{view.get('page')}/{view.get('total_pages')}页" if int(view.get("total_pages") or 0) > 1 else ""
+                    tier_desc = f"｜当前展示：{view.get('tier')}{page_info}"
+                lines.append(
+                    f"- 最近筛选总览：评估 {summary.get('evaluated_count', 0)} 人 / "
+                    f"第一梯队(优先推荐) {int(tier_counts.get('T1') or 0)} 人 / "
+                    f"第二梯队(达标备选) {int(tier_counts.get('T2') or 0)} 人 / "
+                    f"特例潜力 {int(tier_counts.get('T3') or 0)} 人 / "
+                    f"未通过 {int(tier_counts.get('REJECTED', summary.get('reject_count', 0)) or 0)} 人"
+                    f"{tier_desc}"
+                )
+            else:
+                lines.append(
+                    f"- 最近筛选总览：评估 {summary.get('evaluated_count', 0)} 人 / "
+                    f"直接推荐 {summary.get('ready_count', 0)} 人 / "
+                    f"待核实推荐 {summary.get('needs_verification_count', 0)} 人 / "
+                    f"未通过 {summary.get('reject_count', 0)} 人"
+                )
         shown_ids = set(active.get("recommended_candidate_ids") or [])
         if shown_ids:
             rows = [r for r in (active.get("ranking") or []) if r.get("candidate_id") in shown_ids]
@@ -204,14 +224,25 @@ class RecruiterAgentWorkflow:
             return None
 
         if cmd in _FAST_NEXT_COMMANDS:
-            req = self.toolkit._resolve_target_request(owner, "")
-            if req is None or req.get("status") not in _CANDIDATE_REVIEW_STATUSES:
+            req = self.toolkit._resolve_target_request(owner, "", allow_selected=True)
+            if req is None or req.get("status") not in (_CANDIDATE_REVIEW_STATUSES | {"SELECTED"}):
                 return None
             result = self.toolkit.execute(
                 "get_next_candidates", {}, owner=owner, conversation_id=conv, side_effects=side_effects
             )
             executed_tools.append({"name": "get_next_candidates", "ok": "error" not in result})
             return str(side_effects.get("canonical_markdown") or result.get("message") or "已为你获取下一批候选人。")
+
+        target_tier = _FAST_TIER_COMMANDS.get(cmd)
+        if target_tier is not None:
+            req = self.toolkit._resolve_target_request(owner, "", allow_selected=True)
+            if req is None or req.get("status") not in (_CANDIDATE_REVIEW_STATUSES | {"WAITING_HR_SOURCING", "SELECTED"}):
+                return None
+            result = self.toolkit.execute(
+                "get_tier_candidates", {"tier": target_tier}, owner=owner, conversation_id=conv, side_effects=side_effects
+            )
+            executed_tools.append({"name": "get_tier_candidates", "ok": "error" not in result})
+            return str(side_effects.get("canonical_markdown") or result.get("message") or f"已为你切换至 {target_tier} 梯队。")
 
         ordinal = _FAST_SELECT_COMMANDS.get(cmd)
         if ordinal is not None:

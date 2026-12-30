@@ -615,6 +615,24 @@ class HiringRequestRepository:
                         chosen_tier = t
                         break
 
+            if req_tier in buckets and not buckets[req_tier]:
+                remaining_tiers = [
+                    t for t in tier_order
+                    if t != req_tier and any(str(x.get("candidate_id") or "") not in seen for x in buckets[t])
+                ]
+                return [], {
+                    "tier_mode": tier_mode,
+                    "tier": req_tier,
+                    "display_mode": "full",
+                    "page": 0,
+                    "total_pages": 0,
+                    "tier_total": 0,
+                    "empty_tier": True,
+                    "revisit": False,
+                    "has_more_in_tier": False,
+                    "remaining_tiers": remaining_tiers,
+                }
+
             if chosen_tier is None or not buckets[chosen_tier]:
                 new_status = (
                     "EVALUATION_PENDING"
@@ -659,9 +677,14 @@ class HiringRequestRepository:
 
             total_pages = (tier_total + page_size - 1) // page_size
             if revisit:
-                batch = tier_items[:page_size]
-                page_num = 1
-                shown_in_tier = len(batch)
+                prev_view = current["request"].get("last_tier_view") or {}
+                if total_pages > 1 and str(prev_view.get("tier") or "").upper() == chosen_tier:
+                    page_num = (int(prev_view.get("page") or 1) % total_pages) + 1
+                else:
+                    page_num = 1
+                start = (page_num - 1) * page_size
+                batch = tier_items[start: start + page_size]
+                shown_in_tier = start + len(batch)
             else:
                 unseen_items = [x for x in tier_items if str(x.get("candidate_id") or "") not in seen]
                 already_shown_count = tier_total - len(unseen_items)

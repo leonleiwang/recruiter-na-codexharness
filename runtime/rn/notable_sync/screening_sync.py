@@ -64,8 +64,33 @@ def _format_background(item: dict[str, Any]) -> str:
     if not isinstance(summary, dict):
         return ""
     parts: list[str] = []
-    for key in ("education", "degree", "school", "college", "major", "work_years", "work_year", "current_city", "city"):
-        val = clean_display_text(summary.get(key) or "")
+    for key in (
+        "current_position",
+        "education",
+        "degree",
+        "school",
+        "college",
+        "major",
+        "total_work_years",
+        "work_years",
+        "work_year",
+        "location",
+        "current_city",
+        "city",
+    ):
+        raw = summary.get(key)
+        if key == "total_work_years":
+            if raw in (None, "", 0, "0"):
+                continue
+            if isinstance(raw, float) and raw.is_integer():
+                raw_text = str(int(raw))
+            else:
+                raw_text = str(raw).strip()
+            if not raw_text:
+                continue
+            val = clean_display_text(raw_text if "年" in raw_text else f"{raw_text}年经验")
+        else:
+            val = clean_display_text(raw or "")
         if val and val not in parts:
             parts.append(val)
     return " | ".join(parts)
@@ -300,15 +325,26 @@ def build_screening_result_records(
     """Convert one completed screening result into ordered columns and Notable rows."""
     ts = screened_at or datetime.now(_SHANGHAI).strftime("%Y-%m-%d %H:%M:%S")
     criterion_columns, criterion_column_map = build_criterion_column_map(result)
+    recs = list(result.get("recommendations") or [])
+    has_tiers = any(
+        str(item.get("final_tier") or "").strip().upper() in {"T1", "T2", "T3"}
+        for item in recs
+        if isinstance(item, dict)
+    )
+    if has_tiers:
+        _tier_rank = {"T1": 0, "T2": 1, "T3": 2}
+        recs.sort(
+            key=lambda item: _tier_rank.get(str((item or {}).get("final_tier") or "T2").strip().upper(), 3)
+        )
     records: list[dict[str, Any]] = []
-    for idx, item in enumerate(result.get("recommendations") or [], 1):
+    for idx, item in enumerate(recs, 1):
         tier = str(item.get("final_tier") or "").strip().upper()
         if tier in TIER_BADGES:
             conclusion = TIER_BADGES[tier]
         else:
             readiness = str(item.get("readiness") or "ready")
             conclusion = "✅ 直接推荐" if readiness == "ready" else "⚠️ 待核实推荐"
-        order_label = str(item.get("recommendation_order") or idx)
+        order_label = str(idx) if has_tiers else str(item.get("recommendation_order") or idx)
         records.append(
             _build_record_fields(
                 request=request,

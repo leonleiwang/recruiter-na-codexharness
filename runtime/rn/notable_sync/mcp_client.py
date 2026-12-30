@@ -15,6 +15,21 @@ import requests
 from rn.notable_sync.client import NotableApiError, _safe_error_code
 
 _MAX_FIELDS_PER_CALL = 15
+_PRE_EXEC_RETRY_CODES = frozenset({
+    "PREPARE_CALL_TOOL_ERROR",
+    "RATE_LIMIT",
+    "TOO_MANY_REQUESTS",
+    "SERVICE_UNAVAILABLE",
+})
+_READ_ONLY_RETRY_CODES = frozenset({
+    "TIMEOUT",
+    "INTERNAL_ERROR",
+})
+_READ_ONLY_TOOLS = frozenset({
+    "get_base",
+    "get_fields",
+    "query_records",
+})
 
 
 class McpNotableClient:
@@ -96,52 +111,59 @@ class McpNotableClient:
                 payload = self._parse_rpc_payload(resp)
             except ValueError:
                 raise NotableApiError("NOTABLE_MCP_INVALID_JSON") from None
-            break
 
-        if payload is None:
-            raise last_err or NotableApiError("NOTABLE_MCP_UNKNOWN_ERROR")
+            if "error" in payload and payload["error"] is not None:
+                err_obj = payload["error"]
+                err_code = _safe_error_code(err_obj.get("code") if isinstance(err_obj, dict) else err_obj)
+                raise NotableApiError(f"NOTABLE_MCP_RPC_ERROR_{err_code or 'UNKNOWN'}")
 
-        if "error" in payload and payload["error"] is not None:
-            err_obj = payload["error"]
-            err_code = _safe_error_code(err_obj.get("code") if isinstance(err_obj, dict) else err_obj)
-            raise NotableApiError(f"NOTABLE_MCP_RPC_ERROR_{err_code or 'UNKNOWN'}")
+            result = payload.get("result")
+            if not isinstance(result, dict):
+                return {}
 
-        result = payload.get("result")
-        if not isinstance(result, dict):
-            return {}
+            sc = result.get("structuredContent")
+            if not isinstance(sc, dict):
+                sc = {}
+                content = result.get("content")
+                if isinstance(content, list) and content:
+                    first = content[0]
+                    if isinstance(first, dict) and isinstance(first.get("text"), str):
+                        try:
+                            parsed_text = json.loads(first["text"])
+                            if isinstance(parsed_text, dict):
+                                sc = parsed_text
+                        except ValueError:
+                            sc = {}
 
-        sc = result.get("structuredContent")
-        if not isinstance(sc, dict):
-            sc = {}
-            content = result.get("content")
-            if isinstance(content, list) and content:
-                first = content[0]
-                if isinstance(first, dict) and isinstance(first.get("text"), str):
-                    try:
-                        parsed_text = json.loads(first["text"])
-                        if isinstance(parsed_text, dict):
-                            sc = parsed_text
-                    except ValueError:
-                        sc = {}
+            status_val = str(sc.get("status") or "").strip().lower()
+            err_val = sc.get("error")
+            has_error_obj = bool(err_val) if not isinstance(err_val, (int, float)) else False
+            if (
+                result.get("isError")
+                or sc.get("success") is False
+                or (status_val and status_val not in {"success", "ok"})
+                or has_error_obj
+            ):
+                raw_code = sc.get("code") or sc.get("errorCode")
+                if not raw_code and isinstance(err_val, dict):
+                    raw_code = err_val.get("code") or err_val.get("errorCode")
+                code = _safe_error_code(raw_code)
+                suffix = f":{code}" if code else ""
+                err = NotableApiError(f"NOTABLE_MCP_TOOL_ERROR:{name}{suffix}")
+                code_upper = code.upper()
+                can_retry = code_upper in _PRE_EXEC_RETRY_CODES or (
+                    name in _READ_ONLY_TOOLS and code_upper in _READ_ONLY_RETRY_CODES
+                )
+                if can_retry and attempt < len(backoffs):
+                    last_err = err
+                    time.sleep(backoffs[attempt])
+                    continue
+                raise err
 
-        status_val = str(sc.get("status") or "").strip().lower()
-        err_val = sc.get("error")
-        has_error_obj = bool(err_val) if not isinstance(err_val, (int, float)) else False
-        if (
-            result.get("isError")
-            or sc.get("success") is False
-            or (status_val and status_val not in {"success", "ok"})
-            or has_error_obj
-        ):
-            raw_code = sc.get("code") or sc.get("errorCode")
-            if not raw_code and isinstance(err_val, dict):
-                raw_code = err_val.get("code") or err_val.get("errorCode")
-            code = _safe_error_code(raw_code)
-            suffix = f":{code}" if code else ""
-            raise NotableApiError(f"NOTABLE_MCP_TOOL_ERROR:{name}{suffix}")
+            data = sc.get("data")
+            return data if isinstance(data, dict) else sc
 
-        data = sc.get("data")
-        return data if isinstance(data, dict) else sc
+        raise last_err or NotableApiError("NOTABLE_MCP_UNKNOWN_ERROR")
 
     def _assert_batch_ok(self, tool_name: str, data: dict[str, Any]) -> None:
         batch_status = str(data.get("batchStatus") or "").strip().lower()

@@ -54,12 +54,18 @@ def _read_json(path: Path) -> dict[str, Any] | None:
 
 def _parse_ordinal_ref(ref: str) -> int | None:
     text = str(ref or "").strip()
-    if text in {"1", "2", "3"}:
+    if text in {"1", "2", "3", "4", "5", "6", "7", "8"}:
         return int(text) - 1
-    match = re.fullmatch(r"第\s*([1-3一二三])\s*(?:个|位|名|人)?", text)
+    circled = "①②③④⑤⑥⑦⑧"
+    if len(text) == 1 and text in circled:
+        return circled.index(text)
+    match = re.fullmatch(r"第\s*([1-8一二三四五六七八])\s*(?:个|位|名|人)?", text)
     if match:
         token = match.group(1)
-        mapping = {"1": 0, "2": 1, "3": 2, "一": 0, "二": 1, "三": 2}
+        mapping = {
+            "1": 0, "2": 1, "3": 2, "4": 3, "5": 4, "6": 5, "7": 6, "8": 7,
+            "一": 0, "二": 1, "三": 2, "四": 3, "五": 4, "六": 5, "七": 6, "八": 7,
+        }
         return mapping.get(token)
     return None
 
@@ -1181,13 +1187,49 @@ class RecruiterToolKit:
                 "message": "筛选服务当前不可用，你的招聘需求已保留，请稍后重试或联系管理员。",
             }
 
+        notable_result = result
         recs = result.get("recommendations") or []
         if from_waiting and old_seen:
             recs = [x for x in recs if x.get("candidate_id") not in old_seen]
             result = {**result, "recommendations": recs}
 
-        summary = _build_screening_summary(result)
         stored = self._store_evaluations(owner, screen_req, result)
+        if from_waiting and old_seen:
+            merged_ranking = list(stored.get("ranking") or [])
+            reject_count = int(notable_result.get("reject_count") or 0)
+            ready_count = sum(1 for r in merged_ranking if r.get("readiness") != "needs_verification")
+            needs_verification_count = sum(1 for r in merged_ranking if r.get("readiness") == "needs_verification")
+            summary: dict[str, Any] = {
+                "evaluated_count": len(merged_ranking) + reject_count,
+                "pass_count": len(merged_ranking),
+                "ready_count": ready_count,
+                "needs_verification_count": needs_verification_count,
+                "reject_count": reject_count,
+                "technical_failure_count": int(notable_result.get("technical_failure_count") or 0),
+            }
+            tier_mode = str(notable_result.get("tier_mode") or "").strip()
+            if tier_mode:
+                t1_count = sum(1 for r in merged_ranking if str(r.get("final_tier") or "T2").upper() == "T1")
+                t2_count = sum(1 for r in merged_ranking if str(r.get("final_tier") or "T2").upper() == "T2")
+                t3_items = [r for r in merged_ranking if str(r.get("final_tier") or "").upper() == "T3"]
+                summary["tier_mode"] = tier_mode
+                summary["tier_counts"] = {
+                    "T1": t1_count,
+                    "T2": t2_count,
+                    "T3": len(t3_items),
+                    "REJECTED": reject_count,
+                }
+                summary["t3_highlights"] = [
+                    {
+                        "candidate_id": str(item.get("candidate_id") or ""),
+                        "name": str(item.get("name") or item.get("candidate_id") or "候选人"),
+                        "highlight": str(item.get("tier_highlight") or ""),
+                    }
+                    for item in t3_items
+                ]
+                summary["tier_meta"] = notable_result.get("tier_meta") or {}
+        else:
+            summary = _build_screening_summary(result)
         payload = dict(stored.get("request") or {})
         payload["screening_summary"] = summary
         stored = self.requests.update_for_owner(
@@ -1209,7 +1251,7 @@ class RecruiterToolKit:
         side_effects["trace_dir"] = str(result.get("trace_dir") or "")
         side_effects["canonical_markdown"] = markdown
         self.requests.focus_for_owner(owner, req_id)
-        self._sync_screening_to_notable(latest, result)
+        self._sync_screening_to_notable(latest, notable_result)
 
         return {
             "status": latest["status"],
@@ -1231,7 +1273,7 @@ class RecruiterToolKit:
         request_id: str = "",
         **_: Any,
     ) -> dict[str, Any]:
-        request = self._resolve_target_request(owner, request_id)
+        request = self._resolve_target_request(owner, request_id, allow_selected=True)
         if request is None:
             return {"error": "NO_ACTIVE_REQUEST"}
         if request["status"] == "CANCELLED":
@@ -1270,7 +1312,7 @@ class RecruiterToolKit:
         request_id: str = "",
         **_: Any,
     ) -> dict[str, Any]:
-        request = self._resolve_target_request(owner, request_id)
+        request = self._resolve_target_request(owner, request_id, allow_selected=True)
         if request is None:
             return {"error": "NO_ACTIVE_REQUEST"}
         if request["status"] == "CANCELLED":
@@ -1721,7 +1763,7 @@ class RecruiterToolKit:
         pass_count = len(merged_ranking)
         reject_count = int(old_summary.get("reject_count") or 0) + int(result.get("reject_count") or 0)
         still_pending = list((stored.get("request") or {}).get("pending_evaluations") or [])
-        merged_summary = {
+        merged_summary: dict[str, Any] = {
             "evaluated_count": pass_count + reject_count,
             "pass_count": pass_count,
             "ready_count": ready_count,
@@ -1729,6 +1771,26 @@ class RecruiterToolKit:
             "reject_count": reject_count,
             "technical_failure_count": len(still_pending),
         }
+        tier_mode = str(old_summary.get("tier_mode") or result.get("tier_mode") or "").strip()
+        if tier_mode:
+            t1_count = sum(1 for r in merged_ranking if str(r.get("final_tier") or "T2").upper() == "T1")
+            t2_count = sum(1 for r in merged_ranking if str(r.get("final_tier") or "T2").upper() == "T2")
+            t3_items = [r for r in merged_ranking if str(r.get("final_tier") or "").upper() == "T3"]
+            merged_summary["tier_mode"] = tier_mode
+            merged_summary["tier_counts"] = {
+                "T1": t1_count,
+                "T2": t2_count,
+                "T3": len(t3_items),
+                "REJECTED": reject_count,
+            }
+            merged_summary["t3_highlights"] = [
+                {
+                    "candidate_id": str(item.get("candidate_id") or ""),
+                    "name": str(item.get("name") or item.get("candidate_id") or "候选人"),
+                    "highlight": str(item.get("tier_highlight") or ""),
+                }
+                for item in t3_items
+            ]
         payload = dict(stored.get("request") or {})
         payload["screening_summary"] = merged_summary
         stored = self.requests.update_for_owner(
@@ -1758,6 +1820,28 @@ class RecruiterToolKit:
         side_effects["batch_revision"] = request["request"].get("screening_revision", 0)
         side_effects["decision_summary"] = merged_summary
         side_effects["canonical_markdown"] = markdown
+        merged_rejected: list[dict[str, Any]] = []
+        seen_rejected: set[str] = set()
+        for raw_dir in (payload.get("trace_dirs") or []):
+            snap = _read_json(Path(str(raw_dir)) / "decision_snapshot.json") or {}
+            for rej in (snap.get("rejected_candidates") or []):
+                if not isinstance(rej, dict):
+                    continue
+                rcid = str(rej.get("candidate_id") or "")
+                if rcid and rcid not in seen_rejected:
+                    seen_rejected.add(rcid)
+                    merged_rejected.append(rej)
+        for rej in (result.get("rejected_candidates") or []):
+            if not isinstance(rej, dict):
+                continue
+            rcid = str(rej.get("candidate_id") or "")
+            if rcid and rcid not in seen_rejected:
+                seen_rejected.add(rcid)
+                merged_rejected.append(rej)
+        self._sync_screening_to_notable(
+            latest,
+            {"recommendations": merged_ranking, "rejected_candidates": merged_rejected},
+        )
         return {
             "request_id": req_id,
             "status": latest["status"],

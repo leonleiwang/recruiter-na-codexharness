@@ -367,3 +367,209 @@ def test_preferred_python_compensation_and_llm_max_2_must_gap():
     # T3 and REJECTED locked
     assert c_t3["final_tier"] == "T3"
     assert rej[0]["final_tier"] == "REJECTED"
+
+
+def test_agent_ordinals_1_to_8_and_fast_tier_commands():
+    from rn.agent.runtime import _FAST_SELECT_COMMANDS, _FAST_TIER_COMMANDS
+    from rn.agent.tools import _parse_ordinal_ref
+
+    for n, cn, circled in zip(range(1, 9), "一二三四五六七八", "①②③④⑤⑥⑦⑧"):
+        assert _parse_ordinal_ref(str(n)) == n - 1
+        assert _parse_ordinal_ref(f"第{n}个") == n - 1
+        assert _parse_ordinal_ref(f"第{cn}位") == n - 1
+        assert _parse_ordinal_ref(circled) == n - 1
+        assert _FAST_SELECT_COMMANDS[f"选第{n}个"] == str(n)
+        assert _FAST_SELECT_COMMANDS[f"第{cn}个"] == str(n)
+    assert _parse_ordinal_ref("9") is None
+    assert _FAST_TIER_COMMANDS["看特例潜力"] == "T3"
+    assert _FAST_TIER_COMMANDS["看达标备选"] == "T2"
+    assert _FAST_TIER_COMMANDS["看优先推荐"] == "T1"
+
+
+def test_next_tier_batch_empty_tier_and_multipage_revisit(tmp_path: Path):
+    from rn.agent.renderer import render_candidate_batch
+
+    repo = HiringRequestRepository(tmp_path / "req.sqlite3")
+    owner = "dingtalk:alice"
+    row = repo.create(owner, {"fields": {"position_title": "HRSSC专员"}})
+    rid = row["request_id"]
+    recs = [{**_cand(f"T1-{i}", f"候选{i}", core=6), "final_tier": "T1", "recommendation_order": i} for i in range(1, 10)]
+    repo.set_recommendations_for_owner(owner, rid, recs, resume_count=9)
+    stored = repo.get_for_owner(owner, rid)
+    payload = dict(stored["request"])
+    payload["screening_summary"] = {
+        "evaluated_count": 9,
+        "pass_count": 9,
+        "reject_count": 0,
+        "tier_mode": "hybrid_v1",
+        "tier_counts": {"T1": 9, "T2": 0, "T3": 0, "REJECTED": 0},
+        "t3_highlights": [],
+    }
+    repo.update_for_owner(owner, rid, request=payload, status="CANDIDATES_READY")
+
+    # 1. Explicit request for empty T3 does NOT mark request WAITING_HR_SOURCING
+    empty_batch, empty_view = repo.next_tier_batch(owner, rid, target_tier="T3")
+    assert empty_batch == []
+    assert empty_view["empty_tier"] is True
+    assert empty_view["tier"] == "T3"
+    after_empty = repo.get_for_owner(owner, rid)
+    assert after_empty["status"] != "WAITING_HR_SOURCING"
+    md = render_candidate_batch(after_empty, empty_batch, tier_view=empty_view)
+    assert "暂无「特例潜力」候选人" in md
+    assert "全部推荐完" not in md
+
+    # 2. First pass through 9 T1 items: page 1 (5) -> page 2 (4)
+    p1, v1 = repo.next_tier_batch(owner, rid, target_tier="T1")
+    assert len(p1) == 5 and v1["page"] == 1 and v1["total_pages"] == 2
+    p2, v2 = repo.next_tier_batch(owner, rid, target_tier="T1")
+    assert len(p2) == 4 and v2["page"] == 2 and v2["total_pages"] == 2
+
+    # 3. Revisiting T1 cycles page 2 -> page 1 -> page 2 instead of sticking on page 1
+    r1, rv1 = repo.next_tier_batch(owner, rid, target_tier="T1")
+    assert len(r1) == 5 and rv1["revisit"] is True and rv1["page"] == 1
+    r2, rv2 = repo.next_tier_batch(owner, rid, target_tier="T1")
+    assert len(r2) == 4 and rv2["revisit"] is True and rv2["page"] == 2
+
+
+def test_intake_pool_limit_floor_is_30(tmp_path: Path, monkeypatch):
+    from rn.resume_screening.decision.screening_v5 import HiringDecisionScreeningService
+
+    monkeypatch.setenv("RECRUITER_SCREEN_POOL_LIMIT", "12")
+    monkeypatch.delenv("RECRUITER_INTAKE_POOL_LIMIT", raising=False)
+    intake_svc = HiringDecisionScreeningService(
+        resume_repo=object(), profile_repo=object(), jd_repo=object(), intake_source=object(), run_root=tmp_path
+    )
+    assert intake_svc.pool_limit == 30
+
+    monkeypatch.setenv("RECRUITER_INTAKE_POOL_LIMIT", "25")
+    override_svc = HiringDecisionScreeningService(
+        resume_repo=object(), profile_repo=object(), jd_repo=object(), intake_source=object(), run_root=tmp_path
+    )
+    assert override_svc.pool_limit == 25
+
+    legacy_svc = HiringDecisionScreeningService(
+        resume_repo=object(), profile_repo=object(), jd_repo=object(), intake_source=None, run_root=tmp_path
+    )
+    assert legacy_svc.pool_limit == 12
+
+
+def test_from_waiting_rescreen_syncs_full_pool_and_retry_preserves_tiers(tmp_path: Path):
+    from rn.agent.tools import RecruiterToolKit
+    from rn.resume_screening.decision.policy_registry import PolicyRegistry
+
+    synced_payloads: list[dict] = []
+
+    class _CaptureWriter:
+        enabled = True
+
+        def write_screening_result(self, request, result, *, notable_links=None):
+            synced_payloads.append(result)
+            return {"written": len(result.get("recommendations") or []), "deleted": 0, "sheet_name": "筛选结果-HRSSC专员", "sheet_id": "S1"}
+
+    class _FakeScreening:
+        def __init__(self, payload):
+            self._payload = payload
+
+        def screen_request(self, req, retry_only=None):
+            return self._payload
+
+    repo = HiringRequestRepository(tmp_path / "req.sqlite3")
+    owner = "dingtalk:alice"
+    row = repo.create(owner, {"fields": {"position_title": "HRSSC专员", "position_id": 1}})
+    rid = row["request_id"]
+    c1 = {**_cand("C1", "老候选1", core=6), "final_tier": "T1", "recommendation_order": 1}
+    c2 = {**_cand("C2", "新候选2", core=5), "final_tier": "T3", "tier_highlight": "差1项", "recommendation_order": 2}
+    repo.set_recommendations_for_owner(owner, rid, [c1], resume_count=1)
+    repo.next_tier_batch(owner, rid)  # marks C1 as seen
+    repo.update_for_owner(owner, rid, status="WAITING_HR_SOURCING")
+
+    full_result = {
+        "recommendations": [c1, c2],
+        "rejected_candidates": [],
+        "resume_count": 2,
+        "evaluated_count": 2,
+        "pass_count": 2,
+        "reject_count": 0,
+        "technical_failure_count": 0,
+        "tier_mode": "hybrid_v1",
+        "tiers": {"T1": ["C1"], "T2": [], "T3": ["C2"], "REJECTED": []},
+        "tier_counts": {"T1": 1, "T2": 0, "T3": 1, "REJECTED": 0},
+        "t3_highlights": [{"candidate_id": "C2", "name": "新候选2", "highlight": "差1项"}],
+    }
+    tk = RecruiterToolKit(
+        request_repo=repo,
+        policy_registry=PolicyRegistry(),
+        screening_service=_FakeScreening(full_result),
+        screening_notable_writer=_CaptureWriter(),
+    )
+    se: dict = {}
+    out = tk._start_screening(owner=owner, request_id=rid, side_effects=se)
+    assert out["screening_summary"]["evaluated_count"] == 2
+    assert out["screening_summary"]["tier_counts"] == {"T1": 1, "T2": 0, "T3": 1, "REJECTED": 0}
+    assert [c["name"] for c in out["shown_candidates"]] == ["新候选2"]
+    assert len(synced_payloads[-1]["recommendations"]) == 2
+
+    # Retry preserves tier_mode/tier_counts and re-syncs Notable
+    repo.update_for_owner(
+        owner,
+        rid,
+        request={**repo.get_for_owner(owner, rid)["request"], "pending_evaluations": [{"candidate_id": "C3", "source_resume_ref": "r3", "attempts": 1}]},
+        status="EVALUATION_PENDING",
+    )
+    c3 = {**_cand("C3", "重试候选3", core=6), "final_tier": "T2", "recommendation_order": 3}
+    tk.screening = _FakeScreening({
+        "recommendations": [c3],
+        "rejected_candidates": [],
+        "attempted_candidate_ids": ["C3"],
+        "resume_count": 3,
+        "reject_count": 0,
+        "failures": [],
+    })
+    retry_out = tk._retry_pending_evaluations(owner=owner, side_effects={}, request_id=rid)
+    assert retry_out["screening_summary"]["tier_mode"] == "hybrid_v1"
+    assert retry_out["screening_summary"]["tier_counts"]["T2"] == 1
+    assert len(synced_payloads) == 2
+    assert {r["candidate_id"] for r in synced_payloads[-1]["recommendations"]} == {"C1", "C2", "C3"}
+
+
+def test_estimate_total_must_excludes_qualification_and_red_lines():
+    from rn.resume_screening.decision.tiering import _estimate_total_must
+
+    policy = {
+        "hard_filter_ids": ["H1", "H2"],
+        "red_line_ids": ["R1"],
+        "criteria": [
+            {"criterion_id": "H1", "dimension": "qualification", "level": "must", "verification_methods": ["resume"]},
+            {"criterion_id": "H2", "dimension": "experience", "level": "must", "verification_methods": ["resume"]},
+            {"criterion_id": "C1", "dimension": "capability", "level": "must", "verification_methods": ["resume"]},
+            {"criterion_id": "R1", "dimension": "capability", "level": "must", "verification_methods": ["resume"]},
+        ],
+    }
+    assert _estimate_total_must([], policy) == 2
+
+
+def test_selected_status_allows_get_tier_and_next_candidates(tmp_path: Path):
+    from rn.agent.tools import RecruiterToolKit
+    from rn.resume_screening.decision.policy_registry import PolicyRegistry
+
+    repo = HiringRequestRepository(tmp_path / "req.sqlite3")
+    owner = "dingtalk:alice"
+    row = repo.create(owner, {"fields": {"position_title": "HRSSC专员"}})
+    rid = row["request_id"]
+    c1 = {**_cand("C1", "甲", core=6), "final_tier": "T1", "recommendation_order": 1}
+    c2 = {**_cand("C2", "乙", core=4), "final_tier": "T2", "recommendation_order": 2}
+    repo.set_recommendations_for_owner(owner, rid, [c1, c2], resume_count=2)
+    repo.next_tier_batch(owner, rid)
+    repo.select_candidate(owner, rid, "C1")
+
+    tk = RecruiterToolKit(
+        request_repo=repo,
+        policy_registry=PolicyRegistry(),
+        screening_service=object(),
+    )
+    tier_out = tk._get_tier_candidates(owner=owner, side_effects={}, tier="T2", request_id="")
+    assert "error" not in tier_out
+    assert [c["name"] for c in tier_out["shown_candidates"]] == ["乙"]
+
+    next_out = tk._get_next_candidates(owner=owner, side_effects={}, request_id="")
+    assert "error" not in next_out

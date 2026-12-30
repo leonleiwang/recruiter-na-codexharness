@@ -1144,3 +1144,99 @@ def test_mcp_create_sheet_falls_back_to_single_field_on_batch_failure(monkeypatc
         ("create_fields", ["字段16"]),
         ("create_fields", ["字段17"]),
     ]
+
+
+def test_screening_background_fields_and_tier_order() -> None:
+    from rn.notable_sync.screening_sync import build_screening_result_records
+
+    _, records = build_screening_result_records(
+        {"request_id": "REQ-1", "position_title": "医学联络官", "owner_staff_id": "dingtalk:alice"},
+        {
+            "recommendations": [
+                {
+                    "candidate_id": "C2",
+                    "resume_id": "102",
+                    "name": "二梯队",
+                    "final_tier": "T2",
+                    "recommendation_order": 1,
+                    "summary": {"current_position": "产品专员", "degree": "硕士", "total_work_years": 3.0, "location": "上海"},
+                },
+                {
+                    "candidate_id": "C1",
+                    "resume_id": "101",
+                    "name": "一梯队",
+                    "final_tier": "T1",
+                    "recommendation_order": 2,
+                    "summary": {"current_position": "医学经理", "degree": "博士", "total_work_years": 4, "location": "杭州"},
+                },
+            ]
+        },
+    )
+    assert [r["候选人姓名"] for r in records] == ["一梯队", "二梯队"]
+    assert [r["推荐顺序"] for r in records] == ["1", "2"]
+    assert records[0]["基础背景"] == "医学经理 | 博士 | 4年经验 | 杭州"
+    assert records[1]["基础背景"] == "产品专员 | 硕士 | 3年经验 | 上海"
+
+
+def test_mcp_call_tool_retries_transient_prepare_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    from rn.notable_sync.mcp_client import McpNotableClient
+
+    attempts = {"count": 0}
+
+    class _FakeResp:
+        def __init__(self, payload: dict[str, Any]):
+            self.status_code = 200
+            self.headers = {"content-type": "application/json"}
+            self._payload = payload
+            self.text = "ok"
+
+        def json(self):
+            return self._payload
+
+    def _fake_post(url, headers=None, json=None, timeout=None, allow_redirects=False):
+        attempts["count"] += 1
+        if attempts["count"] == 1:
+            return _FakeResp({"jsonrpc": "2.0", "id": 1, "result": {"structuredContent": {"success": False, "code": "PREPARE_CALL_TOOL_ERROR"}}})
+        return _FakeResp({"jsonrpc": "2.0", "id": 1, "result": {"structuredContent": {"success": True, "data": {"fields": []}}}})
+
+    monkeypatch.setattr("rn.notable_sync.mcp_client.requests.post", _fake_post)
+    monkeypatch.setattr("rn.notable_sync.mcp_client.time.sleep", lambda _s: None)
+    client = McpNotableClient("base1", "https://example.invalid/mcp")
+    assert client.list_fields("tbl_1") == []
+    assert attempts["count"] == 2
+
+
+def test_mcp_call_tool_retries_timeout_only_for_read_only_tools(monkeypatch: pytest.MonkeyPatch) -> None:
+    from rn.notable_sync.client import NotableApiError
+    from rn.notable_sync.mcp_client import McpNotableClient
+
+    calls: list[str] = []
+
+    class _FakeResp:
+        def __init__(self, payload: dict[str, Any]):
+            self.status_code = 200
+            self.headers = {"content-type": "application/json"}
+            self._payload = payload
+            self.text = "ok"
+
+        def json(self):
+            return self._payload
+
+    def _fake_post(url, headers=None, json=None, timeout=None, allow_redirects=False):
+        tool = (json or {}).get("params", {}).get("name", "")
+        calls.append(tool)
+        if tool == "get_fields" and calls.count("get_fields") == 1:
+            return _FakeResp({"jsonrpc": "2.0", "id": 1, "result": {"structuredContent": {"success": False, "code": "TIMEOUT"}}})
+        if tool == "create_records":
+            return _FakeResp({"jsonrpc": "2.0", "id": 2, "result": {"structuredContent": {"success": False, "code": "TIMEOUT"}}})
+        return _FakeResp({"jsonrpc": "2.0", "id": 1, "result": {"structuredContent": {"success": True, "data": {"fields": []}}}})
+
+    monkeypatch.setattr("rn.notable_sync.mcp_client.requests.post", _fake_post)
+    monkeypatch.setattr("rn.notable_sync.mcp_client.time.sleep", lambda _s: None)
+    client = McpNotableClient("base1", "https://example.invalid/mcp")
+    assert client.list_fields("tbl_1") == []
+    assert calls.count("get_fields") == 2
+
+    with pytest.raises(NotableApiError, match="TIMEOUT"):
+        client._call_tool("create_records", {"baseId": "base1", "tableId": "tbl_1", "records": []})
+    assert calls.count("create_records") == 1
