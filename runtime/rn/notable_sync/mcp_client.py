@@ -147,8 +147,29 @@ class McpNotableClient:
         batch_status = str(data.get("batchStatus") or "").strip().lower()
         failed_count = int(data.get("failedCount") or 0)
         if failed_count > 0 or (batch_status and batch_status not in {"success", "ok"}):
+            raw_detail = data.get("errorCode") or data.get("code")
+            if not raw_detail:
+                for key in ("results", "errors", "failedItems"):
+                    items = data.get(key)
+                    if not isinstance(items, list):
+                        continue
+                    for item in items:
+                        if not isinstance(item, dict):
+                            continue
+                        err_val = item.get("errorCode") or item.get("code")
+                        if not err_val and isinstance(item.get("error"), dict):
+                            err_val = item["error"].get("code") or item["error"].get("errorCode")
+                        elif not err_val and isinstance(item.get("error"), str):
+                            err_val = item.get("error")
+                        if err_val:
+                            raw_detail = err_val
+                            break
+                    if raw_detail:
+                        break
+            detail = _safe_error_code(raw_detail)
+            suffix = f":{detail}" if detail else ""
             raise NotableApiError(
-                f"NOTABLE_MCP_BATCH_FAILED:{tool_name}:failed={failed_count}:{_safe_error_code(batch_status) or 'error'}"
+                f"NOTABLE_MCP_BATCH_FAILED:{tool_name}:failed={failed_count}:{_safe_error_code(batch_status) or 'error'}{suffix}"
             )
 
     def _clear_field_cache(self, sheet_id: str) -> None:
@@ -203,15 +224,30 @@ class McpNotableClient:
         remaining = converted[_MAX_FIELDS_PER_CALL:]
         for idx in range(0, len(remaining), _MAX_FIELDS_PER_CALL):
             chunk = remaining[idx: idx + _MAX_FIELDS_PER_CALL]
-            res_data = self._call_tool(
-                "create_fields",
-                {
-                    "baseId": self.base_id,
-                    "tableId": table_id,
-                    "fields": chunk,
-                },
-            )
-            self._assert_batch_ok("create_fields", res_data)
+            try:
+                res_data = self._call_tool(
+                    "create_fields",
+                    {
+                        "baseId": self.base_id,
+                        "tableId": table_id,
+                        "fields": chunk,
+                    },
+                )
+                self._assert_batch_ok("create_fields", res_data)
+            except NotableApiError:
+                if len(chunk) <= 1:
+                    raise
+                time.sleep(0.5)
+                for field_def in chunk:
+                    single_res = self._call_tool(
+                        "create_fields",
+                        {
+                            "baseId": self.base_id,
+                            "tableId": table_id,
+                            "fields": [field_def],
+                        },
+                    )
+                    self._assert_batch_ok("create_fields", single_res)
 
         self._clear_field_cache(table_id)
         return {"id": table_id, "name": name}

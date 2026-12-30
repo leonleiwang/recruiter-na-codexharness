@@ -1083,3 +1083,64 @@ def test_notable_client_and_mcp_client_delete_records(monkeypatch: pytest.Monkey
     assert mcp_calls[0][1]["tableId"] == "tbl_1"
     assert len(mcp_calls[0][1]["recordIds"]) == 100
     assert len(mcp_calls[1][1]["recordIds"]) == 5
+
+
+def test_screening_criterion_column_names_bounded_and_deduplicated() -> None:
+    from rn.notable_sync.screening_sync import build_screening_result_records
+
+    long_a = "严谨细致及团队合作、表达、沟通协调、逻辑思维与问题解决分析能力"
+    long_b = "严谨细致及团队合作、表达、沟通协调、逻辑思维与问题解决分析能力（补充项）"
+    cols, records = build_screening_result_records(
+        {"request_id": "REQ-1", "position_title": "HRSSC专员", "owner_staff_id": "dingtalk:alice"},
+        {
+            "recommendations": [
+                {
+                    "candidate_id": "C1",
+                    "resume_id": "101",
+                    "name": "甲",
+                    "readiness": "ready",
+                    "tag_statuses": [
+                        {"name": long_a, "status": "matched", "evidence": "沟通协调能力强"},
+                        {"name": long_b, "status": "partial", "evidence": "补充项部分支撑"},
+                    ],
+                }
+            ]
+        },
+    )
+    assert len(cols) == 2
+    assert all(len(c) <= 28 for c in cols)
+    assert cols[0] != cols[1]
+    assert "沟通协调能力强" in records[0][cols[0]]
+    assert "补充项部分支撑" in records[0][cols[1]]
+
+
+def test_mcp_create_sheet_falls_back_to_single_field_on_batch_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    from rn.notable_sync.mcp_client import McpNotableClient
+
+    calls: list[tuple[str, list[str]]] = []
+    client = McpNotableClient("base1", "https://example.invalid/mcp")
+
+    def _fake_call_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        if name == "create_table":
+            calls.append((name, [f["fieldName"] for f in arguments["fields"]]))
+            return {"tableId": "tbl_new"}
+        if name == "create_fields":
+            names = [f["fieldName"] for f in arguments["fields"]]
+            calls.append((name, names))
+            if len(names) > 1:
+                return {"batchStatus": "failed", "failedCount": len(names)}
+            return {"batchStatus": "success", "failedCount": 0}
+        raise AssertionError(f"unexpected tool {name}")
+
+    monkeypatch.setattr(client, "_call_tool", _fake_call_tool)
+    monkeypatch.setattr("rn.notable_sync.mcp_client.time.sleep", lambda _s: None)
+    fields = [{"name": f"字段{i}", "type": "text"} for i in range(18)]
+    created = client.create_sheet("筛选结果-测试", fields)
+    assert created == {"id": "tbl_new", "name": "筛选结果-测试"}
+    assert calls[0] == ("create_table", [f"字段{i}" for i in range(15)])
+    assert calls[1] == ("create_fields", ["字段15", "字段16", "字段17"])
+    assert calls[2:] == [
+        ("create_fields", ["字段15"]),
+        ("create_fields", ["字段16"]),
+        ("create_fields", ["字段17"]),
+    ]

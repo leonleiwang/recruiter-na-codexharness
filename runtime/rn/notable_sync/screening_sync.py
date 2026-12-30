@@ -15,6 +15,8 @@ SCREENING_RESULT_SHEET_NAME = "筛选推荐结果表"
 SCREENING_RESULT_SHEET_PREFIX = "筛选结果-"
 _SHEET_NAME_MAX_LEN = 40
 _SHEET_NAME_FORBIDDEN_RE = re.compile(r'[\\/?*\[\]:\r\n\t]+')
+_MAX_FIELD_NAME_LEN = 28
+_FIELD_NAME_FORBIDDEN_RE = re.compile(r"[\r\n\t]+")
 SCREENING_RESULT_PREFIX_COLUMNS = (
     "需求编号",
     "筛选时间",
@@ -177,10 +179,30 @@ def _format_criterion_cell(entry: dict[str, Any]) -> str:
     return head
 
 
-def collect_criterion_columns(result: dict[str, Any]) -> list[str]:
-    """Collect ordered unique criterion column names across all evaluated candidates."""
+def _normalize_criterion_column_name(raw_name: str, used: set[str]) -> str:
     _, clean_display_text, _ = _renderer_helpers()
-    seen: set[str] = set()
+    cleaned = _FIELD_NAME_FORBIDDEN_RE.sub(" ", clean_display_text(raw_name)).strip()
+    if not cleaned:
+        return ""
+    base = cleaned if len(cleaned) <= _MAX_FIELD_NAME_LEN else cleaned[:_MAX_FIELD_NAME_LEN].rstrip()
+    if not base:
+        base = cleaned[:_MAX_FIELD_NAME_LEN]
+    if base not in used:
+        return base
+    for idx in range(2, 100):
+        suffix = f"({idx})"
+        candidate = base[: max(1, _MAX_FIELD_NAME_LEN - len(suffix))].rstrip() + suffix
+        if candidate not in used:
+            return candidate
+    return base
+
+
+def build_criterion_column_map(result: dict[str, Any]) -> tuple[list[str], dict[str, str]]:
+    """Collect ordered unique bounded criterion column names and raw->column mapping."""
+    _, clean_display_text, _ = _renderer_helpers()
+    used: set[str] = set(SCREENING_RESULT_PREFIX_COLUMNS)
+    used.update(col for col, _ in SCREENING_RESULT_SUFFIX_COLUMNS)
+    name_map: dict[str, str] = {}
     columns: list[str] = []
     for bucket in (result.get("recommendations") or [], result.get("rejected_candidates") or []):
         for item in bucket:
@@ -189,10 +211,21 @@ def collect_criterion_columns(result: dict[str, Any]) -> list[str]:
             for entry in (item.get("tag_statuses") or []):
                 if not isinstance(entry, dict):
                     continue
-                name = clean_display_text(entry.get("name") or "")
-                if name and name not in seen:
-                    seen.add(name)
-                    columns.append(name)
+                raw_name = clean_display_text(entry.get("name") or "")
+                if not raw_name or raw_name in name_map:
+                    continue
+                col_name = _normalize_criterion_column_name(raw_name, used)
+                if not col_name:
+                    continue
+                used.add(col_name)
+                name_map[raw_name] = col_name
+                columns.append(col_name)
+    return columns, name_map
+
+
+def collect_criterion_columns(result: dict[str, Any]) -> list[str]:
+    """Collect ordered unique criterion column names across all evaluated candidates."""
+    columns, _ = build_criterion_column_map(result)
     return columns
 
 
@@ -204,6 +237,7 @@ def _build_record_fields(
     conclusion: str,
     screened_at: str,
     criterion_columns: list[str],
+    criterion_column_map: dict[str, str] | None = None,
     rejected: bool = False,
     notable_links: Any | None = None,
 ) -> dict[str, Any]:
@@ -220,12 +254,14 @@ def _build_record_fields(
     )
 
     tag_map: dict[str, dict[str, Any]] = {}
+    col_map = criterion_column_map or {}
     for entry in (item.get("tag_statuses") or []):
         if not isinstance(entry, dict):
             continue
-        name = clean_display_text(entry.get("name") or "")
-        if name and name not in tag_map:
-            tag_map[name] = entry
+        raw_name = clean_display_text(entry.get("name") or "")
+        col_name = col_map.get(raw_name, raw_name)
+        if col_name and col_name not in tag_map:
+            tag_map[col_name] = entry
 
     fields: dict[str, Any] = {
         "需求编号": req_id,
@@ -263,7 +299,7 @@ def build_screening_result_records(
 ) -> tuple[list[str], list[dict[str, Any]]]:
     """Convert one completed screening result into ordered columns and Notable rows."""
     ts = screened_at or datetime.now(_SHANGHAI).strftime("%Y-%m-%d %H:%M:%S")
-    criterion_columns = collect_criterion_columns(result)
+    criterion_columns, criterion_column_map = build_criterion_column_map(result)
     records: list[dict[str, Any]] = []
     for idx, item in enumerate(result.get("recommendations") or [], 1):
         tier = str(item.get("final_tier") or "").strip().upper()
@@ -281,6 +317,7 @@ def build_screening_result_records(
                 conclusion=conclusion,
                 screened_at=ts,
                 criterion_columns=criterion_columns,
+                criterion_column_map=criterion_column_map,
                 rejected=False,
                 notable_links=notable_links,
             )
@@ -294,6 +331,7 @@ def build_screening_result_records(
                 conclusion="❌ 硬门槛未通过",
                 screened_at=ts,
                 criterion_columns=criterion_columns,
+                criterion_column_map=criterion_column_map,
                 rejected=True,
                 notable_links=notable_links,
             )
