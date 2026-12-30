@@ -609,3 +609,282 @@ def test_bind_intake_snapshot_and_pool_accepts_dataclass_tuples(tmp_path):
     assert isinstance(stored["route"]["titles"], list)
     pooled = repo.bind_intake_pool(owner, rid, binding, [{"resume_id": 1}])
     assert pooled["pool_refs"] == [{"resume_id": 1}]
+
+
+def test_experience_claim_and_date_header_duration():
+    from match.policy_evidence.experience import cited_experience_months
+
+    segments = {
+        "s1": {"section": "summary", "segment_kind": "text", "text": "从业背景：4 年的生信领域从业经历"},
+        "s2": {"section": "summary", "segment_kind": "text", "text": "工作年限：6年经验"},
+        "s3": {
+            "section": "work",
+            "segment_kind": "experience_date",
+            "experience_id": "exp-1",
+            "text": "2024.07 - 至今 | 杭州样例科技有限公司 | 生信分析工程师",
+        },
+    }
+    assert cited_experience_months([{"source_ref": {"segment_id": "s1", "quote": segments["s1"]["text"]}}], segments) == 48
+    assert cited_experience_months([{"source_ref": {"segment_id": "s2", "quote": segments["s2"]["text"]}}], segments) == 72
+    assert cited_experience_months([{"source_ref": {"segment_id": "s3", "quote": segments["s3"]["text"]}}], segments) >= 24
+
+
+def test_policy_v2_default_rules_work_experience_is_non_hard_must():
+    from match.policy_evidence.policy_v2 import resolve_policy_v2_rule
+
+    assert resolve_policy_v2_rule(
+        requirement_kind="education", explicit_level=None, explicit_hard=False, allows_exception=False
+    )["hard_filter"] is True
+    exp_default = resolve_policy_v2_rule(
+        requirement_kind="work_experience", explicit_level=None, explicit_hard=False, allows_exception=False
+    )
+    assert exp_default["level"] == "must" and exp_default["hard_filter"] is False
+    exp_hard = resolve_policy_v2_rule(
+        requirement_kind="work_experience", explicit_level=None, explicit_hard=True, allows_exception=False
+    )
+    assert exp_hard["level"] == "must" and exp_hard["hard_filter"] is True
+
+
+def test_evidence_guidelines_v11_and_phd_experience_duration():
+    from match.policy_evidence.contracts import sha256_text
+    from match.policy_evidence.evidence_guidelines import (
+        EVIDENCE_GUIDELINES_VERSION,
+        _RULES,
+        evidence_guidelines_ref,
+        load_evidence_guidelines,
+    )
+    from match.policy_evidence.experience import cited_experience_months
+
+    assert EVIDENCE_GUIDELINES_VERSION == "match-evidence-guidelines/1.1"
+    ref_v11 = evidence_guidelines_ref()
+    assert ref_v11["version"] == "match-evidence-guidelines/1.1"
+    loaded_v11 = load_evidence_guidelines(ref_v11)
+    assert "默认含本数" in loaded_v11
+    assert "博士在读期间" in loaded_v11
+    assert "区间年限表述" in loaded_v11
+    assert "等相关专业" in loaded_v11
+    assert "复合工作项判据" in loaded_v11
+    assert "国家临检中心" in loaded_v11
+    assert "二代测序" in loaded_v11
+    # Old frozen 1.0 policies must continue to validate without hash mismatch
+    ref_v10 = {
+        "version": "match-evidence-guidelines/1.0",
+        "sha256": sha256_text(_RULES["match-evidence-guidelines/1.0"]),
+    }
+    assert load_evidence_guidelines(ref_v10) == _RULES["match-evidence-guidelines/1.0"]
+
+    segments = {
+        "p_date": {
+            "section": "education",
+            "segment_kind": "experience_date",
+            "experience_id": "phd-1",
+            "text": "2020.09-至今(2026.06)",
+        },
+        "p_body": {
+            "section": "education",
+            "segment_kind": "body",
+            "experience_id": "phd-1",
+            "text": "浙江大学 生物信息学 博士在读",
+        },
+        "u_date": {
+            "section": "education",
+            "segment_kind": "experience_date",
+            "experience_id": "ug-1",
+            "text": "2016.09-2020.06",
+        },
+        "u_body": {
+            "section": "education",
+            "segment_kind": "body",
+            "experience_id": "ug-1",
+            "text": "样例大学 生物科学 本科",
+        },
+    }
+    assert cited_experience_months([{"source_ref": {"segment_id": "p_date", "quote": "2020.09-至今(2026.06)"}}], segments) >= 24
+    assert cited_experience_months([{"source_ref": {"segment_id": "u_date", "quote": "2016.09-2020.06"}}], segments) == 0
+
+    # experience_id=None PhD education segment with date-only quote
+    no_id_segments = {
+        "p_no_id": {
+            "section": "education",
+            "segment_kind": "body",
+            "experience_id": None,
+            "text": "2020.09-至今(2026.06)\n哈尔滨医科大学\n生物医学工程| 博士",
+        },
+        "mis_sec_work": {
+            "section": "education",
+            "segment_kind": "body",
+            "experience_id": None,
+            "text": "2024.07 - 至今 | 杭州样例科技有限公司 | 生信分析工程师",
+        },
+    }
+    assert cited_experience_months([{"source_ref": {"segment_id": "p_no_id", "quote": "2020.09-至今(2026.06)"}}], no_id_segments) >= 24
+    assert cited_experience_months([{"source_ref": {"segment_id": "mis_sec_work", "quote": "2024.07 - 至今 | 杭州样例科技有限公司 | 生信分析工程师"}}], no_id_segments) >= 24
+
+    # PDF-wrapped claim, unknown-section experience_date without experience_id, and pure bachelor guard
+    edge_segments = {
+        "wrap_claim": {
+            "section": "summary",
+            "segment_kind": "body",
+            "experience_id": None,
+            "text": "拥有3 年连续临床遗传咨询与变异解\n读全职工作经验",
+        },
+        "unk_date": {
+            "section": "unknown",
+            "segment_kind": "experience_date",
+            "experience_id": None,
+            "text": "2022年08月  - 至今",
+        },
+        "unk_duty": {
+            "section": "unknown",
+            "segment_kind": "body",
+            "experience_id": None,
+            "text": "1. 报告出具：深耕基因检测报告出具全流程，累计审核并签发高质量报告超3万份",
+        },
+        "unk_ug": {
+            "section": "unknown",
+            "segment_kind": "body",
+            "experience_id": None,
+            "text": "2016.09-2020.06 某某大学 生物科学 本科",
+        },
+    }
+    assert cited_experience_months([{"source_ref": {"segment_id": "wrap_claim", "quote": edge_segments["wrap_claim"]["text"]}}], edge_segments) >= 36
+    assert cited_experience_months(
+        [
+            {"source_ref": {"segment_id": "unk_date", "quote": "2022年08月  - 至今"}},
+            {"source_ref": {"segment_id": "unk_duty", "quote": edge_segments["unk_duty"]["text"]}},
+        ],
+        edge_segments,
+    ) >= 24
+    assert cited_experience_months([{"source_ref": {"segment_id": "unk_ug", "quote": edge_segments["unk_ug"]["text"]}}], edge_segments) == 0
+
+
+def test_assess_consistency_preserves_reasoning_summary_on_conflict():
+    from match.policy_evidence.reviewer import _assess_consistency
+    from match.resume.segments import build_resume_segments
+
+    segmented = build_resume_segments("熟悉二代测序数据分析流程，完成多例临床报告解读。")
+    seg = segmented["segments"][0]
+    criterion = {
+        "criterion_id": "CRT-NGS001",
+        "name": "了解高通量测序技术原理",
+        "dimension": "capability",
+        "level": "must",
+        "definition": "了解高通量测序技术原理/方法",
+        "action": "了解",
+        "object": "高通量测序",
+        "qualifiers": {"numbers": [], "conditions": [], "exceptions": []},
+        "evidence_standard": {
+            "required_facts": ["了解高通量测序技术原理/方法"],
+            "allowed_evidence_kinds": ["work_experience"],
+            "direct_rule": "体现相关经验",
+            "partial_rule": "仅部分体现",
+            "contradiction_rule": "明确不了解",
+        },
+        "source_refs": [],
+        "verification_methods": ["resume"],
+    }
+    first = {
+        "criterion_id": "CRT-NGS001",
+        "criterion_result": "unknown",
+        "evidence_status": "partial",
+        "evidence": [{"source_id": seg["segment_id"], "quote": "熟悉二代测序数据分析流程"}],
+        "reasoning_summary": "仅提及二代测序流程，未展开原理细节。",
+    }
+    second = {
+        "criterion_id": "CRT-NGS001",
+        "criterion_result": "satisfied",
+        "evidence_status": "confirmed",
+        "evidence": [{"source_id": seg["segment_id"], "quote": "熟悉二代测序数据分析流程"}],
+        "reasoning_summary": "二代测序即高通量测序，具备实际应用经验。",
+    }
+    result = _assess_consistency(criterion, first, second, segmented=segmented, mode="ternary")
+    assert result["criterion_result"] == "unknown"
+    assert "分歧" in result["reasoning_summary"]
+    assert "仅提及二代测序流程" in result["reasoning_summary"]
+
+
+def test_jd_ir_rejects_bundled_experience_and_skill_and_allows_repair():
+    from match.policy_evidence.contracts import PolicyEvidenceError
+    from match.policy_evidence.jd_ir import _preserve_repair_semantics, _validate_response
+    from match.policy_evidence.source import prepare_source_bundle
+
+    def _mk_req(ref: str, quote: str, numbers: list | None = None, clause_id: str = ""):
+        return {
+            "ref": ref,
+            "clause_type": "requirement",
+            "subject": "候选人",
+            "predicate": "具备",
+            "object": quote,
+            "qualifiers": {
+                "numbers": numbers or [],
+                "domains": [],
+                "tools": [],
+                "methods": [],
+                "degree": None,
+                "scope": None,
+                "other": [],
+            },
+            "explicit_level": None,
+            "conditions": [],
+            "polarity": "affirmative",
+            "source_quotes": [{"clause_id": clause_id, "quote": quote}],
+            "residual_information": [],
+        }
+
+    bundled_text = "2年以上相关工作经验，熟悉常用的生物信息学工具和软件，如Python、R、shell等"
+    bundle = prepare_source_bundle(f"任职要求：\n{bundled_text}", None, semantic_sections=True)
+    sources = {s["source_id"]: s for s in bundle["sources"]}
+    clauses = {c["clause_id"]: c for c in bundle["clauses"]}
+    target_clause = next(c for c in bundle["clauses"] if bundled_text in c["text"])
+    cid = target_clause["clause_id"]
+    other_cov = [
+        {"clause_id": c["clause_id"], "disposition": "excluded", "member_refs": [], "reason": "标题"}
+        for c in bundle["clauses"]
+        if c["clause_id"] != cid
+    ]
+    num_item = {
+        "operator": "gte",
+        "value": 2,
+        "upper_value": None,
+        "unit": "年",
+        "scope": "相关工作经验",
+        "source_quote": {"clause_id": cid, "quote": "2年以上相关工作经验"},
+    }
+    raw_bundled = {
+        "requirements": [_mk_req("r1", bundled_text, numbers=[num_item], clause_id=cid)],
+        "logic_groups": [],
+        "coverage": other_cov + [{"clause_id": cid, "disposition": "requirement", "member_refs": ["r1"], "reason": "要求"}],
+        "issues": [],
+    }
+    with pytest.raises(PolicyEvidenceError) as exc_info:
+        _validate_response(raw_bundled, clauses, sources)
+    assert exc_info.value.code == "MODEL_INVALID_OUTPUT"
+    assert exc_info.value.details["path"] == "requirements[0]"
+
+    raw_split = {
+        "requirements": [
+            _mk_req("r1", "2年以上相关工作经验", numbers=[num_item], clause_id=cid),
+            _mk_req("r2", "熟悉常用的生物信息学工具和软件，如Python、R、shell等", clause_id=cid),
+        ],
+        "logic_groups": [],
+        "coverage": other_cov + [{"clause_id": cid, "disposition": "requirement", "member_refs": ["r1", "r2"], "reason": "拆分"}],
+        "issues": [],
+    }
+    validated = _validate_response(raw_split, clauses, sources)
+    assert len(validated["requirements"]) == 2
+    # _preserve_repair_semantics must allow modifying requirements[0] and appending requirements[1]
+    _preserve_repair_semantics(raw_bundled, raw_split, "requirements[0]")
+
+    # Non-bundled single-predicate requirement must not trigger false positive
+    single_text = "2年以上Python开发经验"
+    bundle_single = prepare_source_bundle(single_text, None, semantic_sections=True)
+    s_sources = {s["source_id"]: s for s in bundle_single["sources"]}
+    s_clauses = {c["clause_id"]: c for c in bundle_single["clauses"]}
+    s_cid = bundle_single["clauses"][0]["clause_id"]
+    raw_single = {
+        "requirements": [_mk_req("r1", single_text, clause_id=s_cid)],
+        "logic_groups": [],
+        "coverage": [{"clause_id": s_cid, "disposition": "requirement", "member_refs": ["r1"], "reason": "单一要求"}],
+        "issues": [],
+    }
+    assert len(_validate_response(raw_single, s_clauses, s_sources)["requirements"]) == 1

@@ -23,6 +23,7 @@ _TASK = (
     "satisfied + confirmed 表示直接支撑；not_satisfied + confirmed 表示明确反证；"
     "unknown + partial 表示部分支撑或正反冲突；unknown + none 表示无证据，evidence 必须为空。"
     "有 minimum_experience_months 且没有汇总年限时，引齐职责和对应 experience_date。"
+    "简历中出现‘至今/目前/present’等当前时间表述时，一律以输入中的 reference_date 为当前基准日期计算时长。"
     "组合是原文逻辑上下文，只对 criteria 列表中的单项返回结果。\n"
 )
 

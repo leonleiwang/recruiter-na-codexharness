@@ -18,7 +18,7 @@ _MINIMUM = re.compile(
 )
 _TENURE_REQUIREMENT = re.compile(rf"(?:^|具备|具有|拥有|要求)\s*{_QUANTITY}[^,。;\n]{{0,22}}经验")
 _CLAIM = re.compile(
-    rf"(?:^\s*[-•]?|具备|具有|拥有|已有|有|积累)\s*{_QUANTITY}(?!期|度)[^,。;\n]{{0,24}}(?:经验|从业年限)"
+    rf"(?:^\s*[-•]?|具备|具有|拥有|已有|有|积累|(?:工作年限|从业年限|从业背景|工作经验)\s*[:：]?)\s*{_QUANTITY}(?!期|度)[^,。;\n]{{0,24}}(?:经验|从业年限|经历|工作经验|从业经历)"
     rf"|(?:从事|从业|任职|工作|开发|维护|管理|销售|分析|交付)\s*[^,。;\n]{{0,16}}?"
     rf"(?:累计|共计|已满|满|达)?\s*{_QUANTITY}(?!期|度)"
     rf"(?:以上|及以上|余|多)?(?=\s*[,、。;\n]|\s*$)"
@@ -30,6 +30,11 @@ _COUNTING_ASSUMPTION = re.compile(
     rf"(?<![不非])(?:累计|连续)(?=\s*(?:{_QUANTITY}|(?:相关)?(?:工作|从业)?经验(?:时长|年限)|至少|不少于|不低于|满))"
 )
 _EXPERIENCE_SECTIONS = {"work", "internship", "project"}
+_PHD_RE = re.compile(r"博士|ph\.?\s*d|doctor", re.IGNORECASE)
+_WORK_CONTEXT_RE = re.compile(
+    r"公司|医院|研究院|研究所|实验室|中心|工程师|经理|主管|总监|专员|分析师|研究员|技术员|开发|产品|顾问|实习"
+)
+_NON_PHD_EDU_RE = re.compile(r"本科|学士|大专|专科|硕士|研究生|学院|大学|高中|中学")
 _CJK_DATE_SPACE = re.compile(r"(?<=\d)\s+(?=[年月])|(?<=[年月])\s+(?=\d)")
 
 
@@ -93,6 +98,13 @@ def minimum_experience_months(criterion: Mapping[str, Any]) -> int | None:
 def cited_experience_months(
     evidence: Sequence[Mapping[str, Any]], segments: Mapping[str, Mapping[str, Any]],
 ) -> int:
+    phd_exp_ids = {
+        seg["experience_id"]
+        for seg in segments.values()
+        if seg.get("section") == "education"
+        and seg.get("experience_id")
+        and _PHD_RE.search(str(seg.get("text") or ""))
+    }
     qualified_ids = set()
     explicit_months = 0
     date_refs = []
@@ -102,19 +114,47 @@ def cited_experience_months(
         ref = item["source_ref"]
         segment = segments[ref["segment_id"]]
         quote = normalize_source_text(ref["quote"])
+        seg_text = str(segment.get("text") or "")
+        is_phd_edu = segment.get("section") == "education" and (
+            segment.get("experience_id") in phd_exp_ids
+            or bool(_PHD_RE.search(quote))
+            or bool(_PHD_RE.search(seg_text))
+        )
+        is_work_quote = bool(_WORK_CONTEXT_RE.search(quote))
+        is_pure_non_phd_edu = (
+            bool(_NON_PHD_EDU_RE.search(seg_text))
+            and not bool(_WORK_CONTEXT_RE.search(seg_text))
+            and not bool(_PHD_RE.search(seg_text))
+        )
+        is_unknown_work = segment.get("section") == "unknown" and not is_pure_non_phd_edu and (
+            bool(_WORK_CONTEXT_RE.search(seg_text)) or bool(_PHD_RE.search(seg_text)) or len(evidence) >= 2
+        )
+        counts_as_exp = segment.get("section") in _EXPERIENCE_SECTIONS or is_phd_edu or is_work_quote or is_unknown_work
         if segment.get("segment_kind") == "experience_date":
             if quote == normalize_source_text(segment["text"]):
                 exp_id = segment["experience_id"]
                 date_refs.append((exp_id, quote))
                 explicit_date_exp_ids.add(exp_id)
+                if counts_as_exp and exp_id:
+                    qualified_ids.add(exp_id)
+                elif counts_as_exp and not exp_id:
+                    compact_date = _CJK_DATE_SPACE.sub("", quote)
+                    if span := parse_month_interval(compact_date, allow_year_lower_bound=True):
+                        spans.append(span)
+                    else:
+                        for match in find_date_ranges(compact_date):
+                            if span := parse_month_interval(match.group(0), allow_year_lower_bound=True):
+                                spans.append(span)
         else:
-            if segment["section"] in _EXPERIENCE_SECTIONS and segment.get("experience_id"):
+            if counts_as_exp and segment.get("experience_id"):
                 qualified_ids.add(segment["experience_id"])
-            if not _UNCONFIRMED_DURATION.search(quote) and not _NON_TENURE.search(quote):
-                for match in _CLAIM.finditer(quote):
+            flat_quote = re.sub(r"(?<=[\u4e00-\u9fff])\s*\n\s*(?=[\u4e00-\u9fff])", "", quote)
+            flat_quote = re.sub(r"\s*\n\s*", " ", flat_quote)
+            if not _UNCONFIRMED_DURATION.search(flat_quote) and not _NON_TENURE.search(flat_quote):
+                for match in _CLAIM.finditer(flat_quote):
                     quantity, unit = (group for group in match.groups() if group is not None)
                     explicit_months = max(explicit_months, math.floor(_months(quantity, unit)))
-                if segment["section"] in _EXPERIENCE_SECTIONS:
+                if counts_as_exp:
                     compact_quote = _CJK_DATE_SPACE.sub("", quote)
                     has_inline_date = False
                     for match in find_date_ranges(compact_quote):
@@ -136,8 +176,13 @@ def cited_experience_months(
 
     for experience_id, quote in date_refs:
         compact_date = _CJK_DATE_SPACE.sub("", quote)
-        if experience_id in qualified_ids and (span := parse_month_interval(compact_date, allow_year_lower_bound=True)):
-            spans.append(span)
+        if experience_id in qualified_ids:
+            if span := parse_month_interval(compact_date, allow_year_lower_bound=True):
+                spans.append(span)
+            else:
+                for match in find_date_ranges(compact_date):
+                    if span := parse_month_interval(match.group(0), allow_year_lower_bound=True):
+                        spans.append(span)
     total, previous_end = 0, 0
     for start, end in sorted(spans):
         total += max(0, end - max(start, previous_end))

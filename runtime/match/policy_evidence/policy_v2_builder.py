@@ -39,7 +39,7 @@ POLICY_V2_BUILDER_TASK = (
     "criterion 的 requirement_ids 必须引用已有 IR 语义单元，每个单元至多对应一个判据；"
     "同一条 JD 原文若在 IR 中被拆成多个存在手段-目的、前后衔接或同一闭环关系的单元（如‘通过 AAA、做到 BBB、达成/提升 CCC’），"
     "应通过 requirement_ids 合并为 1 条判据，命名与 definition 聚焦语义侧重点 CCC，不要把一条职责拆成 2～3 条细碎判据。"
-    "仅当两条要求彼此独立且需要单独判定时才分开。"
+    "仅当两条要求彼此独立且需要单独判定时才分开；若 JD IR 已将工作年限/相关工作经历与具体工具/技能拆分为两个独立 requirement_id，必须保持为两条独立判据，严禁合并。每个 requirement_id 全局只能使用一次，严禁在多条判据中重复引用同一 requirement_id。"
     "命名及 definition 保留完整对象、动作、范围、程度、共享年限、AND/OR、条件和例外。"
     "每项 source_quotes 用 clause_id 和逐字 quote，和所关联 IR 单元的原文一致；"
     "同一来源条款可能有不同 IR 单元，不能以引用整段代替语义链接。"
@@ -50,7 +50,7 @@ POLICY_V2_BUILDER_TASK = (
     "凡可从简历中的过往经历、项目、工具使用、客户类型、业务动作或业绩取证的判据，应包含 resume。"
     "例如入院流程、国产产品直销、新客户开发或回款，可从候选人描述的实际工作取证。"
     "如还需追问个人职责、独立完成程度或业绩口径，同时加 interview，保留 resume。"
-    "trait 及出差意愿等只能由本人当下确认的意愿或承诺仅用 interview。"
+    "trait 及出差意愿等只能由本人当下确认的意愿或承诺仅用 interview；纯软素质（如沟通能力、团队合作、抗压能力、责任心、学习能力等）必须归为 dimension=trait 且 verification_methods=[\"interview\"]，不得放入 resume。"
     "需查验证书、学历证明等材料时用 document；若简历可提供相关线索，可同时加 resume，证书声明不等于验真。"
     "选择 resume 不代表判据已满足，仍按证据标准区分完整、部分和缺失证据。仅当无法确定任何适用渠道时用 []。"
     "按原文标明 education（仅用于明确学历层级底线，如本科及以上/硕士及以上）、work_experience（仅用于任职要求/岗位要求中明确要求的过往工作年限或相关行业/岗位工作经历；岗位职责中的日常工作任务如配合评审、协助推广标为 other，不标为 work_experience）、"
@@ -69,6 +69,7 @@ POLICY_V2_BUILDER_TASK = (
     "证据标准用 required_facts、partial_rule、contradiction_rule；当判据包含手段/过程动作（AAA、BBB）与核心目标/结果（CCC）时，"
     "required_facts 应以核心目标 CCC 为判定锚点：即使简历未逐字写明前置动作 AAA 或 BBB，只要明确体现了核心结果或等价职责 CCC 也可判定为满足或部分满足，不要把每个前置动词都写成缺一不可的必含词。"
     "对于同时要求 A 且 B 的复合硬门槛（如‘本科及以上且医学检验专业’），contradiction_rule 须使用反逻辑‘明确不满足 A 或明确不满足 B’，不得写成‘不满足 A 且不满足 B’。"
+    "对于带‘等’字的代表性工具或技能枚举（如‘熟悉 Python、R、shell 等常用工具’），required_facts 应明确为‘掌握其中核心工具并在相关项目或工作中有实际分析/使用实践即可，不要求简历逐字列出全部枚举工具’。"
     "已明确适用面试的判据保留其证据边界，"
     "不要因为缺少量化指标而留空或自定最低指标；原文未写明最低年限时保留原文经验要求并照常生成完整三字段标准，不因未量化年限而留空或报阻塞。"
     "存在跨方向累计等歧义时仍尽量依据原文生成忠实的三字段证据标准，仅当要求本身无法形成可核验含义时才设为 null。"
@@ -155,8 +156,8 @@ def _rule(row: dict, units: list, cid: str, refs: list, issues: list) -> tuple[d
     effective_kind = "other" if (is_trait or pure_duty) and kind in ("education", "work_experience") else kind
     effective_hard = False if (is_trait or pure_duty) else row["explicit_hard"]
     explicit = {
-        "preferred" if (unit["clause_type"] == "preference" or pure_duty) else unit["explicit_level"]
-        for unit in units if unit["clause_type"] == "preference" or pure_duty or unit["explicit_level"] is not None
+        "must" if pure_duty else ("preferred" if unit["clause_type"] == "preference" else unit["explicit_level"])
+        for unit in units if pure_duty or unit["clause_type"] == "preference" or unit["explicit_level"] is not None
     }
     basis = {
         "criterion_id": cid, "requirement_ids": row["requirement_ids"], "requirement_kind": effective_kind,

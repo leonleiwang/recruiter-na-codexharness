@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from time import monotonic
 from typing import Any
@@ -370,9 +371,17 @@ def _assess_consistency(
         if result == "satisfied" and any(row["criterion_result"] != "satisfied" for row in grounded):
             assessment = next(row for row in grounded if row["criterion_result"] != "satisfied")
         elif conflicts:
+            raw_summary = (
+                str(selected.get("reasoning_summary") or "").strip()
+                or str(first.get("reasoning_summary") or "").strip()
+                or str(second.get("reasoning_summary") or "").strip()
+            )
+            conflict_summary = (
+                f"两次独立核验存在分歧，待复核：{raw_summary}" if raw_summary else "两次独立核验存在分歧，需结合简历原文复核。"
+            )
             assessment = build_criterion_assessment(
                 criterion,
-                {**selected, "criterion_result": result, "evidence_status": strength, "reasoning_summary": ""},
+                {**selected, "criterion_result": result, "evidence_status": strength, "reasoning_summary": conflict_summary},
                 segmented_resume=segmented, mode=mode, consistency_result=True,
                 v2_rules=v2_rules,
             )
@@ -493,6 +502,7 @@ def review_document(
         "policy_id": valid_policy["policy_id"],
         "policy_version": valid_policy["version"],
         "mode": mode,
+        "reference_date": datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d"),
         "criteria": [
             project_v2_criterion(c, rules[c["criterion_id"]]) if is_v2 else {
                 "criterion_id": c["criterion_id"],

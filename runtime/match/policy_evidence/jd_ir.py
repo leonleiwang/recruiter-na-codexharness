@@ -8,6 +8,7 @@ from dataclasses import replace
 from functools import partial
 from graphlib import CycleError, TopologicalSorter
 from math import isfinite
+import re
 from typing import Any
 
 from match.llm.providers import StructuredModel
@@ -36,8 +37,9 @@ JD_IR_TASK = (
     "先对每条 JD 原文做语义分析，找出核心诉求与侧重点：若一条描述表达的是递进、手段-目的或同一业务闭环"
     "（例如‘通过/梳理 AAA，做到 BBB，完成/达到/提高 CCC’），应保留为一个聚焦核心目标 CCC 的语义单元，"
     "不要机械按标点或动词拆成 2～3 个零碎单元；仅当同一条里并列了彼此独立、可单独核验的要求时"
-    "（如学历与专业、经验年限与资格证、互不相关的两个业务领域）才拆开，同时用 logic_groups 保留有原文依据的 AND/OR 以及嵌套，"
+    "（如学历与专业、经验年限与资格证、经验年限/相关工作经历与具体工具/技能要求、互不相关的两个业务领域）才拆开，同时用 logic_groups 保留有原文依据的 AND/OR 以及嵌套，"
     "member_refs 可引用语义单元或其他组。不要按标点制造 AND，不扁平化嵌套。"
+    "强制拆分规则：同一条款中若同时包含「工作年限/相关工作经历」与「具体工具/软件/技术栈或独立能力要求」（例如‘2年以上相关工作经验，熟悉常用的生物信息学工具和软件，如Python、R、shell等’、‘3年以上临床经验，具备独立数据分析能力’），即使写在同一句内，也必须拆分为 2 个独立的 requirement 语义单元：1 个仅保留工作年限/相关工作经历（source_quotes 仅引年限/工作经验子句），1 个仅保留工具/软件/能力要求（source_quotes 仅引工具/能力子句），严禁合并为 1 个单元。"
     "共享限定写在对应组的 qualifiers/conditions，不能将共同年限变成两个累计门槛。"
     "每个 numbers 元素用 operator、value、upper_value、unit、scope 保留比较符、数值、单位、范围和作用域，"
     "例如 3 年以上写 gte、3、null、年，数值区间写 range 和两个端点，区间端点是否包含保留在原文或 conditions。"
@@ -318,11 +320,39 @@ def _bind_coverage(raw: list, clauses: dict, sources: dict, targets: dict) -> li
     return coverage
 
 
+_BUNDLED_EXP_RE = re.compile(
+    r"(?:[0-9一二两三四五六七八九十]+\s*(?:年|个?月)(?:及以上|以上|左右|\+)?\s*[^，。；;]{0,16}(?:工作|从业|相关|岗位|行业|研发|临床|医学|生信|生物信息|项目)\s*(?:经验|经历|年限))"
+    r"|(?:(?:工作|从业|相关)\s*(?:经验|经历|年限)\s*(?:[0-9一二两三四五六七八九十]+\s*(?:年|个?月)))"
+)
+_BUNDLED_SKILL_CLAUSE_RE = re.compile(
+    r"(?:[，,、；;]|并|且|同时|以及)\s*(?:能|能够|可|可以|具备|具有)?\s*(?:熟悉|熟练|精通|掌握|熟练使用|熟练掌握|熟练运用|会使用|擅长|了解)"
+)
+
+
+def _check_bundled_experience_and_skill(reqs: dict[str, dict]) -> None:
+    for index, row in enumerate(reqs.values()):
+        if row["clause_type"] not in ("requirement", "preference"):
+            continue
+        text = row.get("source_text") or "\n".join(q["quote"] for q in row["source_refs"])
+        has_exp = bool(_BUNDLED_EXP_RE.search(text)) or (
+            any(n.get("unit") in ("年", "月", "个月") for n in row["qualifiers"]["numbers"])
+            and bool(re.search(r"(?:工作|从业|相关)(?:经验|经历|年限)", text))
+        )
+        has_skill = bool(_BUNDLED_SKILL_CLAUSE_RE.search(text))
+        if has_exp and has_skill:
+            raise _invalid(
+                f"requirements[{index}]",
+                "该 requirement 单元同时打包了「工作年限/相关工作经历」与「工具/技能/能力要求」，必须拆分为 2 个独立的 requirement 单元：保留原 ref 仅承载工作年限/相关工作经历（source_quotes 仅引年限子句），并在 requirements 末尾追加 1 个新 ref 承载工具/技能/能力要求（source_quotes 仅引工具/技能子句），同时在 coverage 中列出两个 ref。",
+                category="structure",
+            )
+
+
 def _validate_response(raw: dict, clauses: dict, sources: dict) -> dict:
     _check_shape(raw, JD_IR_MODEL_SCHEMA, "response")
     by_section = _bind_records(raw, clauses, sources)
     nested_issues = _bind_logic_and_issues(raw, by_section)
     reqs = by_section["requirements"]
+    _check_bundled_experience_and_skill(reqs)
     coverage = _bind_coverage(raw["coverage"], clauses, sources, {
         "requirement": {
             **{ref: row for ref, row in reqs.items() if row["clause_type"] != "background"},
@@ -365,7 +395,7 @@ def _preserve_repair_semantics(initial: dict, repaired: dict, error_path: str) -
             updated = repaired[section][index] if index < len(repaired[section]) else {}
             for field in names:
                 path = f"{section}[{index}].{field}"
-                if field not in row or error_path == path or error_path.startswith((f"{path}.", f"{path}[")):
+                if field not in row or error_path == path or error_path.startswith((f"{path}.", f"{path}[")) or path.startswith((f"{error_path}.", f"{error_path}[")):
                     continue
                 try:
                     _check_shape(row[field], properties[field], path)

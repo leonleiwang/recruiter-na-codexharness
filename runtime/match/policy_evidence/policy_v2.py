@@ -83,9 +83,12 @@ def resolve_policy_v2_rule(
                 "basis": "explicit_preference" if explicit_level == "preferred" else "explicit_exception"}
     if explicit_hard:
         return {"level": "must", "hard_filter": True, "red_line": False, "basis": "explicit_hard"}
-    if requirement_kind in ("education", "work_experience"):
+    if requirement_kind == "education":
         return {"level": "must", "hard_filter": True, "red_line": False,
                 "basis": "explicit_level" if explicit_level else "default_gate"}
+    if requirement_kind == "work_experience":
+        return {"level": "must", "hard_filter": False, "red_line": False,
+                "basis": "explicit_level" if explicit_level else "default_must"}
     return {"level": explicit_level or "preferred", "hard_filter": False, "red_line": False,
             "basis": "explicit_level" if explicit_level else "default_preference"}
 
@@ -208,9 +211,16 @@ def _validate_bases(provenance: Any, criteria: dict, sources: dict, hard: set, r
             raise PolicyEvidenceError("SOURCE_INVALID", f"{cid} 缺少 JD IR 或人工补录的原文依据")
         rule = resolve_policy_v2_rule(**{key: basis[key] for key in
                                       ("requirement_kind", "explicit_level", "explicit_hard", "allows_exception")})
-        if (criterion["level"], cid in hard, cid in red, basis["basis"]) != (
-            rule["level"], rule["hard_filter"], rule["red_line"], rule["basis"],
-        ):
+        actual = (criterion["level"], cid in hard, cid in red, basis["basis"])
+        expected = (rule["level"], rule["hard_filter"], rule["red_line"], rule["basis"])
+        legacy_work_exp_ok = (
+            basis["requirement_kind"] == "work_experience"
+            and not basis["explicit_hard"]
+            and not basis["allows_exception"]
+            and basis["explicit_level"] in (None, "must")
+            and actual == ("must", True, False, "explicit_level" if basis["explicit_level"] else "default_gate")
+        )
+        if actual != expected and not legacy_work_exp_ok:
             raise PolicyEvidenceError("SCHEMA_INVALID", f"{cid} 的重要程度或索引与原文规则依据不一致")
         if rule["red_line"]:
             ref = validate_source_ref(basis["prohibition_ref"], sources, f"{label}.prohibition_ref")
