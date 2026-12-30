@@ -1,0 +1,49 @@
+{
+  "outcome": "PASSED_AFTER_REPAIR",
+  "repair_rounds": 1,
+  "initial_issues": [
+    {
+      "issue_id": "REV-001",
+      "category": "EVIDENCE_BOUNDARY_ERROR",
+      "severity": "MINOR",
+      "criterion_id": "CRT-59C35397CCD1",
+      "criterion_name": "本科及以上在读，25/26届优先，有相关学习意愿者可放宽",
+      "field": "evidence_standard.contradiction_rule",
+      "jd_quote": "本科及以上在读，25/26届优先，信息管理、数据科学、计算机、人工智能、大数据等信息类相关专业优先，有相关学习意愿者可放宽",
+      "observed_policy_text": "明确显示最高学历为大专及以下，或明确已毕业且不属于25/26届且无相关学习意愿放宽依据。",
+      "reason": "原 JD 的放宽说明“有相关学习意愿者可放宽”紧接在专业优先条款之后，主要针对专业/届别偏好，而非把“本科及以上在读”这一学历门槛也一并放宽。当前 contradiction_rule 将“已毕业且不属于25/26届且无相关学习意愿”作为反证，等于把“已毕业非25/26届”本身当作不满足学历在读要求，可能误杀已取得本科及以上学历、处于可实习状态的候选人；同时“无相关学习意愿放宽依据”的表述把放宽范围扩大到学历门槛，边界不够清晰。",
+      "suggested_fix": "将 contradiction_rule 收敛为仅针对学历层级：“明确显示最高学历为大专及以下（且无本科及以上在读或已取得本科及以上学历）。”对“已毕业非25/26届”按 unknown/部分支撑处理，不单独作为反证；放宽说明仅用于专业与届别偏好，不用于否定本科及以上学历。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    }
+  ],
+  "remaining_blocking_issues": [],
+  "remaining_issues": [],
+  "diff": [
+    {
+      "criterion_id": "CRT-59C35397CCD1",
+      "criterion_name": "本科及以上在读，25/26届优先，有相关学习意愿者可放宽",
+      "field": "evidence_standard.contradiction_rule",
+      "old_value": "明确显示最高学历为大专及以下，或明确已毕业且不属于25/26届且无相关学习意愿放宽依据。",
+      "new_value": "明确显示最高学历为大专及以下（且无本科及以上在读或已取得本科及以上学历）。",
+      "issue_ids": [
+        "REV-001"
+      ],
+      "reason": "原 JD 的放宽说明“有相关学习意愿者可放宽”紧接在专业优先条款之后，主要针对专业/届别偏好，而非把“本科及以上在读”这一学历门槛也一并放宽。当前 contradiction_rule 将“已毕业且不属于25/26届且无相关学习意愿”作为反证，等于把“已毕业非25/26届”本身当作不满足学历在读要求，可能误杀已取得本科及以上学历、处于可实习状态的候选人；同时“无相关学习意愿放宽依据”的表述把放宽范围扩大到学历门槛，边界不够清晰。收敛为仅针对学历层级，对“已毕业非25/26届”按 unknown/部分支撑处理。"
+    }
+  ],
+  "regression": {
+    "accepted": true,
+    "issue_resolutions": [
+      {
+        "issue_id": "REV-001",
+        "resolution_status": "RESOLVED",
+        "reason": "新的 contradiction_rule 已收敛为仅针对学历层级：“明确显示最高学历为大专及以下（且无本科及以上在读或已取得本科及以上学历）”。这消除了原问题中把“已毕业且不属于25/26届且无相关学习意愿”当作反证的误杀风险，也不再借放宽说明否定本科及以上学历；已毕业非25/26届不再单独作为反证，符合建议修复方向。"
+      }
+    ],
+    "new_issues": [],
+    "resolved_count": 1
+  },
+  "error": "",
+  "summary_text": "【AI已自动修正 1 处，建议抽检】本科及以上在读，25/26届优先，有相关学习意愿者可放宽（evidence_standard.contradiction_rule）"
+}

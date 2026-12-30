@@ -1,0 +1,745 @@
+{
+  "schema_version": "match-policy/2.0",
+  "policy_id": "POL-NGS-TECH-SUPERVISOR",
+  "role_id": "NGS_TECH_SUPERVISOR",
+  "role_name": "资深二代测序检验技术主管",
+  "profile_id": null,
+  "department": null,
+  "sources": [
+    {
+      "source_id": "SRC-JD-0D97994A479F",
+      "kind": "jd",
+      "content": "岗位职责：\n1、严格按照实验要求，完成二代测序相关实验工作，如DNA提取、建库、测序等。\n2、严格按照要求完成二代测序流程中相关仪器的维护。\n3、确保按时完成实验进度，及时向主管汇报实验进度方面的问题及困难。\n4、负责各类仪器的定标、质控工作，认真填写质控数据，保证检测结果的准确性；\n5、熟悉检测结果的临床意义及影响因素，能对报告单的结果做出合理的解释，做好病人原始资料、检测结果的登记、存档工作。\n6、认真做好实验室工作台面、使用器皿的浸泡、消毒工作；做好实验废弃物和医用垃圾的分类和存放工作。\n7、主动学习医学检验知识，关注国内外医学检验方面的最新信息，定期提交学习报告，提高检验技能和综合素质。\n\n任职要求：\n1、本科及以上学历，医学检验专业。\n2、已经具有检验师资格证或者具有在一年内考取检验师资格证的资质。\n3、熟悉分子生物学、细胞生物学基础理论及实验技能，具有二代测序相关测序平台工作经验者甚佳，有PCR上岗证者优先。\n4、细致认真，处理事情有条不紊，吃苦耐劳。",
+      "content_sha256": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+      "source_path": "jd.text"
+    }
+  ],
+  "evidence_guidelines_ref": {
+    "version": "match-evidence-guidelines/1.1",
+    "sha256": "d61ab1b67c91b9996c32350c36a6b7307c2457f0cee77e50fe98470af3e8cf32"
+  },
+  "version": 3,
+  "state": "frozen",
+  "description": null,
+  "business_challenge": [],
+  "criteria": [
+    {
+      "criterion_id": "CRT-D06C61F98E74",
+      "name": "完成二代测序相关实验工作",
+      "definition": "严格按照实验要求，完成二代测序相关实验工作，包括DNA提取、建库、测序等。",
+      "dimension": "capability",
+      "level": "must",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "在二代测序实验场景中，实际完成过DNA提取、建库、测序等核心实验操作，并遵循实验要求。"
+        ],
+        "partial_rule": "简历或面试中仅提及参与二代测序实验但未明确独立完成DNA提取、建库或测序中任一核心操作，或仅学习过相关理论未实际操作，视为部分支撑。",
+        "contradiction_rule": "明确表示未从事过二代测序相关实验工作，或仅从事与二代测序实验无关的工作。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 6,
+          "end": 44,
+          "quote": "1、严格按照实验要求，完成二代测序相关实验工作，如DNA提取、建库、测序等。"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-811CA0E282C6",
+      "name": "完成二代测序流程中相关仪器的维护",
+      "definition": "严格按照要求完成二代测序流程中相关仪器的维护。",
+      "dimension": "capability",
+      "level": "must",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "在二代测序流程中，实际承担并完成过相关仪器的维护工作，并遵循维护要求。"
+        ],
+        "partial_rule": "简历或面试中仅提及了解仪器维护但未明确实际执行，或维护对象非二代测序流程相关仪器，视为部分支撑。",
+        "contradiction_rule": "明确表示未从事过二代测序流程中相关仪器的维护工作。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 45,
+          "end": 70,
+          "quote": "2、严格按照要求完成二代测序流程中相关仪器的维护。"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-91677F78FFF7",
+      "name": "确保按时完成实验进度并及时汇报问题",
+      "definition": "确保按时完成实验进度，及时向主管汇报实验进度方面的问题及困难。",
+      "dimension": "capability",
+      "level": "must",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "在实验工作中，能够按时完成进度，并在遇到问题时及时向主管汇报。"
+        ],
+        "partial_rule": "简历或面试中仅体现按时完成实验进度但未提及汇报问题，或仅提及汇报但未体现按时完成，视为部分支撑。",
+        "contradiction_rule": "明确表示无法按时完成实验进度，或从不向主管汇报实验问题。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 71,
+          "end": 104,
+          "quote": "3、确保按时完成实验进度，及时向主管汇报实验进度方面的问题及困难。"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-F7C3EBCCADA1",
+      "name": "负责仪器定标、质控并保证检测结果准确性",
+      "definition": "负责各类仪器的定标、质控工作，认真填写质控数据，保证检测结果的准确性。",
+      "dimension": "capability",
+      "level": "must",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "实际负责过仪器的定标和质控工作，认真填写质控数据，并以此保证检测结果的准确性。"
+        ],
+        "partial_rule": "简历或面试中仅提及参与定标或质控之一，或仅填写质控数据但未体现保证检测结果准确性，视为部分支撑。",
+        "contradiction_rule": "明确表示未从事过仪器定标或质控工作。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 105,
+          "end": 142,
+          "quote": "4、负责各类仪器的定标、质控工作，认真填写质控数据，保证检测结果的准确性；"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-F5A21E365592",
+      "name": "熟悉检测结果临床意义并解释报告及登记存档",
+      "definition": "熟悉检测结果的临床意义及影响因素，能对报告单的结果做出合理的解释，做好病人原始资料、检测结果的登记、存档工作。",
+      "dimension": "capability",
+      "level": "must",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "熟悉检测结果的临床意义及影响因素，能够对报告单结果做出合理解释，并完成病人原始资料和检测结果的登记、存档工作。"
+        ],
+        "partial_rule": "简历或面试中仅体现熟悉临床意义但未涉及报告解释或登记存档，或仅做登记存档但未体现临床意义理解，视为部分支撑。",
+        "contradiction_rule": "明确表示不熟悉检测结果的临床意义，或无法对报告单结果做出解释。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 143,
+          "end": 200,
+          "quote": "5、熟悉检测结果的临床意义及影响因素，能对报告单的结果做出合理的解释，做好病人原始资料、检测结果的登记、存档工作。"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-AA039C2E52AB",
+      "name": "做好实验室工作台面及器皿的浸泡消毒",
+      "definition": "认真做好实验室工作台面、使用器皿的浸泡、消毒工作。",
+      "dimension": "capability",
+      "level": "must",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "在实验室工作中，实际执行过工作台面和使用器皿的浸泡、消毒操作。"
+        ],
+        "partial_rule": "简历或面试中仅提及了解消毒要求但未实际执行，或仅执行台面消毒未涉及器皿，视为部分支撑。",
+        "contradiction_rule": "明确表示未从事过实验室台面或器皿的浸泡消毒工作。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 201,
+          "end": 228,
+          "quote": "6、认真做好实验室工作台面、使用器皿的浸泡、消毒工作；"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-9F3A558774BC",
+      "name": "做好实验废弃物和医用垃圾分类存放",
+      "definition": "做好实验废弃物和医用垃圾的分类和存放工作。",
+      "dimension": "capability",
+      "level": "must",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "在实验室工作中，实际执行过实验废弃物和医用垃圾的分类和存放操作。"
+        ],
+        "partial_rule": "简历或面试中仅提及了解分类要求但未实际执行，或仅处理其中一类废弃物，视为部分支撑。",
+        "contradiction_rule": "明确表示未从事过实验废弃物或医用垃圾的分类存放工作。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 228,
+          "end": 249,
+          "quote": "做好实验废弃物和医用垃圾的分类和存放工作。"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-A82411D2EB8B",
+      "name": "主动学习医学检验知识并提交学习报告",
+      "definition": "主动学习医学检验知识，关注国内外医学检验方面的最新信息，定期提交学习报告，提高检验技能和综合素质。",
+      "dimension": "capability",
+      "level": "must",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "有主动学习医学检验知识、关注最新信息的实际行动，并定期提交学习报告以提升检验技能和综合素质。"
+        ],
+        "partial_rule": "简历或面试中仅体现学习意愿但无定期提交学习报告的实际行动，或仅关注信息但未形成学习报告，视为部分支撑。",
+        "contradiction_rule": "明确表示不主动学习医学检验知识或不关注最新信息。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 250,
+          "end": 301,
+          "quote": "7、主动学习医学检验知识，关注国内外医学检验方面的最新信息，定期提交学习报告，提高检验技能和综合素质。"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-588A8DA42FEE",
+      "name": "本科及以上学历",
+      "definition": "具有本科及以上学历。",
+      "dimension": "qualification",
+      "level": "must",
+      "verification_methods": [
+        "resume",
+        "document"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "已取得本科及以上学历。"
+        ],
+        "partial_rule": "简历显示正在攻读本科或以上学历但尚未毕业，或学历信息不完整，视为部分支撑。",
+        "contradiction_rule": "明确最高学历为大专及以下。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 309,
+          "end": 326,
+          "quote": "1、本科及以上学历，医学检验专业。"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-BAA56ADAD0E7",
+      "name": "医学检验专业",
+      "definition": "所学专业为医学检验专业。",
+      "dimension": "qualification",
+      "level": "must",
+      "verification_methods": [
+        "resume",
+        "document"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "所学专业为医学检验专业。"
+        ],
+        "partial_rule": "所学专业为医学检验相关或近缘专业（如临床检验诊断学、医学技术等），但未明确为医学检验专业，视为部分支撑。",
+        "contradiction_rule": "所学专业与医学检验无关且无相关课程或经历。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 309,
+          "end": 326,
+          "quote": "1、本科及以上学历，医学检验专业。"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-8763DDE4797C",
+      "name": "具有检验师资格证或一年内考取资质",
+      "definition": "已经具有检验师资格证，或者具有在一年内考取检验师资格证的资质。",
+      "dimension": "qualification",
+      "level": "must",
+      "verification_methods": [
+        "resume",
+        "document",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "已持有检验师资格证，或具备在一年内考取检验师资格证的资质（如已通过相关考试科目、符合报考条件等）。"
+        ],
+        "partial_rule": "简历或面试中提及正在备考检验师资格证但未明确已具备一年内考取的资质，或资格证信息不完整，视为部分支撑。",
+        "contradiction_rule": "明确表示未持有检验师资格证且不具备在一年内考取的条件。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 327,
+          "end": 359,
+          "quote": "2、已经具有检验师资格证或者具有在一年内考取检验师资格证的资质。"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-FBB2A80E4C55",
+      "name": "熟悉分子生物学和细胞生物学基础理论及实验技能",
+      "definition": "熟悉分子生物学、细胞生物学基础理论及实验技能。",
+      "dimension": "capability",
+      "level": "must",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "掌握分子生物学和细胞生物学的基础理论，并具备相应的实验技能。"
+        ],
+        "partial_rule": "简历或面试中仅体现分子生物学或细胞生物学其中一方面的理论或技能，视为部分支撑。",
+        "contradiction_rule": "明确表示不熟悉分子生物学或细胞生物学基础理论及实验技能。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 360,
+          "end": 416,
+          "quote": "3、熟悉分子生物学、细胞生物学基础理论及实验技能，具有二代测序相关测序平台工作经验者甚佳，有PCR上岗证者优先。"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-1ECB22689A2F",
+      "name": "具有二代测序相关测序平台工作经验者优先",
+      "definition": "具有二代测序相关测序平台工作经验者优先。",
+      "dimension": "experience",
+      "level": "preferred",
+      "verification_methods": [
+        "resume",
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "具有二代测序相关测序平台的工作经验。"
+        ],
+        "partial_rule": "简历或面试中仅提及接触过二代测序平台但未明确实际工作经验，或经验时长极短，视为部分支撑。",
+        "contradiction_rule": "明确表示无二代测序相关测序平台工作经验。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 385,
+          "end": 404,
+          "quote": "具有二代测序相关测序平台工作经验者甚佳"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-7A5E5B3E078F",
+      "name": "有PCR上岗证者优先",
+      "definition": "有PCR上岗证者优先。",
+      "dimension": "qualification",
+      "level": "preferred",
+      "verification_methods": [
+        "resume",
+        "document"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "持有PCR上岗证。"
+        ],
+        "partial_rule": "简历或面试中提及曾参加PCR培训但未明确持有上岗证，视为部分支撑。",
+        "contradiction_rule": "明确表示未持有PCR上岗证。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 405,
+          "end": 415,
+          "quote": "有PCR上岗证者优先"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    },
+    {
+      "criterion_id": "CRT-EF2901B1A3DD",
+      "name": "细致认真、有条不紊、吃苦耐劳",
+      "definition": "细致认真，处理事情有条不紊，吃苦耐劳。",
+      "dimension": "trait",
+      "level": "must",
+      "verification_methods": [
+        "interview"
+      ],
+      "evidence_standard": {
+        "required_facts": [
+          "在面试中表现出细致认真、处理事情有条不紊、吃苦耐劳的特质。"
+        ],
+        "partial_rule": "面试中仅体现其中部分特质，视为部分支撑。",
+        "contradiction_rule": "面试中明确表现出粗心大意、做事混乱或不能吃苦。"
+      },
+      "source_refs": [
+        {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 417,
+          "end": 438,
+          "quote": "4、细致认真，处理事情有条不紊，吃苦耐劳。"
+        }
+      ],
+      "group_id": null,
+      "external_capability_id": null,
+      "review_status": "approved",
+      "revision_note": null
+    }
+  ],
+  "groups": [],
+  "hard_filter_ids": [
+    "CRT-588A8DA42FEE",
+    "CRT-8763DDE4797C"
+  ],
+  "red_line_ids": [],
+  "exclusions": [],
+  "build_provenance": {
+    "provider": "bailian",
+    "model_id": "deepseek-v4.1-flash-1017",
+    "model_version": null,
+    "prompt_version": "policy-v2-draft-build/1.6",
+    "source_bundle_sha256": "07e91e3e27af913c21c8da67f7c83f841d7afd6dd206ccd47970bb979ce9c349",
+    "jd_ir_ref": {
+      "ir_id": "IR-85E61B699C54",
+      "ir_sha256": "6a80e759bd6f1845ace67885d045aea3d12e154622f5afcd6b0e50b74b189f44"
+    },
+    "extraction": {
+      "provider": "bailian",
+      "model_id": "deepseek-v4.1-flash-1017",
+      "model_version": null,
+      "prompt_version": "jd-ir-extract/1.3",
+      "prompt_sha256": "3fb7f4e77f8dc50233eacb77abdc670416ea93e56db8dbd206bd4822ecee30cd",
+      "config_sha256": "104de0154bd0ac9d65ff51b82adbb29c5ca23701d997f8a98c4e4df2844ad9c0",
+      "response_sha256": "a717d0c94afd5f5af0d7029f3ab6096a6eb826a80fc1f26d658c52e555177434",
+      "temperature": 0.0,
+      "thinking_mode": "off",
+      "repair": null
+    },
+    "construction": {
+      "provider": "bailian",
+      "model_id": "deepseek-v4.1-flash-1017",
+      "model_version": null,
+      "prompt_version": "policy-v2-draft-build/1.6",
+      "prompt_sha256": "5de7a02ab7e0232ff7447bcbceb4cf2e0dbf2fc904afe39a67566b5676f1d296",
+      "config_sha256": "e7eebf486b3f5a4bbae937a103551ff09cb95fa21b0951b3a86eaa6899e32f00",
+      "response_sha256": "0f3477a503161327a1262452293dddf58526da00fe92133d349e7083042a074a",
+      "temperature": 0.0,
+      "thinking_mode": "off"
+    },
+    "default_rules_version": "policy-defaults/2.0",
+    "criterion_basis": [
+      {
+        "criterion_id": "CRT-D06C61F98E74",
+        "requirement_ids": [
+          "REQ-0246FAB52FAC"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "must",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_level"
+      },
+      {
+        "criterion_id": "CRT-811CA0E282C6",
+        "requirement_ids": [
+          "REQ-27E8CB578E1B"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "must",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_level"
+      },
+      {
+        "criterion_id": "CRT-91677F78FFF7",
+        "requirement_ids": [
+          "REQ-483FF8E04AD5"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "must",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_level"
+      },
+      {
+        "criterion_id": "CRT-F7C3EBCCADA1",
+        "requirement_ids": [
+          "REQ-79329F13DEC7"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "must",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_level"
+      },
+      {
+        "criterion_id": "CRT-F5A21E365592",
+        "requirement_ids": [
+          "REQ-AC3A3B76A29B"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "must",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_level"
+      },
+      {
+        "criterion_id": "CRT-AA039C2E52AB",
+        "requirement_ids": [
+          "REQ-D9C6C06747DC"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "must",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_level"
+      },
+      {
+        "criterion_id": "CRT-9F3A558774BC",
+        "requirement_ids": [
+          "REQ-F4531BD84D87"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "must",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_level"
+      },
+      {
+        "criterion_id": "CRT-A82411D2EB8B",
+        "requirement_ids": [
+          "REQ-EEF97D164E6A"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "must",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_level"
+      },
+      {
+        "criterion_id": "CRT-588A8DA42FEE",
+        "requirement_ids": [
+          "REQ-A6E253E492DD"
+        ],
+        "requirement_kind": "education",
+        "explicit_level": "must",
+        "explicit_hard": true,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_hard"
+      },
+      {
+        "criterion_id": "CRT-BAA56ADAD0E7",
+        "requirement_ids": [
+          "REQ-135249AD3061"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "must",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_level"
+      },
+      {
+        "criterion_id": "CRT-8763DDE4797C",
+        "requirement_ids": [
+          "REQ-9ABFC1A615C0",
+          "REQ-BE9FC4C1219D"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "must",
+        "explicit_hard": true,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_hard"
+      },
+      {
+        "criterion_id": "CRT-FBB2A80E4C55",
+        "requirement_ids": [
+          "REQ-3F42CC006311"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "must",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_level"
+      },
+      {
+        "criterion_id": "CRT-1ECB22689A2F",
+        "requirement_ids": [
+          "REQ-535F754D156F"
+        ],
+        "requirement_kind": "work_experience",
+        "explicit_level": "preferred",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_preference"
+      },
+      {
+        "criterion_id": "CRT-7A5E5B3E078F",
+        "requirement_ids": [
+          "REQ-F3D7617E39D8"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "preferred",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_preference"
+      },
+      {
+        "criterion_id": "CRT-EF2901B1A3DD",
+        "requirement_ids": [
+          "REQ-3DB628E1798D"
+        ],
+        "requirement_kind": "other",
+        "explicit_level": "must",
+        "explicit_hard": false,
+        "allows_exception": false,
+        "prohibition_ref": null,
+        "prohibited_fact": null,
+        "basis": "explicit_level"
+      }
+    ],
+    "background_refs": {
+      "description": [],
+      "business_challenge": []
+    },
+    "ir_issue_resolutions": []
+  },
+  "approval": {
+    "approval_id": "APR-774F2205C12F",
+    "reviewed_by": "dingtalk:system:policy_upgrade",
+    "reviewed_at": "2026-12-30T07:25:19Z",
+    "review_kind": "business_approval",
+    "draft_sha256": "0f47d07c3a533cf6d2154e84afdff82ceb13f56453ad5ee512899d501d1496f5"
+  },
+  "snapshot_sha256": "d3ec8dede98e4b8a12ef56a1c3bf459d66e8edcf6a1fa7fe72d549e6564f9fe9"
+}

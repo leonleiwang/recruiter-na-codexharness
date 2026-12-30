@@ -1,6 +1,6 @@
 {
   "policy_id": "POL-NGS-TECH-SUPERVISOR",
-  "latest_version": 2,
+  "latest_version": 4,
   "versions": [
     {
       "version": 1,
@@ -19,6 +19,24 @@
       "profile_id": null,
       "approved_by": "hr_policy_v2_approved",
       "approved_at": "2026-12-25T07:05:03Z"
+    },
+    {
+      "version": 3,
+      "snapshot_sha256": "d3ec8dede98e4b8a12ef56a1c3bf459d66e8edcf6a1fa7fe72d549e6564f9fe9",
+      "role_id": "NGS_TECH_SUPERVISOR",
+      "role_name": "资深二代测序检验技术主管",
+      "profile_id": null,
+      "approved_by": "dingtalk:system:policy_upgrade",
+      "approved_at": "2026-12-30T07:25:19Z"
+    },
+    {
+      "version": 4,
+      "snapshot_sha256": "430a5255509208f9f09615b3eaa880ab0d7d49ccb8c5bb521b056b075e70ae8f",
+      "role_id": "NGS_TECH_SUPERVISOR",
+      "role_name": "资深二代测序检验技术主管",
+      "profile_id": null,
+      "approved_by": "dingtalk:system:policy_upgrade",
+      "approved_at": "2026-12-30T07:25:44Z"
     }
   ]
 }

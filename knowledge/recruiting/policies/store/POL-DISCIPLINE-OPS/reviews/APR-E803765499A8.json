@@ -1,0 +1,109 @@
+{
+  "schema_version": "match-policy-review/2.0",
+  "policy_id": "POL-DISCIPLINE-OPS",
+  "draft_id": "DRF-0936301C82B9",
+  "draft_sha256": "aa80516709038535dd707e1be01c47b1f39092ac79448f9fe9da93ba4465654a",
+  "evidence_guidelines_ref": {
+    "version": "match-evidence-guidelines/1.1",
+    "sha256": "d61ab1b67c91b9996c32350c36a6b7307c2457f0cee77e50fe98470af3e8cf32"
+  },
+  "jd_ir_ref": {
+    "ir_id": "IR-5D446CD5905A",
+    "ir_sha256": "586462185f605330a75478f2dbb74711f9c8aabb36a6879337354b2138dd9da9"
+  },
+  "validation_sha256": "46cd684545ac974981298814e0a58fe2ae9a137d1ff9efdb643cd77d84a502ee",
+  "review_kind": "business_approval",
+  "reviewed_by": "dingtalk:system:policy_upgrade",
+  "reviewed_at": "2026-12-30T07:18:00Z",
+  "business_authorization_ref": "dingtalk-policy-confirm:dingtalk:system:policy_upgrade:2026-12-30T07:18:00Z",
+  "confirmed": true,
+  "confirm_all": true,
+  "decisions": [
+    {
+      "criterion_id": "CRT-039219A7EC98",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-056036875943",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-5793ED1DDFBE",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-EE15D75221E3",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-6AE5306AE9E5",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-DD808F37A530",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-5AB7F2FE47EC",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-047A7B5DD539",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-338BD2174795",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-4799E52FAE73",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-98BDCA672826",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-83F92C622FC0",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-BE3260E0DB11",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-250B24D2DFDB",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-2C26070FAFE3",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-6AAC6679D930",
+      "action": "pending"
+    }
+  ],
+  "group_decisions": [],
+  "section_decisions": {
+    "description": "pending",
+    "business_challenge": "pending",
+    "hard_filter_ids": "pending",
+    "red_line_ids": "pending"
+  },
+  "exclusion_decisions": [],
+  "revision_reason": null,
+  "changes": {},
+  "issue_resolutions": [
+    {
+      "issue_id": "ISS-20BDD0402D8B",
+      "action": "resolve",
+      "reason": "HR(dingtalk:system:policy_upgrade) 确认放行阻塞项"
+    },
+    {
+      "issue_id": "ISS-5294AE3107CE",
+      "action": "unresolved",
+      "reason": null
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "policy_id": "POL-DISCIPLINE-OPS",
-  "latest_version": 2,
+  "latest_version": 3,
   "versions": [
     {
       "version": 1,
@@ -19,6 +19,15 @@
       "profile_id": null,
       "approved_by": "hr_policy_v2_approved",
       "approved_at": "2026-12-25T07:05:03Z"
+    },
+    {
+      "version": 3,
+      "snapshot_sha256": "d5eac96acf84f2b29baef6484d0f72fd1bacc0a736f104ada0603b4043984e6a",
+      "role_id": "DISCIPLINE_OPS",
+      "role_name": "学科运营岗",
+      "profile_id": null,
+      "approved_by": "dingtalk:system:policy_upgrade",
+      "approved_at": "2026-12-30T07:18:00Z"
     }
   ]
 }

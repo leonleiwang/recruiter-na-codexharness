@@ -1,0 +1,1710 @@
+{
+  "draft": {
+    "schema_version": "match-policy-draft/2.0",
+    "target_schema_version": "match-policy/2.0",
+    "draft_id": "DRF-0936301C82B9",
+    "policy_id": "POL-DISCIPLINE-OPS",
+    "base_version": 2,
+    "role_id": "DISCIPLINE_OPS",
+    "role_name": "学科运营岗",
+    "profile_id": null,
+    "department": null,
+    "sources": [
+      {
+        "source_id": "SRC-JD-150C46B37CA6",
+        "kind": "jd",
+        "content": "岗位职责：\n1、统筹医学诊断服务相关学科的运营规划制定与全流程落地推进工作；\n2、开发学科领域专家及上下游合作资源，对接内外部各方推动专项项目落地；\n3、设计学科专业推广活动及学术内容方案，支撑前端业务拓展与转化；\n4、监控学科运营核心业务数据指标，定期复盘迭代并输出针对性运营优化方案；\n5、维护学科合作渠道与核心专家关系，保障相关学科业务长效稳定开展；\n6、配合市场、销售等前端部门完成学科专业内容输出与学术支持工作。\n\n任职要求：\n1、硕士及以上学历，医学检验、临床医学、公共卫生等医药相关专业优先；\n2、具备1-3年医疗健康、第三方医学诊断领域学科运营或相关岗位工作经验；\n3、熟悉医学诊断领域相关学科专业知识，掌握运营项目全流程策划执行逻辑；\n4、具备良好的跨部门沟通协调与资源整合能力，可独立对接内外部合作主体；\n5、熟练使用Office系列办公软件，具备基础的业务数据整理、复盘与分析能力；\n6、具备较强的结果导向意识与岗位责任心，能够适应短期出差安排。",
+        "content_sha256": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+        "source_path": "jd.text"
+      }
+    ],
+    "state": "pending_review",
+    "evidence_guidelines_ref": {
+      "version": "match-evidence-guidelines/1.1",
+      "sha256": "d61ab1b67c91b9996c32350c36a6b7307c2457f0cee77e50fe98470af3e8cf32"
+    },
+    "build_provenance": {
+      "provider": "bailian",
+      "model_id": "deepseek-v4.1-flash-1017",
+      "model_version": null,
+      "prompt_version": "policy-v2-draft-build/1.6",
+      "source_bundle_sha256": "efa8f430c845a545ee22468946eeb98f09b5fbfb666ea32d86ab3def186d97d0",
+      "jd_ir_ref": {
+        "ir_id": "IR-5D446CD5905A",
+        "ir_sha256": "586462185f605330a75478f2dbb74711f9c8aabb36a6879337354b2138dd9da9"
+      },
+      "extraction": {
+        "provider": "bailian",
+        "model_id": "deepseek-v4.1-flash-1017",
+        "model_version": null,
+        "prompt_version": "jd-ir-extract/1.3",
+        "prompt_sha256": "3fb7f4e77f8dc50233eacb77abdc670416ea93e56db8dbd206bd4822ecee30cd",
+        "config_sha256": "2479a2a38d482b1ddd61968af362d4f59c7ffa16c1cfe1b96995ee726cfe0ac9",
+        "response_sha256": "c9e8917339b45a6277c288df076c330c3db5ecac9c040aa72837d2903be8e64f",
+        "temperature": 0.0,
+        "thinking_mode": "off",
+        "repair": null
+      },
+      "construction": {
+        "provider": "bailian",
+        "model_id": "deepseek-v4.1-flash-1017",
+        "model_version": null,
+        "prompt_version": "policy-v2-draft-build/1.6",
+        "prompt_sha256": "5de7a02ab7e0232ff7447bcbceb4cf2e0dbf2fc904afe39a67566b5676f1d296",
+        "config_sha256": "4a81839ea86c268e9d15fb9474f1f9fa07a0a9701b2df44eda2fc0de1f9ac213",
+        "response_sha256": "4342b4e4b381d499ab1c21594f5caed217f80be3d64a0a955dc945ec65ae445f",
+        "temperature": 0.0,
+        "thinking_mode": "off"
+      },
+      "default_rules_version": "policy-defaults/2.0",
+      "criterion_basis": [
+        {
+          "criterion_id": "CRT-039219A7EC98",
+          "requirement_ids": [
+            "REQ-A526288EE90B"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-056036875943",
+          "requirement_ids": [
+            "REQ-2E11D37A3DD9"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-5793ED1DDFBE",
+          "requirement_ids": [
+            "REQ-D057CD29A5DD"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-EE15D75221E3",
+          "requirement_ids": [
+            "REQ-6C7A07E84803"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-6AE5306AE9E5",
+          "requirement_ids": [
+            "REQ-AB2A17B53336"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-DD808F37A530",
+          "requirement_ids": [
+            "REQ-798B1CD05C37"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-5AB7F2FE47EC",
+          "requirement_ids": [
+            "REQ-65C2810A09F6"
+          ],
+          "requirement_kind": "education",
+          "explicit_level": "must",
+          "explicit_hard": true,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_hard"
+        },
+        {
+          "criterion_id": "CRT-047A7B5DD539",
+          "requirement_ids": [
+            "REQ-932AF0816849"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "preferred",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_preference"
+        },
+        {
+          "criterion_id": "CRT-338BD2174795",
+          "requirement_ids": [
+            "REQ-11D35612ECC9"
+          ],
+          "requirement_kind": "work_experience",
+          "explicit_level": "must",
+          "explicit_hard": true,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_hard"
+        },
+        {
+          "criterion_id": "CRT-4799E52FAE73",
+          "requirement_ids": [
+            "REQ-528A0DFAF8C7"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-98BDCA672826",
+          "requirement_ids": [
+            "REQ-E306D6BD82E4"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-83F92C622FC0",
+          "requirement_ids": [
+            "REQ-D405E420428F"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-BE3260E0DB11",
+          "requirement_ids": [
+            "REQ-3711BBC77FC2"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-250B24D2DFDB",
+          "requirement_ids": [
+            "REQ-BAAB41742376"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-2C26070FAFE3",
+          "requirement_ids": [
+            "REQ-C066ABD8733D"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-6AAC6679D930",
+          "requirement_ids": [
+            "REQ-B2824012F318"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        }
+      ],
+      "group_basis": [],
+      "background_refs": {
+        "description": [],
+        "business_challenge": []
+      },
+      "ir_issue_resolutions": []
+    },
+    "proposed_criteria": [
+      {
+        "criterion_id": "CRT-039219A7EC98",
+        "name": "统筹医学诊断服务相关学科运营规划制定与全流程落地推进",
+        "definition": "岗位任职者需统筹医学诊断服务相关学科的运营规划制定，并推动该规划全流程落地执行。",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "在医学诊断服务相关学科领域，主导或统筹过运营规划的制定，并推动规划全流程落地执行"
+          ],
+          "partial_rule": "简历仅体现参与运营规划制定或仅参与部分落地推进环节，未明确主导统筹全流程，可判为部分支撑。",
+          "contradiction_rule": "简历明确未涉及医学诊断服务相关学科运营规划制定或落地推进工作，判为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 6,
+            "end": 38,
+            "quote": "1、统筹医学诊断服务相关学科的运营规划制定与全流程落地推进工作；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-056036875943",
+        "name": "开发学科领域专家及上下游合作资源并推动专项项目落地",
+        "definition": "岗位任职者需开发学科领域专家及上下游合作资源，对接内外部各方，推动专项项目落地。",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "有开发学科领域专家或上下游合作资源的实际经历，并通过对内外部各方的对接推动专项项目落地"
+          ],
+          "partial_rule": "简历仅体现开发专家资源或仅体现对接内外部推动项目落地之一，未完整覆盖资源开发与项目落地推动，可判为部分支撑。",
+          "contradiction_rule": "简历明确未涉及学科领域专家或上下游合作资源开发，也未推动专项项目落地，判为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 39,
+            "end": 74,
+            "quote": "2、开发学科领域专家及上下游合作资源，对接内外部各方推动专项项目落地；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-5793ED1DDFBE",
+        "name": "设计学科专业推广活动及学术内容方案支撑前端业务拓展与转化",
+        "definition": "岗位任职者需设计学科专业推广活动及学术内容方案，以支撑前端业务拓展与转化。",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "设计过学科专业推广活动方案或学术内容方案，并用于支撑前端业务拓展或转化"
+          ],
+          "partial_rule": "简历仅体现设计推广活动或学术内容方案之一，或仅参与方案执行而未体现设计职责，可判为部分支撑。",
+          "contradiction_rule": "简历明确未涉及学科专业推广活动或学术内容方案设计，也未支撑前端业务拓展与转化，判为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 75,
+            "end": 107,
+            "quote": "3、设计学科专业推广活动及学术内容方案，支撑前端业务拓展与转化；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-EE15D75221E3",
+        "name": "监控学科运营核心业务数据指标并复盘输出运营优化方案",
+        "definition": "岗位任职者需监控学科运营核心业务数据指标，定期复盘迭代，并输出针对性的运营优化方案。",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "有监控学科运营核心业务数据指标并定期复盘迭代、输出针对性运营优化方案的实际经历"
+          ],
+          "partial_rule": "简历仅体现数据监控或仅体现复盘分析，但未明确输出针对性运营优化方案，可判为部分支撑。",
+          "contradiction_rule": "简历明确未涉及学科运营数据指标监控、复盘迭代或输出运营优化方案，判为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 108,
+            "end": 144,
+            "quote": "4、监控学科运营核心业务数据指标，定期复盘迭代并输出针对性运营优化方案；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-6AE5306AE9E5",
+        "name": "维护学科合作渠道与核心专家关系保障业务长效稳定开展",
+        "definition": "岗位任职者需维护学科合作渠道与核心专家关系，以保障相关学科业务长效稳定开展。",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "有维护学科合作渠道或核心专家关系的实际经历，并有助于相关学科业务长效稳定开展"
+          ],
+          "partial_rule": "简历仅体现维护合作渠道或仅体现维护专家关系之一，未完整覆盖两类关系维护，可判为部分支撑。",
+          "contradiction_rule": "简历明确未涉及学科合作渠道或核心专家关系维护，判为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 145,
+            "end": 178,
+            "quote": "5、维护学科合作渠道与核心专家关系，保障相关学科业务长效稳定开展；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-DD808F37A530",
+        "name": "配合市场销售等前端部门完成学科专业内容输出与学术支持",
+        "definition": "岗位任职者需配合市场、销售等前端部门，完成学科专业内容输出与学术支持工作。",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "有配合市场、销售等前端部门完成学科专业内容输出或学术支持工作的实际经历"
+          ],
+          "partial_rule": "简历仅体现配合前端部门工作但未明确涉及学科专业内容输出或学术支持，可判为部分支撑。",
+          "contradiction_rule": "简历明确未涉及配合市场、销售等前端部门完成学科专业内容输出或学术支持，判为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 179,
+            "end": 211,
+            "quote": "6、配合市场、销售等前端部门完成学科专业内容输出与学术支持工作。"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-5AB7F2FE47EC",
+        "name": "硕士及以上学历",
+        "definition": "岗位任职者需具备硕士及以上学历。",
+        "dimension": "qualification",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "document"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "已取得硕士及以上学历"
+          ],
+          "partial_rule": "简历显示硕士在读且预计毕业，或仅显示本科学历但未明确硕士学历，可判为部分支撑。",
+          "contradiction_rule": "简历明确最高学历为本科及以下，判为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 219,
+            "end": 253,
+            "quote": "1、硕士及以上学历，医学检验、临床医学、公共卫生等医药相关专业优先；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-047A7B5DD539",
+        "name": "医学检验、临床医学、公共卫生等医药相关专业优先",
+        "definition": "岗位任职者专业为医学检验、临床医学、公共卫生等医药相关专业者优先。",
+        "dimension": "qualification",
+        "level": "preferred",
+        "verification_methods": [
+          "resume",
+          "document"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "所学专业为医学检验、临床医学、公共卫生等医药相关专业"
+          ],
+          "partial_rule": "所学专业为医药相关近缘专业但未明确列入示例专业，或简历未列明专业但工作经历高度相关，可判为部分支撑。",
+          "contradiction_rule": "所学专业明确为与医药无关的完全跨大类专业，且无相关医药领域经历，判为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 219,
+            "end": 253,
+            "quote": "1、硕士及以上学历，医学检验、临床医学、公共卫生等医药相关专业优先；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-338BD2174795",
+        "name": "1-3年医疗健康、第三方医学诊断领域学科运营或相关岗位工作经验",
+        "definition": "岗位任职者需具备1-3年医疗健康、第三方医学诊断领域学科运营或相关岗位工作经验。",
+        "dimension": "experience",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "在医疗健康或第三方医学诊断领域从事学科运营或相关岗位工作，累计年限达到1年及以上"
+          ],
+          "partial_rule": "相关领域工作经验不足1年，或经验年限接近但无法精确核算，可判为部分支撑。",
+          "contradiction_rule": "简历明确无医疗健康或第三方医学诊断领域学科运营或相关岗位工作经验，判为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 254,
+            "end": 290,
+            "quote": "2、具备1-3年医疗健康、第三方医学诊断领域学科运营或相关岗位工作经验；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-4799E52FAE73",
+        "name": "熟悉医学诊断领域相关学科专业知识",
+        "definition": "岗位任职者需熟悉医学诊断领域相关学科专业知识。",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "具备医学诊断领域相关学科的专业知识，可通过教育背景、项目经历或工作实践体现"
+          ],
+          "partial_rule": "简历仅体现医学诊断领域一般性了解或仅学习过相关课程但无实践应用，可判为部分支撑。",
+          "contradiction_rule": "简历明确无医学诊断领域相关学科知识背景或经历，判为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 291,
+            "end": 326,
+            "quote": "3、熟悉医学诊断领域相关学科专业知识，掌握运营项目全流程策划执行逻辑；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-98BDCA672826",
+        "name": "掌握运营项目全流程策划执行逻辑",
+        "definition": "岗位任职者需掌握运营项目全流程策划与执行的逻辑。",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "有运营项目全流程策划与执行的实际经历，能体现对策划到执行全流程逻辑的掌握"
+          ],
+          "partial_rule": "简历仅参与运营项目部分环节（如仅执行或仅策划），未体现全流程策划执行逻辑，可判为部分支撑。",
+          "contradiction_rule": "简历明确未涉及运营项目策划或执行工作，判为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 291,
+            "end": 326,
+            "quote": "3、熟悉医学诊断领域相关学科专业知识，掌握运营项目全流程策划执行逻辑；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-83F92C622FC0",
+        "name": "具备跨部门沟通协调与资源整合能力并可独立对接内外部合作主体",
+        "definition": "岗位任职者需具备良好的跨部门沟通协调与资源整合能力，可独立对接内外部合作主体。",
+        "dimension": "trait",
+        "level": "must",
+        "verification_methods": [
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "在过往经历中能体现跨部门沟通协调与资源整合能力，并可独立对接内外部合作主体"
+          ],
+          "partial_rule": "面试中仅体现沟通协调或资源整合之一，或独立对接程度有限，可判为部分支撑。",
+          "contradiction_rule": "面试中明确无法独立对接内外部合作主体或缺乏跨部门协调经历，判为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 327,
+            "end": 362,
+            "quote": "4、具备良好的跨部门沟通协调与资源整合能力，可独立对接内外部合作主体；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-BE3260E0DB11",
+        "name": "熟练使用Office系列办公软件",
+        "definition": "岗位任职者需熟练使用Office系列办公软件。",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "在过往工作或项目中有使用Office系列办公软件的实际实践，能体现熟练使用"
+          ],
+          "partial_rule": "简历仅提及会使用Office但无具体实践场景，或熟练程度不明确，可判为部分支撑。",
+          "contradiction_rule": "简历明确未使用过Office系列办公软件，判为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 363,
+            "end": 402,
+            "quote": "5、熟练使用Office系列办公软件，具备基础的业务数据整理、复盘与分析能力；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-250B24D2DFDB",
+        "name": "具备基础的业务数据整理、复盘与分析能力",
+        "definition": "岗位任职者需具备基础的业务数据整理、复盘与分析能力。",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "有业务数据整理、复盘与分析的实际工作实践，能体现基础的数据处理与分析能力"
+          ],
+          "partial_rule": "简历仅体现数据整理或仅体现分析之一，未完整覆盖整理、复盘与分析，可判为部分支撑。",
+          "contradiction_rule": "简历明确未涉及业务数据整理、复盘或分析工作，判为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 363,
+            "end": 402,
+            "quote": "5、熟练使用Office系列办公软件，具备基础的业务数据整理、复盘与分析能力；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-2C26070FAFE3",
+        "name": "具备较强的结果导向意识与岗位责任心",
+        "definition": "岗位任职者需具备较强的结果导向意识与岗位责任心。",
+        "dimension": "trait",
+        "level": "must",
+        "verification_methods": [
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "面试中能体现较强的结果导向意识与岗位责任心"
+          ],
+          "partial_rule": "面试中仅体现结果导向或责任心之一，或程度一般，可判为部分支撑。",
+          "contradiction_rule": "面试中明确表现出缺乏结果导向或岗位责任心，判为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 403,
+            "end": 434,
+            "quote": "6、具备较强的结果导向意识与岗位责任心，能够适应短期出差安排。"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-6AAC6679D930",
+        "name": "能够适应短期出差安排",
+        "definition": "岗位任职者需能够适应短期出差安排。",
+        "dimension": "trait",
+        "level": "must",
+        "verification_methods": [
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "本人明确表示能够接受短期出差安排"
+          ],
+          "partial_rule": "本人对短期出差安排态度不明确或需视情况而定，可判为部分支撑。",
+          "contradiction_rule": "本人明确表示不能接受短期出差安排，判为不满足。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 403,
+            "end": 434,
+            "quote": "6、具备较强的结果导向意识与岗位责任心，能够适应短期出差安排。"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      }
+    ],
+    "proposed_description": null,
+    "proposed_business_challenge": [],
+    "proposed_groups": [],
+    "proposed_hard_filter_ids": [
+      "CRT-5AB7F2FE47EC",
+      "CRT-338BD2174795"
+    ],
+    "proposed_red_line_ids": [],
+    "proposed_exclusions": [],
+    "issues": [
+      {
+        "issue_id": "ISS-20BDD0402D8B",
+        "kind": "numeric_scope_needs_review",
+        "message": "判据定义的数值、比较符或适用范围未能与原文对应。",
+        "severity": "blocking",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 254,
+            "end": 290,
+            "quote": "2、具备1-3年医疗健康、第三方医学诊断领域学科运营或相关岗位工作经验；"
+          }
+        ],
+        "related_ids": [
+          "CRT-338BD2174795"
+        ]
+      },
+      {
+        "issue_id": "ISS-5294AE3107CE",
+        "kind": "evaluation_hint",
+        "message": "原文未明确短期出差的具体频次或时长，面试时可追问候选人对出差安排的接受程度及过往出差经历。",
+        "severity": "warning",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 403,
+            "end": 434,
+            "quote": "6、具备较强的结果导向意识与岗位责任心，能够适应短期出差安排。"
+          }
+        ],
+        "related_ids": [
+          "REQ-B2824012F318"
+        ]
+      }
+    ],
+    "draft_sha256": "aa80516709038535dd707e1be01c47b1f39092ac79448f9fe9da93ba4465654a"
+  },
+  "jd_ir": {
+    "schema_version": "match-jd-ir/1.0",
+    "source_manifest": [
+      {
+        "source_id": "SRC-JD-150C46B37CA6",
+        "kind": "jd",
+        "content_sha256": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef"
+      }
+    ],
+    "requirements": [
+      {
+        "clause_type": "responsibility",
+        "subject": "岗位任职者",
+        "predicate": "统筹",
+        "object": "医学诊断服务相关学科的运营规划制定与全流程落地推进工作",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "医学诊断服务"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": "医学诊断服务相关学科",
+          "other": [
+            "运营规划制定",
+            "全流程落地推进"
+          ]
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-A526288EE90B",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 6,
+            "end": 38,
+            "quote": "1、统筹医学诊断服务相关学科的运营规划制定与全流程落地推进工作；"
+          }
+        ],
+        "source_text": "1、统筹医学诊断服务相关学科的运营规划制定与全流程落地推进工作；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "responsibility",
+        "subject": "岗位任职者",
+        "predicate": "开发",
+        "object": "学科领域专家及上下游合作资源，对接内外部各方推动专项项目落地",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "学科领域"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": [
+            "开发学科领域专家",
+            "开发上下游合作资源",
+            "对接内外部各方",
+            "推动专项项目落地"
+          ]
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-2E11D37A3DD9",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 39,
+            "end": 74,
+            "quote": "2、开发学科领域专家及上下游合作资源，对接内外部各方推动专项项目落地；"
+          }
+        ],
+        "source_text": "2、开发学科领域专家及上下游合作资源，对接内外部各方推动专项项目落地；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "responsibility",
+        "subject": "岗位任职者",
+        "predicate": "设计",
+        "object": "学科专业推广活动及学术内容方案，支撑前端业务拓展与转化",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "学科专业推广",
+            "学术内容"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": [
+            "设计推广活动方案",
+            "设计学术内容方案",
+            "支撑前端业务拓展与转化"
+          ]
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-D057CD29A5DD",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 75,
+            "end": 107,
+            "quote": "3、设计学科专业推广活动及学术内容方案，支撑前端业务拓展与转化；"
+          }
+        ],
+        "source_text": "3、设计学科专业推广活动及学术内容方案，支撑前端业务拓展与转化；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "responsibility",
+        "subject": "岗位任职者",
+        "predicate": "监控、复盘迭代并输出",
+        "object": "学科运营核心业务数据指标，定期复盘迭代并输出针对性运营优化方案",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "学科运营"
+          ],
+          "tools": [],
+          "methods": [
+            "监控",
+            "定期复盘迭代"
+          ],
+          "degree": null,
+          "scope": "学科运营核心业务数据指标",
+          "other": [
+            "输出针对性运营优化方案"
+          ]
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-6C7A07E84803",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 108,
+            "end": 144,
+            "quote": "4、监控学科运营核心业务数据指标，定期复盘迭代并输出针对性运营优化方案；"
+          }
+        ],
+        "source_text": "4、监控学科运营核心业务数据指标，定期复盘迭代并输出针对性运营优化方案；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "responsibility",
+        "subject": "岗位任职者",
+        "predicate": "维护",
+        "object": "学科合作渠道与核心专家关系，保障相关学科业务长效稳定开展",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "学科合作"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": [
+            "维护学科合作渠道",
+            "维护核心专家关系",
+            "保障相关学科业务长效稳定开展"
+          ]
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-AB2A17B53336",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 145,
+            "end": 178,
+            "quote": "5、维护学科合作渠道与核心专家关系，保障相关学科业务长效稳定开展；"
+          }
+        ],
+        "source_text": "5、维护学科合作渠道与核心专家关系，保障相关学科业务长效稳定开展；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "responsibility",
+        "subject": "岗位任职者",
+        "predicate": "配合完成",
+        "object": "学科专业内容输出与学术支持工作",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "学科专业内容",
+            "学术支持"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": "配合市场、销售等前端部门",
+          "other": [
+            "配合市场、销售等前端部门"
+          ]
+        },
+        "explicit_level": null,
+        "conditions": [
+          "配合市场、销售等前端部门"
+        ],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-798B1CD05C37",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 179,
+            "end": 211,
+            "quote": "6、配合市场、销售等前端部门完成学科专业内容输出与学术支持工作。"
+          }
+        ],
+        "source_text": "6、配合市场、销售等前端部门完成学科专业内容输出与学术支持工作。",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": "岗位任职者",
+        "predicate": "具备",
+        "object": "硕士及以上学历",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": "硕士及以上",
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-65C2810A09F6",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 219,
+            "end": 253,
+            "quote": "1、硕士及以上学历，医学检验、临床医学、公共卫生等医药相关专业优先；"
+          }
+        ],
+        "source_text": "1、硕士及以上学历，医学检验、临床医学、公共卫生等医药相关专业优先；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "preference",
+        "subject": "岗位任职者",
+        "predicate": "专业为",
+        "object": "医学检验、临床医学、公共卫生等医药相关专业",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "医学检验",
+            "临床医学",
+            "公共卫生",
+            "医药相关专业"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "preferred",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-932AF0816849",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 219,
+            "end": 253,
+            "quote": "1、硕士及以上学历，医学检验、临床医学、公共卫生等医药相关专业优先；"
+          }
+        ],
+        "source_text": "1、硕士及以上学历，医学检验、临床医学、公共卫生等医药相关专业优先；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": "岗位任职者",
+        "predicate": "具备",
+        "object": "医疗健康、第三方医学诊断领域学科运营或相关岗位工作经验",
+        "qualifiers": {
+          "numbers": [
+            {
+              "operator": "range",
+              "value": 1,
+              "upper_value": 3,
+              "unit": "年",
+              "scope": "医疗健康、第三方医学诊断领域学科运营或相关岗位工作经验",
+              "source_ref": {
+                "source_id": "SRC-JD-150C46B37CA6",
+                "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+                "start": 254,
+                "end": 290,
+                "quote": "2、具备1-3年医疗健康、第三方医学诊断领域学科运营或相关岗位工作经验；"
+              }
+            }
+          ],
+          "domains": [
+            "医疗健康",
+            "第三方医学诊断",
+            "学科运营"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": "医疗健康、第三方医学诊断领域学科运营或相关岗位",
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-11D35612ECC9",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 254,
+            "end": 290,
+            "quote": "2、具备1-3年医疗健康、第三方医学诊断领域学科运营或相关岗位工作经验；"
+          }
+        ],
+        "source_text": "2、具备1-3年医疗健康、第三方医学诊断领域学科运营或相关岗位工作经验；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": "岗位任职者",
+        "predicate": "熟悉",
+        "object": "医学诊断领域相关学科专业知识",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "医学诊断领域相关学科"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-528A0DFAF8C7",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 291,
+            "end": 326,
+            "quote": "3、熟悉医学诊断领域相关学科专业知识，掌握运营项目全流程策划执行逻辑；"
+          }
+        ],
+        "source_text": "3、熟悉医学诊断领域相关学科专业知识，掌握运营项目全流程策划执行逻辑；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": "岗位任职者",
+        "predicate": "掌握",
+        "object": "运营项目全流程策划执行逻辑",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "运营项目"
+          ],
+          "tools": [],
+          "methods": [
+            "全流程策划执行"
+          ],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-E306D6BD82E4",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 291,
+            "end": 326,
+            "quote": "3、熟悉医学诊断领域相关学科专业知识，掌握运营项目全流程策划执行逻辑；"
+          }
+        ],
+        "source_text": "3、熟悉医学诊断领域相关学科专业知识，掌握运营项目全流程策划执行逻辑；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": "岗位任职者",
+        "predicate": "具备",
+        "object": "良好的跨部门沟通协调与资源整合能力，可独立对接内外部合作主体",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": [
+            "跨部门沟通协调能力",
+            "资源整合能力",
+            "独立对接内外部合作主体"
+          ]
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-D405E420428F",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 327,
+            "end": 362,
+            "quote": "4、具备良好的跨部门沟通协调与资源整合能力，可独立对接内外部合作主体；"
+          }
+        ],
+        "source_text": "4、具备良好的跨部门沟通协调与资源整合能力，可独立对接内外部合作主体；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": "岗位任职者",
+        "predicate": "熟练使用",
+        "object": "Office系列办公软件",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [
+            "Office系列办公软件"
+          ],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-3711BBC77FC2",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 363,
+            "end": 402,
+            "quote": "5、熟练使用Office系列办公软件，具备基础的业务数据整理、复盘与分析能力；"
+          }
+        ],
+        "source_text": "5、熟练使用Office系列办公软件，具备基础的业务数据整理、复盘与分析能力；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": "岗位任职者",
+        "predicate": "具备",
+        "object": "基础的业务数据整理、复盘与分析能力",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "业务数据"
+          ],
+          "tools": [],
+          "methods": [
+            "数据整理",
+            "复盘",
+            "分析"
+          ],
+          "degree": null,
+          "scope": null,
+          "other": [
+            "基础"
+          ]
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-BAAB41742376",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 363,
+            "end": 402,
+            "quote": "5、熟练使用Office系列办公软件，具备基础的业务数据整理、复盘与分析能力；"
+          }
+        ],
+        "source_text": "5、熟练使用Office系列办公软件，具备基础的业务数据整理、复盘与分析能力；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": "岗位任职者",
+        "predicate": "具备",
+        "object": "较强的结果导向意识与岗位责任心",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": [
+            "结果导向意识",
+            "岗位责任心"
+          ]
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-C066ABD8733D",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 403,
+            "end": 434,
+            "quote": "6、具备较强的结果导向意识与岗位责任心，能够适应短期出差安排。"
+          }
+        ],
+        "source_text": "6、具备较强的结果导向意识与岗位责任心，能够适应短期出差安排。",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": "岗位任职者",
+        "predicate": "能够适应",
+        "object": "短期出差安排",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": [
+            "短期出差"
+          ]
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-B2824012F318",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-150C46B37CA6",
+            "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+            "start": 403,
+            "end": 434,
+            "quote": "6、具备较强的结果导向意识与岗位责任心，能够适应短期出差安排。"
+          }
+        ],
+        "source_text": "6、具备较强的结果导向意识与岗位责任心，能够适应短期出差安排。",
+        "logic_refs": [],
+        "issue_ids": []
+      }
+    ],
+    "logic_groups": [],
+    "coverage": [
+      {
+        "clause_id": "CL-AB363610098E",
+        "source_ref": {
+          "source_id": "SRC-JD-150C46B37CA6",
+          "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+          "start": 6,
+          "end": 38,
+          "quote": "1、统筹医学诊断服务相关学科的运营规划制定与全流程落地推进工作；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-A526288EE90B"
+        ],
+        "reason": "岗位职责语义单元"
+      },
+      {
+        "clause_id": "CL-DB7E3EFBF21E",
+        "source_ref": {
+          "source_id": "SRC-JD-150C46B37CA6",
+          "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+          "start": 39,
+          "end": 74,
+          "quote": "2、开发学科领域专家及上下游合作资源，对接内外部各方推动专项项目落地；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-2E11D37A3DD9"
+        ],
+        "reason": "岗位职责语义单元"
+      },
+      {
+        "clause_id": "CL-EB6620886BB8",
+        "source_ref": {
+          "source_id": "SRC-JD-150C46B37CA6",
+          "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+          "start": 75,
+          "end": 107,
+          "quote": "3、设计学科专业推广活动及学术内容方案，支撑前端业务拓展与转化；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-D057CD29A5DD"
+        ],
+        "reason": "岗位职责语义单元"
+      },
+      {
+        "clause_id": "CL-BF277F5BD5E6",
+        "source_ref": {
+          "source_id": "SRC-JD-150C46B37CA6",
+          "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+          "start": 108,
+          "end": 144,
+          "quote": "4、监控学科运营核心业务数据指标，定期复盘迭代并输出针对性运营优化方案；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-6C7A07E84803"
+        ],
+        "reason": "岗位职责语义单元"
+      },
+      {
+        "clause_id": "CL-927A0DF77AA3",
+        "source_ref": {
+          "source_id": "SRC-JD-150C46B37CA6",
+          "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+          "start": 145,
+          "end": 178,
+          "quote": "5、维护学科合作渠道与核心专家关系，保障相关学科业务长效稳定开展；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-AB2A17B53336"
+        ],
+        "reason": "岗位职责语义单元"
+      },
+      {
+        "clause_id": "CL-BC23DF32D290",
+        "source_ref": {
+          "source_id": "SRC-JD-150C46B37CA6",
+          "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+          "start": 179,
+          "end": 211,
+          "quote": "6、配合市场、销售等前端部门完成学科专业内容输出与学术支持工作。"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-798B1CD05C37"
+        ],
+        "reason": "岗位职责语义单元"
+      },
+      {
+        "clause_id": "CL-F4A16D5C883D",
+        "source_ref": {
+          "source_id": "SRC-JD-150C46B37CA6",
+          "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+          "start": 219,
+          "end": 253,
+          "quote": "1、硕士及以上学历，医学检验、临床医学、公共卫生等医药相关专业优先；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-65C2810A09F6",
+          "REQ-932AF0816849"
+        ],
+        "reason": "学历为必须要求，专业为优先条件，拆分为两个语义单元"
+      },
+      {
+        "clause_id": "CL-29686472B63F",
+        "source_ref": {
+          "source_id": "SRC-JD-150C46B37CA6",
+          "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+          "start": 254,
+          "end": 290,
+          "quote": "2、具备1-3年医疗健康、第三方医学诊断领域学科运营或相关岗位工作经验；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-11D35612ECC9"
+        ],
+        "reason": "工作年限与领域经验要求"
+      },
+      {
+        "clause_id": "CL-9FF6282A12AE",
+        "source_ref": {
+          "source_id": "SRC-JD-150C46B37CA6",
+          "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+          "start": 291,
+          "end": 326,
+          "quote": "3、熟悉医学诊断领域相关学科专业知识，掌握运营项目全流程策划执行逻辑；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-528A0DFAF8C7",
+          "REQ-E306D6BD82E4"
+        ],
+        "reason": "专业知识与运营项目逻辑掌握要求，拆分为两个独立能力要求"
+      },
+      {
+        "clause_id": "CL-61B38D8841D6",
+        "source_ref": {
+          "source_id": "SRC-JD-150C46B37CA6",
+          "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+          "start": 327,
+          "end": 362,
+          "quote": "4、具备良好的跨部门沟通协调与资源整合能力，可独立对接内外部合作主体；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-D405E420428F"
+        ],
+        "reason": "沟通协调与资源整合能力要求"
+      },
+      {
+        "clause_id": "CL-6044F14EEBF7",
+        "source_ref": {
+          "source_id": "SRC-JD-150C46B37CA6",
+          "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+          "start": 363,
+          "end": 402,
+          "quote": "5、熟练使用Office系列办公软件，具备基础的业务数据整理、复盘与分析能力；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-3711BBC77FC2",
+          "REQ-BAAB41742376"
+        ],
+        "reason": "工具使用与数据能力要求，拆分为两个独立要求"
+      },
+      {
+        "clause_id": "CL-0C2BA0BAB09A",
+        "source_ref": {
+          "source_id": "SRC-JD-150C46B37CA6",
+          "source_hash": "57093745d0531068488dc75ad38b07ae301a9460f7364498506e1ea4a75d14ef",
+          "start": 403,
+          "end": 434,
+          "quote": "6、具备较强的结果导向意识与岗位责任心，能够适应短期出差安排。"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-C066ABD8733D",
+          "REQ-B2824012F318"
+        ],
+        "reason": "结果导向/责任心与出差适应要求，拆分为两个独立要求"
+      }
+    ],
+    "issues": [],
+    "isolated_coverage": [],
+    "validation_status": "valid",
+    "build_provenance": {
+      "provider": "bailian",
+      "model_id": "deepseek-v4.1-flash-1017",
+      "model_version": null,
+      "prompt_version": "jd-ir-extract/1.3",
+      "prompt_sha256": "3fb7f4e77f8dc50233eacb77abdc670416ea93e56db8dbd206bd4822ecee30cd",
+      "config_sha256": "2479a2a38d482b1ddd61968af362d4f59c7ffa16c1cfe1b96995ee726cfe0ac9",
+      "source_bundle_sha256": "efa8f430c845a545ee22468946eeb98f09b5fbfb666ea32d86ab3def186d97d0",
+      "payload_sha256": "47948d0b5d082cf4a606861217adfc5265f031e6655a78414cd96ee4a249c63a",
+      "response_sha256": "c9e8917339b45a6277c288df076c330c3db5ecac9c040aa72837d2903be8e64f",
+      "schema_sha256": "57e4bced7614ac8e508322807b070e948d53e2ce80033de227b253efcbcff0e6",
+      "group_corrections": [],
+      "logical_requests": 1,
+      "attempts": 1,
+      "transport_retries": 0,
+      "stages": [
+        {
+          "stage": "extract",
+          "prompt_version": "jd-ir-extract/1.3",
+          "prompt_sha256": "3fb7f4e77f8dc50233eacb77abdc670416ea93e56db8dbd206bd4822ecee30cd",
+          "config_sha256": "2479a2a38d482b1ddd61968af362d4f59c7ffa16c1cfe1b96995ee726cfe0ac9",
+          "attempts": 1,
+          "provider_requests": 1,
+          "response_sha256": "c9e8917339b45a6277c288df076c330c3db5ecac9c040aa72837d2903be8e64f"
+        }
+      ],
+      "repair_diff": null
+    },
+    "ir_id": "IR-5D446CD5905A",
+    "ir_sha256": "586462185f605330a75478f2dbb74711f9c8aabb36a6879337354b2138dd9da9"
+  },
+  "validation": {
+    "state": "pending_review",
+    "jd_ir": {
+      "status": "valid",
+      "provider": "bailian",
+      "model_id": "deepseek-v4.1-flash-1017",
+      "model_version": null,
+      "prompt_version": "jd-ir-extract/1.3",
+      "prompt_sha256": "3fb7f4e77f8dc50233eacb77abdc670416ea93e56db8dbd206bd4822ecee30cd",
+      "config_sha256": "2479a2a38d482b1ddd61968af362d4f59c7ffa16c1cfe1b96995ee726cfe0ac9",
+      "source_bundle_sha256": "efa8f430c845a545ee22468946eeb98f09b5fbfb666ea32d86ab3def186d97d0",
+      "payload_sha256": "47948d0b5d082cf4a606861217adfc5265f031e6655a78414cd96ee4a249c63a",
+      "response_sha256": "c9e8917339b45a6277c288df076c330c3db5ecac9c040aa72837d2903be8e64f",
+      "schema_sha256": "57e4bced7614ac8e508322807b070e948d53e2ce80033de227b253efcbcff0e6",
+      "group_corrections": [],
+      "logical_requests": 1,
+      "attempts": 1,
+      "transport_retries": 0,
+      "stages": [
+        {
+          "stage": "extract",
+          "prompt_version": "jd-ir-extract/1.3",
+          "prompt_sha256": "3fb7f4e77f8dc50233eacb77abdc670416ea93e56db8dbd206bd4822ecee30cd",
+          "config_sha256": "2479a2a38d482b1ddd61968af362d4f59c7ffa16c1cfe1b96995ee726cfe0ac9",
+          "attempts": 1,
+          "provider_requests": 1,
+          "response_sha256": "c9e8917339b45a6277c288df076c330c3db5ecac9c040aa72837d2903be8e64f"
+        }
+      ],
+      "repair_diff": null
+    },
+    "policy_draft": {
+      "attempts": 1,
+      "provider_requests": 1,
+      "prompt_version": "policy-v2-draft-build/1.6",
+      "prompt_sha256": "5de7a02ab7e0232ff7447bcbceb4cf2e0dbf2fc904afe39a67566b5676f1d296",
+      "config_sha256": "4a81839ea86c268e9d15fb9474f1f9fa07a0a9701b2df44eda2fc0de1f9ac213",
+      "schema_sha256": "72bb9eb3a5a5d44021dee5c8fb0f105212a2febf9f3ce14aef7cb7dca4f55170",
+      "payload_sha256": "6b29d649d3fcc6f3d7d4f6643ab9339c1a8971fb72fc7003c928c8181cd4c00c",
+      "response_sha256": "4342b4e4b381d499ab1c21594f5caed217f80be3d64a0a955dc945ec65ae445f"
+    },
+    "logical_requests": 2,
+    "jd_ir_ref": {
+      "ir_id": "IR-5D446CD5905A",
+      "ir_sha256": "586462185f605330a75478f2dbb74711f9c8aabb36a6879337354b2138dd9da9"
+    },
+    "draft_sha256": "aa80516709038535dd707e1be01c47b1f39092ac79448f9fe9da93ba4465654a",
+    "issues_count": 2,
+    "criteria_count": 16,
+    "issue_counts": {
+      "business": 1,
+      "system": 0,
+      "guidance": 1
+    },
+    "merged_issues": [],
+    "filled_interview_evidence": []
+  }
+}

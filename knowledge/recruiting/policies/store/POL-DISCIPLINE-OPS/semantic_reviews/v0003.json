@@ -1,0 +1,11 @@
+{
+  "outcome": "PASSED",
+  "repair_rounds": 0,
+  "initial_issues": [],
+  "remaining_blocking_issues": [],
+  "remaining_issues": [],
+  "diff": [],
+  "regression": null,
+  "error": "",
+  "summary_text": ""
+}

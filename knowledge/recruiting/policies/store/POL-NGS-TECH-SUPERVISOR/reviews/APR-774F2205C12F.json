@@ -1,0 +1,94 @@
+{
+  "schema_version": "match-policy-review/2.0",
+  "policy_id": "POL-NGS-TECH-SUPERVISOR",
+  "draft_id": "DRF-2F9DAE0EF0D4",
+  "draft_sha256": "0f47d07c3a533cf6d2154e84afdff82ceb13f56453ad5ee512899d501d1496f5",
+  "evidence_guidelines_ref": {
+    "version": "match-evidence-guidelines/1.1",
+    "sha256": "d61ab1b67c91b9996c32350c36a6b7307c2457f0cee77e50fe98470af3e8cf32"
+  },
+  "jd_ir_ref": {
+    "ir_id": "IR-85E61B699C54",
+    "ir_sha256": "6a80e759bd6f1845ace67885d045aea3d12e154622f5afcd6b0e50b74b189f44"
+  },
+  "validation_sha256": "6ed3fc12e634d9842fd64b172432c734649b5cc5d3ea8c5c6cccfb7d595af933",
+  "review_kind": "business_approval",
+  "reviewed_by": "dingtalk:system:policy_upgrade",
+  "reviewed_at": "2026-12-30T07:25:19Z",
+  "business_authorization_ref": "dingtalk-policy-confirm:dingtalk:system:policy_upgrade:2026-12-30T07:25:19Z",
+  "confirmed": true,
+  "confirm_all": true,
+  "decisions": [
+    {
+      "criterion_id": "CRT-D06C61F98E74",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-811CA0E282C6",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-91677F78FFF7",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-F7C3EBCCADA1",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-F5A21E365592",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-AA039C2E52AB",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-9F3A558774BC",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-A82411D2EB8B",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-588A8DA42FEE",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-BAA56ADAD0E7",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-8763DDE4797C",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-FBB2A80E4C55",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-1ECB22689A2F",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-7A5E5B3E078F",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-EF2901B1A3DD",
+      "action": "pending"
+    }
+  ],
+  "group_decisions": [],
+  "section_decisions": {
+    "description": "pending",
+    "business_challenge": "pending",
+    "hard_filter_ids": "pending",
+    "red_line_ids": "pending"
+  },
+  "exclusion_decisions": [],
+  "revision_reason": null,
+  "changes": {},
+  "issue_resolutions": []
+}

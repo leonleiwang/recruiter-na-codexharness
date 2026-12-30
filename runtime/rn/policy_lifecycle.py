@@ -640,6 +640,7 @@ class PolicyLifecycleService:
             model_version=getattr(single, "model_version", None),
             network_authorized=bool(getattr(single, "uses_network", False)),
             text_authorized=True,
+            max_input_chars=40000,
             timeout_seconds=70.0,
         )
         built = build_policy_v2_draft(

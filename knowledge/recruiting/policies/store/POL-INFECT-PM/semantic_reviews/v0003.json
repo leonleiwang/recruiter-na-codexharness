@@ -1,0 +1,49 @@
+{
+  "outcome": "PASSED_AFTER_REPAIR",
+  "repair_rounds": 1,
+  "initial_issues": [
+    {
+      "issue_id": "REV-001",
+      "category": "EVIDENCE_BOUNDARY_ERROR",
+      "severity": "MINOR",
+      "criterion_id": "CRT-EE97656E722E",
+      "criterion_name": "熟悉感染性疾病诊疗路径、临床检验流程及体外诊断产品行业规范",
+      "field": "evidence_standard.contradiction_rule",
+      "jd_quote": "熟悉感染性疾病诊疗路径、临床检验流程及体外诊断产品相关行业规范；",
+      "observed_policy_text": "明确表示不熟悉感染性疾病诊疗路径、临床检验流程或体外诊断产品行业规范中的任何一项，判为不满足。",
+      "reason": "原 JD 为并列复合要求，但 contradiction_rule 写成“不熟悉任何一项即判不满足”，会把仅缺少其中一项的候选人直接判为反证，边界偏严；按证据规范，只有明确与判据整体相反才构成反证，部分缺失应走 partial_rule。",
+      "suggested_fix": "将 contradiction_rule 改为“明确表示不熟悉感染性疾病诊疗路径、临床检验流程及体外诊断产品行业规范（整体均不熟悉），判为不满足”；仅缺少其中一项时按 partial_rule 判部分支撑。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    }
+  ],
+  "remaining_blocking_issues": [],
+  "remaining_issues": [],
+  "diff": [
+    {
+      "criterion_id": "CRT-EE97656E722E",
+      "criterion_name": "熟悉感染性疾病诊疗路径、临床检验流程及体外诊断产品行业规范",
+      "field": "evidence_standard.contradiction_rule",
+      "old_value": "明确表示不熟悉感染性疾病诊疗路径、临床检验流程或体外诊断产品行业规范中的任何一项，判为不满足。",
+      "new_value": "明确表示不熟悉感染性疾病诊疗路径、临床检验流程及体外诊断产品行业规范（整体均不熟悉），判为不满足。",
+      "issue_ids": [
+        "REV-001"
+      ],
+      "reason": "原 contradiction_rule 将“缺少任一子项”即判为反证，边界偏严；按证据规范，只有明确与判据整体相反才构成反证，部分缺失应走 partial_rule。改为整体均不熟悉才判不满足。"
+    }
+  ],
+  "regression": {
+    "accepted": true,
+    "issue_resolutions": [
+      {
+        "issue_id": "REV-001",
+        "resolution_status": "RESOLVED",
+        "reason": "diff 显示 CRT-EE97656E722E 的 evidence_standard.contradiction_rule 已由“不熟悉任何一项即判不满足”改为“整体均不熟悉才判不满足”，与建议修复一致；部分缺失情形仍由 partial_rule 覆盖，边界已符合证据规范。"
+      }
+    ],
+    "new_issues": [],
+    "resolved_count": 1
+  },
+  "error": "",
+  "summary_text": "【AI已自动修正 1 处，建议抽检】熟悉感染性疾病诊疗路径、临床检验流程及体外诊断产品行业规范（evidence_standard.contradiction_rule）"
+}

@@ -370,7 +370,7 @@ def test_production_mode_auto_seeds_writable_workspace_policies(tmp_path: Path, 
     reg2 = PolicyRegistry()
     merged = reg2.find_route_by_policy_id("POL-HRSSC-SPEC")
     assert merged is not None
-    assert merged.version == 2
+    assert merged.version >= 2
     assert merged.status == "disabled"
     assert merged.titles == ("HRSSC专员", "HR自定义别名")
     assert merged.default_location == "上海"
