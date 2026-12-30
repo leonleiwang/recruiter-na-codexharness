@@ -169,7 +169,7 @@ def test_project_tables_anonymous_name_hr_columns_and_bounded_summary():
     pos_by_id = {r["岗位ID"]: r for r in tables["岗位表"]}
     assert set(pos_by_id["1"].keys()) == set(SHEET_SCHEMAS["岗位表"])
     assert pos_by_id["1"]["有效投递人数"] == "2"
-    assert pos_by_id["1"]["Policy状态"] == "已生效(POL-HRSSC-SPEC v2)"
+    assert pos_by_id["1"]["Policy状态"] == "已生效(POL-HRSSC-SPEC v3)"
     assert pos_by_id["2"]["Policy状态"] == "未配置"
     assert "别名" not in pos_by_id["1"]
     assert "是否已配置Policy" not in pos_by_id["1"]
@@ -795,7 +795,7 @@ def test_screening_notable_writer_creates_sheet_and_writes_all_candidates() -> N
     }
 
     report = writer.write_screening_result(req, result, notable_links=_FakeLinks())
-    assert report == {"written": 3, "sheet_name": SCREENING_RESULT_SHEET_NAME, "sheet_id": "S_SCR"}
+    assert report == {"written": 3, "deleted": 0, "sheet_name": "筛选结果-HRSSC专员", "sheet_id": "S_SCR"}
     expected_cols = [
         *SCREENING_RESULT_PREFIX_COLUMNS,
         "社保公积金",
@@ -832,13 +832,19 @@ def test_screening_notable_writer_url_string_retry_fallback() -> None:
 
     class _StrictUrlStringClient:
         def list_sheets(self):
-            return [{"id": "S_SCR", "name": "筛选推荐结果表"}]
+            return [{"id": "S_SCR", "name": "筛选结果-HRSSC专员"}]
 
         def list_fields(self, sheet_id):
             return [{"name": RESUME_LINK_COLUMN, "type": "url"}]
 
         def create_field(self, sheet_id, name, field_type="text"):
             return {"name": name, "type": field_type}
+
+        def list_all_records(self, sheet_id):
+            return []
+
+        def delete_records(self, sheet_id, record_ids, *, batch_size=100):
+            return 0
 
         def create_records(self, sheet_id, records, *, batch_size=100):
             attempts["count"] += 1
@@ -905,3 +911,175 @@ def test_start_screening_writes_notable_and_swallows_errors(tmp_path: Path) -> N
     assert writer.called == 1
     assert out["shown_count"] == 1
     assert out["status"] == "REVIEWING_CANDIDATES"
+
+
+def test_screening_notable_writer_per_position_sheets_and_overwrite() -> None:
+    from rn.notable_sync.screening_sync import ScreeningNotableWriter
+
+    state: dict[str, Any] = {
+        "sheets": [],
+        "fields": {},
+        "records": {},
+        "next_sheet": 1,
+        "next_rec": 1,
+        "deleted_calls": [],
+        "fail_create": False,
+    }
+
+    class _FakeMultiSheetClient:
+        def list_sheets(self):
+            return list(state["sheets"])
+
+        def create_sheet(self, name, fields):
+            sid = f"S_{state['next_sheet']}"
+            state["next_sheet"] += 1
+            sheet = {"id": sid, "name": name}
+            state["sheets"].append(sheet)
+            state["fields"][sid] = list(fields)
+            state["records"][sid] = []
+            return sheet
+
+        def list_fields(self, sheet_id):
+            return list(state["fields"].get(sheet_id, []))
+
+        def create_field(self, sheet_id, name, field_type="text"):
+            state["fields"].setdefault(sheet_id, []).append({"name": name, "type": field_type})
+
+        def list_all_records(self, sheet_id):
+            return [dict(r) for r in state["records"].get(sheet_id, [])]
+
+        def create_records(self, sheet_id, records, *, batch_size=100):
+            if state["fail_create"]:
+                raise RuntimeError("create boom")
+            for item in records:
+                rid = f"R_{state['next_rec']}"
+                state["next_rec"] += 1
+                state["records"].setdefault(sheet_id, []).append({"id": rid, "fields": item["fields"]})
+            return len(records)
+
+        def delete_records(self, sheet_id, record_ids, *, batch_size=100):
+            id_set = set(record_ids)
+            state["deleted_calls"].append((sheet_id, list(record_ids)))
+            before = state["records"].get(sheet_id, [])
+            kept = [r for r in before if r["id"] not in id_set]
+            state["records"][sheet_id] = kept
+            return len(before) - len(kept)
+
+    writer = ScreeningNotableWriter("base123", client_factory=lambda: _FakeMultiSheetClient())
+
+    # 1. HRSSC first run -> creates sheet S_1 with 2 rows
+    r1 = writer.write_screening_result(
+        {"request_id": "REQ-1", "position_title": "HRSSC专员", "owner_staff_id": "dingtalk:alice"},
+        {
+            "recommendations": [
+                {"candidate_id": "C1", "resume_id": "101", "name": "甲", "readiness": "ready", "tag_statuses": [{"name": "社保", "status": "matched"}]},
+                {"candidate_id": "C2", "resume_id": "102", "name": "乙", "readiness": "ready", "tag_statuses": [{"name": "社保", "status": "partial"}]},
+            ]
+        },
+    )
+    assert r1 == {"written": 2, "deleted": 0, "sheet_name": "筛选结果-HRSSC专员", "sheet_id": "S_1"}
+    assert len(state["records"]["S_1"]) == 2
+
+    # 2. Different position -> creates separate sheet S_2 without touching S_1
+    r2 = writer.write_screening_result(
+        {"request_id": "REQ-2", "position_title": "医学联络官", "owner_staff_id": "dingtalk:bob"},
+        {"recommendations": [{"candidate_id": "C3", "resume_id": "201", "name": "丙", "readiness": "ready"}]},
+    )
+    assert r2 == {"written": 1, "deleted": 0, "sheet_name": "筛选结果-医学联络官", "sheet_id": "S_2"}
+    assert [s["name"] for s in state["sheets"]] == ["筛选结果-HRSSC专员", "筛选结果-医学联络官"]
+    assert len(state["records"]["S_1"]) == 2
+    assert len(state["records"]["S_2"]) == 1
+
+    # 3. Same position re-screened -> reuses S_1, adds new field, writes 1 new row, deletes 2 old rows
+    r3 = writer.write_screening_result(
+        {"request_id": "REQ-3", "position_title": "HRSSC专员", "owner_staff_id": "dingtalk:alice"},
+        {
+            "recommendations": [
+                {
+                    "candidate_id": "C4",
+                    "resume_id": "104",
+                    "name": "丁",
+                    "readiness": "ready",
+                    "tag_statuses": [{"name": "薪资核算", "status": "matched"}],
+                }
+            ]
+        },
+    )
+    assert r3 == {"written": 1, "deleted": 2, "sheet_name": "筛选结果-HRSSC专员", "sheet_id": "S_1"}
+    assert [f["name"] for f in state["fields"]["S_1"]].count("薪资核算") == 1
+    assert [r["fields"]["候选人姓名"] for r in state["records"]["S_1"]] == ["丁"]
+    assert [r["fields"]["需求编号"] for r in state["records"]["S_1"]] == ["REQ-3"]
+    assert len(state["records"]["S_2"]) == 1
+
+    # 4. Create-then-delete safety: if create_records fails, delete_records is NOT called
+    state["deleted_calls"].clear()
+    state["fail_create"] = True
+    with pytest.raises(RuntimeError, match="create boom"):
+        writer.write_screening_result(
+            {"request_id": "REQ-4", "position_title": "HRSSC专员", "owner_staff_id": "dingtalk:alice"},
+            {"recommendations": [{"candidate_id": "C5", "resume_id": "105", "name": "戊", "readiness": "ready"}]},
+        )
+    assert state["deleted_calls"] == []
+    assert [r["fields"]["候选人姓名"] for r in state["records"]["S_1"]] == ["丁"]
+
+
+def test_resolve_screening_sheet_name_sanitizes_and_fallbacks() -> None:
+    from rn.notable_sync.screening_sync import (
+        SCREENING_RESULT_SHEET_NAME,
+        resolve_screening_sheet_name,
+    )
+
+    assert resolve_screening_sheet_name({"position_title": "医学联络官 / MSL: 华东[2026]"}) == "筛选结果-医学联络官 - MSL- 华东-2026"
+    long_title = "资深感染领域临床基因检测产品经理及学术支持负责人" * 2
+    resolved = resolve_screening_sheet_name({"position_title": long_title})
+    assert resolved.startswith("筛选结果-")
+    assert len(resolved) <= 40
+    assert resolve_screening_sheet_name({"position_title": ""}) == SCREENING_RESULT_SHEET_NAME
+    assert resolve_screening_sheet_name({}) == SCREENING_RESULT_SHEET_NAME
+    assert resolve_screening_sheet_name({"position_title": " / : [] "}) == SCREENING_RESULT_SHEET_NAME
+
+
+def test_notable_client_and_mcp_client_delete_records(monkeypatch: pytest.MonkeyPatch) -> None:
+    from rn.notable_sync.client import NotableClient
+    from rn.notable_sync.mcp_client import McpNotableClient
+
+    # OpenAPI NotableClient.delete_records
+    api_calls: list[tuple[str, str, dict[str, Any] | None]] = []
+
+    class _FakeTokenProvider:
+        def get_token(self) -> str:
+            return "tok"
+
+    api_client = NotableClient("base1", "op1", _FakeTokenProvider())
+
+    def _fake_request(method: str, path: str, *, json_body=None, extra_params=None):
+        api_calls.append((method, path, json_body))
+        return {"success": True}
+
+    monkeypatch.setattr(api_client, "_request", _fake_request)
+    ids = [f"rec_{i}" for i in range(105)] + ["", "   "]
+    deleted = api_client.delete_records("sheet_1", ids)
+    assert deleted == 105
+    assert len(api_calls) == 2
+    assert api_calls[0][0] == "POST"
+    assert api_calls[0][1] == "/sheets/sheet_1/records/delete"
+    assert len(api_calls[0][2]["recordIds"]) == 100
+    assert len(api_calls[1][2]["recordIds"]) == 5
+
+    # MCP McpNotableClient.delete_records
+    mcp_calls: list[tuple[str, dict[str, Any]]] = []
+    mcp_client = McpNotableClient("base1", "https://example.invalid/mcp")
+
+    def _fake_call_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        mcp_calls.append((name, arguments))
+        return {"batchStatus": "success", "failedCount": 0}
+
+    monkeypatch.setattr(mcp_client, "_call_tool", _fake_call_tool)
+    mcp_deleted = mcp_client.delete_records("tbl_1", ids)
+    assert mcp_deleted == 105
+    assert len(mcp_calls) == 2
+    assert mcp_calls[0][0] == "delete_records"
+    assert mcp_calls[0][1]["baseId"] == "base1"
+    assert mcp_calls[0][1]["tableId"] == "tbl_1"
+    assert len(mcp_calls[0][1]["recordIds"]) == 100
+    assert len(mcp_calls[1][1]["recordIds"]) == 5

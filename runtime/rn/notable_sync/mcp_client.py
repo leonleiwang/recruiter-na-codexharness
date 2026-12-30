@@ -346,6 +346,24 @@ class McpNotableClient:
             total += len(chunk)
         return total
 
+    def delete_records(self, sheet_id: str, record_ids: list[str], *, batch_size: int = 100) -> int:
+        ids = [str(rid or "").strip() for rid in record_ids if str(rid or "").strip()]
+        total = 0
+        step = max(1, min(100, int(batch_size)))
+        for idx in range(0, len(ids), step):
+            chunk = ids[idx: idx + step]
+            res_data = self._call_tool(
+                "delete_records",
+                {
+                    "baseId": self.base_id,
+                    "tableId": sheet_id,
+                    "recordIds": chunk,
+                },
+            )
+            self._assert_batch_ok("delete_records", res_data)
+            total += len(chunk)
+        return total
+
     def upload_attachment(
         self,
         file_path: Path | str,

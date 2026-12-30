@@ -232,3 +232,13 @@ class NotableClient:
             self._request("PUT", f"/sheets/{sheet_id}/records", json_body={"records": chunk})
             total += len(chunk)
         return total
+
+    def delete_records(self, sheet_id: str, record_ids: list[str], *, batch_size: int = 100) -> int:
+        ids = [str(rid or "").strip() for rid in record_ids if str(rid or "").strip()]
+        total = 0
+        step = max(1, min(100, int(batch_size)))
+        for idx in range(0, len(ids), step):
+            chunk = ids[idx: idx + step]
+            self._request("POST", f"/sheets/{sheet_id}/records/delete", json_body={"recordIds": chunk})
+            total += len(chunk)
+        return total

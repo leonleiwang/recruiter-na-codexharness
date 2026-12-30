@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 import os
+import re
 import sys
 import threading
 from typing import Any, Callable
@@ -11,6 +12,9 @@ from rn.hiring_workflow_v5 import _hard_condition_line
 from rn.resume_screening.decision.tiering import TIER_BADGES
 
 SCREENING_RESULT_SHEET_NAME = "筛选推荐结果表"
+SCREENING_RESULT_SHEET_PREFIX = "筛选结果-"
+_SHEET_NAME_MAX_LEN = 40
+_SHEET_NAME_FORBIDDEN_RE = re.compile(r'[\\/?*\[\]:\r\n\t]+')
 SCREENING_RESULT_PREFIX_COLUMNS = (
     "需求编号",
     "筛选时间",
@@ -297,8 +301,34 @@ def build_screening_result_records(
     return criterion_columns, records
 
 
+def resolve_screening_sheet_name(
+    request: dict[str, Any],
+    *,
+    fallback: str = SCREENING_RESULT_SHEET_NAME,
+    prefix: str = SCREENING_RESULT_SHEET_PREFIX,
+) -> str:
+    """Derive a safe, deterministic per-position Notable sheet name."""
+    _, clean_display_text, _ = _renderer_helpers()
+    raw_title = str((request or {}).get("position_title") or "").strip()
+    title = clean_display_text(raw_title)
+    title = _SHEET_NAME_FORBIDDEN_RE.sub("-", title)
+    title = re.sub(r"\s+", " ", title)
+    title = re.sub(r"-{2,}", "-", title)
+    title = title.strip(" -")
+    if not title:
+        return str(fallback or SCREENING_RESULT_SHEET_NAME).strip()
+    full_name = f"{prefix}{title}"
+    if len(full_name) > _SHEET_NAME_MAX_LEN:
+        allowed_title_len = max(1, _SHEET_NAME_MAX_LEN - len(prefix))
+        trimmed = title[:allowed_title_len].rstrip(" -")
+        if not trimmed:
+            return str(fallback or SCREENING_RESULT_SHEET_NAME).strip()
+        full_name = f"{prefix}{trimmed}"
+    return full_name
+
+
 class ScreeningNotableWriter:
-    """Append complete screening results to the fixed 「筛选推荐结果表」 sheet."""
+    """Write complete screening results to a per-position sheet, overwriting prior rows."""
 
     def __init__(
         self,
@@ -344,11 +374,16 @@ class ScreeningNotableWriter:
         defs.extend(SCREENING_RESULT_SUFFIX_COLUMNS)
         return defs
 
-    def _ensure_sheet_and_fields(self, client: Any, criterion_columns: list[str]) -> tuple[str, str]:
+    def _ensure_sheet_and_fields(
+        self,
+        client: Any,
+        sheet_name: str,
+        criterion_columns: list[str],
+    ) -> tuple[str, str, bool]:
         desired = self._desired_field_defs(criterion_columns)
         sheets = client.list_sheets()
         target = next(
-            (s for s in sheets if str(s.get("name") or "").strip() == self.sheet_name),
+            (s for s in sheets if str(s.get("name") or "").strip() == sheet_name),
             None,
         )
         if target is None:
@@ -357,17 +392,17 @@ class ScreeningNotableWriter:
                 for col, ftype in desired
                 if col != RESUME_LINK_COLUMN
             ]
-            created = client.create_sheet(self.sheet_name, text_defs)
+            created = client.create_sheet(sheet_name, text_defs)
             sheet_id = str(created.get("id") or created.get("sheetId") or "").strip()
             if not sheet_id:
                 sheets = client.list_sheets()
                 target = next(
-                    (s for s in sheets if str(s.get("name") or "").strip() == self.sheet_name),
+                    (s for s in sheets if str(s.get("name") or "").strip() == sheet_name),
                     None,
                 )
                 sheet_id = str((target or {}).get("id") or "").strip()
             if not sheet_id:
-                raise RuntimeError(f"NOTABLE_SHEET_ID_MISSING:{self.sheet_name}")
+                raise RuntimeError(f"NOTABLE_SHEET_ID_MISSING:{sheet_name}")
             link_type = "url"
             try:
                 client.create_field(sheet_id, RESUME_LINK_COLUMN, field_type="url")
@@ -379,7 +414,7 @@ class ScreeningNotableWriter:
                 )
                 client.create_field(sheet_id, RESUME_LINK_COLUMN, field_type="text")
                 link_type = "text"
-            return sheet_id, link_type
+            return sheet_id, link_type, False
 
         sheet_id = str(target.get("id") or "").strip()
         field_list = list(client.list_fields(sheet_id))
@@ -404,7 +439,7 @@ class ScreeningNotableWriter:
                 else:
                     client.create_field(sheet_id, col, field_type=ftype)
                     field_types[col] = ftype
-        return sheet_id, field_types.get(RESUME_LINK_COLUMN, "text")
+        return sheet_id, field_types.get(RESUME_LINK_COLUMN, "text"), True
 
     @staticmethod
     def _coerce_link_records(records: list[dict[str, Any]], *, as_text: bool) -> list[dict[str, Any]]:
@@ -428,16 +463,27 @@ class ScreeningNotableWriter:
         *,
         notable_links: Any | None = None,
     ) -> dict[str, Any]:
+        sheet_name = resolve_screening_sheet_name(request, fallback=self.sheet_name)
         if not self.enabled or self._client_factory is None:
-            return {"written": 0, "sheet_name": self.sheet_name, "sheet_id": ""}
+            return {"written": 0, "deleted": 0, "sheet_name": sheet_name, "sheet_id": ""}
         criterion_columns, records = build_screening_result_records(
             request, result, notable_links=notable_links
         )
         if not records:
-            return {"written": 0, "sheet_name": self.sheet_name, "sheet_id": ""}
+            return {"written": 0, "deleted": 0, "sheet_name": sheet_name, "sheet_id": ""}
         with self._lock:
             client = self._client_factory()
-            sheet_id, link_type = self._ensure_sheet_and_fields(client, criterion_columns)
+            sheet_id, link_type, sheet_existed = self._ensure_sheet_and_fields(
+                client, sheet_name, criterion_columns
+            )
+            existing_ids: list[str] = []
+            if sheet_existed:
+                existing_rows = client.list_all_records(sheet_id)
+                existing_ids = [
+                    str(row.get("id") or "").strip()
+                    for row in existing_rows
+                    if isinstance(row, dict) and str(row.get("id") or "").strip()
+                ]
             if link_type in {"url", "link"}:
                 try:
                     written = client.create_records(sheet_id, self._coerce_link_records(records, as_text=False))
@@ -450,4 +496,10 @@ class ScreeningNotableWriter:
                     written = client.create_records(sheet_id, self._coerce_link_records(records, as_text=True))
             else:
                 written = client.create_records(sheet_id, self._coerce_link_records(records, as_text=True))
-        return {"written": int(written), "sheet_name": self.sheet_name, "sheet_id": sheet_id}
+            deleted = client.delete_records(sheet_id, existing_ids) if existing_ids else 0
+        return {
+            "written": int(written),
+            "deleted": int(deleted),
+            "sheet_name": sheet_name,
+            "sheet_id": sheet_id,
+        }

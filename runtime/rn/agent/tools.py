@@ -589,7 +589,8 @@ class RecruiterToolKit:
             report = writer.write_screening_result(request, result, notable_links=self.notable_links)
             print(
                 f"[notable-screening-sync] ok request={request.get('request_id')} "
-                f"sheet={report.get('sheet_name')} written={report.get('written')}",
+                f"sheet={report.get('sheet_name')} written={report.get('written')} "
+                f"deleted={report.get('deleted', 0)}",
                 file=sys.stderr,
                 flush=True,
             )
