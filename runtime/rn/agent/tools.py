@@ -108,11 +108,11 @@ def _match_route_by_titles(registry: PolicyRegistry, titles: list[str]) -> Polic
     return None
 
 
-def _build_screening_summary(result: dict[str, Any]) -> dict[str, int]:
+def _build_screening_summary(result: dict[str, Any]) -> dict[str, Any]:
     recommendations = result.get("recommendations") or []
     ready_count = sum(1 for r in recommendations if r.get("readiness") != "needs_verification")
     needs_verification_count = sum(1 for r in recommendations if r.get("readiness") == "needs_verification")
-    return {
+    summary: dict[str, Any] = {
         "evaluated_count": int(result.get("evaluated_count") or (len(recommendations) + int(result.get("reject_count") or 0))),
         "pass_count": int(result.get("pass_count") or len(recommendations)),
         "ready_count": ready_count,
@@ -120,6 +120,12 @@ def _build_screening_summary(result: dict[str, Any]) -> dict[str, int]:
         "reject_count": int(result.get("reject_count") or 0),
         "technical_failure_count": int(result.get("technical_failure_count") or 0),
     }
+    if result.get("tier_mode"):
+        summary["tier_mode"] = result["tier_mode"]
+        summary["tier_counts"] = result.get("tier_counts") or {}
+        summary["t3_highlights"] = result.get("t3_highlights") or []
+        summary["tier_meta"] = result.get("tier_meta") or {}
+    return summary
 
 
 TOOL_DEFINITIONS: list[dict[str, Any]] = [
@@ -196,12 +202,28 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "get_next_candidates",
-            "description": "获取下一批最多 3 位尚未推荐过的候选人（换一批 / 继续推荐）。",
+            "description": "按梯队获取下一组尚未推荐过的候选人（换一批 / 继续推荐；旧快照回退为最多 3 人）。",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "request_id": {"type": "string", "description": "需求编号，不传则使用当前聚焦需求"},
                 },
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_tier_candidates",
+            "description": "按指定梯队查看候选人（T1=第一梯队/优先推荐，T2=第二梯队/达标备选，T3=特例潜力）。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "tier": {"type": "string", "enum": ["T1", "T2", "T3"], "description": "目标梯队"},
+                    "request_id": {"type": "string", "description": "需求编号，不传则使用当前聚焦需求"},
+                },
+                "required": ["tier"],
                 "additionalProperties": False,
             },
         },
@@ -793,6 +815,7 @@ class RecruiterToolKit:
             "create_or_update_request": self._create_or_update_request,
             "start_screening": self._start_screening,
             "get_next_candidates": self._get_next_candidates,
+            "get_tier_candidates": self._get_tier_candidates,
             "get_current_batch": self._get_current_batch,
             "get_candidate_evidence": self._get_candidate_evidence,
             "select_candidate": self._select_candidate,
@@ -1170,10 +1193,12 @@ class RecruiterToolKit:
             owner, req_id, request=payload, expected_revision=revision,
             status=stored["status"], event_type="SCREENING_SUMMARY_SAVED"
         )
-        batch = self.requests.next_batch(owner, req_id, 3, expected_revision=revision)
+        batch, tier_view = self.requests.next_tier_batch(owner, req_id, expected_revision=revision)
         latest = self.requests.get_for_owner(owner, req_id) or stored
         links = self._download_links(latest, batch)
-        markdown = render_candidate_batch(latest, batch, download_links=links, include_overview=True)
+        markdown = render_candidate_batch(
+            latest, batch, download_links=links, include_overview=True, tier_view=tier_view or None
+        )
 
         side_effects["request_id"] = req_id
         side_effects["state"] = latest["status"]
@@ -1211,10 +1236,14 @@ class RecruiterToolKit:
         if request["status"] == "CANCELLED":
             return {"error": "REQUEST_CANCELLED"}
         req_id = str(request["request_id"])
-        batch = self.requests.next_batch(owner, req_id, 3, expected_revision=request["request"].get("screening_revision", 0))
+        batch, tier_view = self.requests.next_tier_batch(
+            owner, req_id, expected_revision=request["request"].get("screening_revision", 0)
+        )
         latest = self.requests.get_for_owner(owner, req_id) or request
         links = self._download_links(latest, batch)
-        markdown = render_candidate_batch(latest, batch, download_links=links, include_overview=False)
+        markdown = render_candidate_batch(
+            latest, batch, download_links=links, include_overview=False, tier_view=tier_view or None
+        )
         side_effects["request_id"] = req_id
         side_effects["state"] = latest["status"]
         side_effects["candidates"] = batch
@@ -1226,7 +1255,50 @@ class RecruiterToolKit:
             "request_id": req_id,
             "shown_count": len(batch),
             "shown_candidates": [
-                {"ordinal": i, "name": c.get("name"), "readiness": c.get("readiness")}
+                {"ordinal": i, "name": c.get("name"), "readiness": c.get("readiness"), "final_tier": c.get("final_tier")}
+                for i, c in enumerate(batch, 1)
+            ],
+        }
+
+    def _get_tier_candidates(
+        self,
+        *,
+        owner: str,
+        side_effects: dict[str, Any],
+        tier: str,
+        request_id: str = "",
+        **_: Any,
+    ) -> dict[str, Any]:
+        request = self._resolve_target_request(owner, request_id)
+        if request is None:
+            return {"error": "NO_ACTIVE_REQUEST"}
+        if request["status"] == "CANCELLED":
+            return {"error": "REQUEST_CANCELLED"}
+        target = str(tier or "").strip().upper()
+        if target not in {"T1", "T2", "T3"}:
+            return {"error": "INVALID_TIER", "message": "梯队参数仅支持 T1、T2、T3。"}
+        req_id = str(request["request_id"])
+        batch, tier_view = self.requests.next_tier_batch(
+            owner, req_id, target_tier=target, expected_revision=request["request"].get("screening_revision", 0)
+        )
+        latest = self.requests.get_for_owner(owner, req_id) or request
+        links = self._download_links(latest, batch)
+        markdown = render_candidate_batch(
+            latest, batch, download_links=links, include_overview=False, tier_view=tier_view or None
+        )
+        side_effects["request_id"] = req_id
+        side_effects["state"] = latest["status"]
+        side_effects["candidates"] = batch
+        side_effects["batch_revision"] = request["request"].get("screening_revision", 0)
+        side_effects["canonical_markdown"] = markdown
+        self.requests.focus_for_owner(owner, req_id)
+        return {
+            "status": latest["status"],
+            "request_id": req_id,
+            "tier": target,
+            "shown_count": len(batch),
+            "shown_candidates": [
+                {"ordinal": i, "name": c.get("name"), "readiness": c.get("readiness"), "final_tier": c.get("final_tier")}
                 for i, c in enumerate(batch, 1)
             ],
         }
@@ -1671,11 +1743,13 @@ class RecruiterToolKit:
             f"（通过 {retried_passed} 人、未通过 {retried_rejected} 人、仍失败 {retried_failed} 人），"
             "已合并至原候选池并重新排序。"
         )
-        batch = self.requests.next_batch(owner, req_id, 3, expected_revision=request["request"].get("screening_revision", 0))
+        batch, tier_view = self.requests.next_tier_batch(
+            owner, req_id, expected_revision=request["request"].get("screening_revision", 0)
+        )
         latest = self.requests.get_for_owner(owner, req_id) or stored
         links = self._download_links(latest, batch)
         markdown = render_candidate_batch(
-            latest, batch, download_links=links, include_overview=True, retry_notice=retry_notice
+            latest, batch, download_links=links, include_overview=True, retry_notice=retry_notice, tier_view=tier_view or None
         )
         side_effects["request_id"] = req_id
         side_effects["state"] = latest["status"]

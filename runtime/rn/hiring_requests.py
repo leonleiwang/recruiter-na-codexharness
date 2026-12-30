@@ -341,7 +341,7 @@ class HiringRequestRepository:
             if old_snapshot:
                 req.setdefault("intake_snapshot_history", []).append(old_snapshot)
             for key in ("candidate_contact", "pending_evaluations", "screening_summary",
-                        "last_batch_candidate_ids", "trace_dirs", "temp_policy_confirmed_hash"):
+                        "last_batch_candidate_ids", "last_tier_view", "trace_dirs", "temp_policy_confirmed_hash"):
                 req.pop(key, None)
             assignments.update({
                 "request_json": _j(req),
@@ -550,6 +550,165 @@ class HiringRequestRepository:
             )
             self._event(conn, request_id, owner_staff_id, "CANDIDATE_BATCH_SHOWN", {"candidate_ids": [x.get("candidate_id") for x in batch]})
         return batch
+
+    def next_tier_batch(
+        self,
+        owner_staff_id: str,
+        request_id: str,
+        *,
+        target_tier: str | None = None,
+        expected_revision=None,
+    ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        """Return next adaptive tier slice (full <=4, compact 5-8, paginate 5 when >8).
+
+        Legacy snapshots without `tier_mode` fall back cleanly to `next_batch(size=3)`.
+        """
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            current = self._locked_request(conn, owner_staff_id, request_id)
+            if current["status"] in {"CANCELLED", "SCREENING"}:
+                return [], {}
+            self._check_revision(current, expected_revision)
+            summary = current["request"].get("screening_summary") or {}
+            tier_mode = str(summary.get("tier_mode") or "").strip()
+            if not tier_mode:
+                has_tiered_items = any(str(x.get("final_tier") or "") in {"T1", "T2", "T3"} for x in current["ranking"])
+                if not has_tiered_items:
+                    # Fallback outside the write transaction to reuse next_batch logic.
+                    tier_mode = ""
+                else:
+                    tier_mode = "deterministic_v1"
+
+        if not tier_mode:
+            return self.next_batch(owner_staff_id, request_id, 3, expected_revision=expected_revision), {}
+
+        tier_order = ("T1", "T2", "T3")
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            current = self._locked_request(conn, owner_staff_id, request_id)
+            if current["status"] in {"CANCELLED", "SCREENING"}:
+                return [], {}
+            self._check_revision(current, expected_revision)
+
+            ranking = list(current["ranking"])
+            recommended = list(current["recommended_candidate_ids"])
+            seen = set(recommended)
+
+            buckets: dict[str, list[dict[str, Any]]] = {t: [] for t in tier_order}
+            for item in ranking:
+                t = str(item.get("final_tier") or "T2").upper()
+                if t not in buckets:
+                    continue
+                buckets[t].append(item)
+
+            chosen_tier: str | None = None
+            revisit = False
+            req_tier = str(target_tier or "").strip().upper()
+            if req_tier in buckets:
+                chosen_tier = req_tier
+                unseen_in_tier = [x for x in buckets[req_tier] if str(x.get("candidate_id") or "") not in seen]
+                if not unseen_in_tier and buckets[req_tier]:
+                    revisit = True
+            else:
+                for t in tier_order:
+                    if any(str(x.get("candidate_id") or "") not in seen for x in buckets[t]):
+                        chosen_tier = t
+                        break
+
+            if chosen_tier is None or not buckets[chosen_tier]:
+                new_status = (
+                    "EVALUATION_PENDING"
+                    if current["request"].get("pending_evaluations")
+                    else "WAITING_HR_SOURCING"
+                )
+                self._update_owned(
+                    conn,
+                    "UPDATE recruitment_requests SET status=?, sourcing_status=?, updated_at=? "
+                    "WHERE request_id=? AND owner_staff_id=? AND status!='DELETED'",
+                    (
+                        new_status,
+                        "WAITING_HR_SOURCING" if new_status == "WAITING_HR_SOURCING" else "",
+                        _now(),
+                        request_id,
+                        owner_staff_id,
+                    ),
+                )
+                return [], {
+                    "tier_mode": tier_mode,
+                    "tier": req_tier or "DONE",
+                    "display_mode": "full",
+                    "page": 0,
+                    "total_pages": 0,
+                    "tier_total": 0,
+                    "revisit": False,
+                    "has_more_in_tier": False,
+                    "remaining_tiers": [],
+                }
+
+            tier_items = buckets[chosen_tier]
+            tier_total = len(tier_items)
+            if tier_total <= 4:
+                page_size = tier_total
+                display_mode = "full"
+            elif tier_total <= 8:
+                page_size = tier_total
+                display_mode = "compact"
+            else:
+                page_size = 5
+                display_mode = "compact"
+
+            total_pages = (tier_total + page_size - 1) // page_size
+            if revisit:
+                batch = tier_items[:page_size]
+                page_num = 1
+                shown_in_tier = len(batch)
+            else:
+                unseen_items = [x for x in tier_items if str(x.get("candidate_id") or "") not in seen]
+                already_shown_count = tier_total - len(unseen_items)
+                page_num = (already_shown_count // page_size) + 1
+                batch = unseen_items[:page_size]
+                for x in batch:
+                    cid = str(x.get("candidate_id") or "")
+                    if cid and cid not in seen:
+                        seen.add(cid)
+                        recommended.append(cid)
+                shown_in_tier = already_shown_count + len(batch)
+
+            has_more_in_tier = shown_in_tier < tier_total
+            remaining_tiers = [
+                t for t in tier_order
+                if t != chosen_tier and any(str(x.get("candidate_id") or "") not in seen for x in buckets[t])
+            ]
+            tier_view = {
+                "tier_mode": tier_mode,
+                "tier": chosen_tier,
+                "display_mode": display_mode,
+                "page": page_num,
+                "total_pages": total_pages,
+                "tier_total": tier_total,
+                "revisit": revisit,
+                "has_more_in_tier": has_more_in_tier,
+                "remaining_tiers": remaining_tiers,
+            }
+
+            payload = dict(current["request"])
+            payload["last_batch_candidate_ids"] = [str(x.get("candidate_id") or "") for x in batch]
+            payload["last_tier_view"] = tier_view
+            self._update_owned(
+                conn,
+                "UPDATE recruitment_requests SET recommended_candidate_ids_json=?, request_json=?, "
+                "status='REVIEWING_CANDIDATES', sourcing_status='', updated_at=? "
+                "WHERE request_id=? AND owner_staff_id=? AND status!='DELETED'",
+                (_j(recommended), _j(payload), _now(), request_id, owner_staff_id),
+            )
+            self._event(
+                conn,
+                request_id,
+                owner_staff_id,
+                "CANDIDATE_BATCH_SHOWN",
+                {"candidate_ids": [x.get("candidate_id") for x in batch], "tier": chosen_tier, "page": page_num},
+            )
+            return batch, tier_view
 
     def select_candidate(self, owner_staff_id: str, request_id: str, candidate_id: str, *,
                          expected_revision=None, contact_name: str | None = None) -> dict[str, Any]:

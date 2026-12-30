@@ -800,7 +800,10 @@ def test_assess_consistency_preserves_reasoning_summary_on_conflict():
     result = _assess_consistency(criterion, first, second, segmented=segmented, mode="ternary")
     assert result["criterion_result"] == "unknown"
     assert "分歧" in result["reasoning_summary"]
+    assert "①部分匹配" in result["reasoning_summary"]
+    assert "②满足" in result["reasoning_summary"]
     assert "仅提及二代测序流程" in result["reasoning_summary"]
+    assert "二代测序即高通量测序" in result["reasoning_summary"]
 
 
 def test_jd_ir_rejects_bundled_experience_and_skill_and_allows_repair():
@@ -888,3 +891,37 @@ def test_jd_ir_rejects_bundled_experience_and_skill_and_allows_repair():
         "issues": [],
     }
     assert len(_validate_response(raw_single, s_clauses, s_sources)["requirements"]) == 1
+
+
+def test_mineru_blank_line_education_anchoring_phd_vs_bachelor():
+    from match.policy_evidence.experience import cited_experience_months
+    from match.resume.segments import build_resume_segments
+
+    mineru_md = (
+        "## 教育经历\n\n"
+        "2020.09-至今(2026.06)\n\n"
+        "哈尔滨医科大学\n\n"
+        "生物医学工程 | 博士（推荐免试）\n\n"
+        "2016.09-2020.06\n\n"
+        "哈尔滨医科大学\n\n"
+        "生物医学工程 | 学士\n"
+    )
+    segmented = build_resume_segments(mineru_md, experience_evidence=True)
+    segs = {s["segment_id"]: s for s in segmented["segments"]}
+    phd_date = next(s for s in segs.values() if s.get("segment_kind") == "experience_date" and "2020.09" in s["text"])
+    phd_deg = next(s for s in segs.values() if "博士" in s["text"])
+    ug_date = next(s for s in segs.values() if s.get("segment_kind") == "experience_date" and "2016.09" in s["text"])
+    ug_deg = next(s for s in segs.values() if "学士" in s["text"])
+
+    assert phd_date["experience_id"] is not None
+    assert phd_date["experience_id"] == phd_deg["experience_id"]
+    assert ug_date["experience_id"] is not None
+    assert ug_date["experience_id"] == ug_deg["experience_id"]
+    assert phd_date["experience_id"] != ug_date["experience_id"]
+
+    assert cited_experience_months(
+        [{"source_ref": {"segment_id": phd_date["segment_id"], "quote": phd_date["text"]}}], segs
+    ) >= 24
+    assert cited_experience_months(
+        [{"source_ref": {"segment_id": ug_date["segment_id"], "quote": ug_date["text"]}}], segs
+    ) == 0

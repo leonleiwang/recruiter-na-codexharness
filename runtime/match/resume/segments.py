@@ -38,11 +38,12 @@ def _paragraphs(
     anchor_keys: set[str] = set()
     anchor_has_body = False
     for index, line in enumerate(lines):
-        context = _experience_context(section, line) if section in _EXPERIENCE_SECTIONS else {}
+        context = _experience_context(section, line) if section in _EXPERIENCE_SECTIONS | {"education"} else {}
         next_line = lines[index + 1] if index + 1 < len(lines) else None
         after_blank = index > 0 and not lines[index - 1].label
         uncertain_heading = (
-            anchor_start is not None and anchor_has_body and not context
+            section != "education"
+            and anchor_start is not None and anchor_has_body and not context
             and _is_unmarked_heading(line)
             and (
                 after_blank or next(find_date_ranges(line.label), None)

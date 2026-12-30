@@ -371,14 +371,20 @@ def _assess_consistency(
         if result == "satisfied" and any(row["criterion_result"] != "satisfied" for row in grounded):
             assessment = next(row for row in grounded if row["criterion_result"] != "satisfied")
         elif conflicts:
-            raw_summary = (
-                str(selected.get("reasoning_summary") or "").strip()
-                or str(first.get("reasoning_summary") or "").strip()
-                or str(second.get("reasoning_summary") or "").strip()
-            )
-            conflict_summary = (
-                f"两次独立核验存在分歧，待复核：{raw_summary}" if raw_summary else "两次独立核验存在分歧，需结合简历原文复核。"
-            )
+            def _pass_label(row: Mapping[str, Any]) -> str:
+                res = str(row.get("criterion_result") or "")
+                ev = str(row.get("evidence_status") or "")
+                if res == "satisfied":
+                    return "满足"
+                if res == "not_satisfied":
+                    return "不满足"
+                return "部分匹配" if ev == "partial" else "未提及"
+
+            s1 = str(first.get("reasoning_summary") or "").strip()
+            s2 = str(second.get("reasoning_summary") or "").strip()
+            p1 = f"①{_pass_label(first)}" + (f"（{s1}）" if s1 else "")
+            p2 = f"②{_pass_label(second)}" + (f"（{s2}）" if s2 else "")
+            conflict_summary = f"两次独立核验存在分歧：{p1}；{p2}"
             assessment = build_criterion_assessment(
                 criterion,
                 {**selected, "criterion_result": result, "evidence_status": strength, "reasoning_summary": conflict_summary},

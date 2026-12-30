@@ -8,6 +8,7 @@ import threading
 from typing import Any, Callable
 
 from rn.hiring_workflow_v5 import _hard_condition_line
+from rn.resume_screening.decision.tiering import TIER_BADGES
 
 SCREENING_RESULT_SHEET_NAME = "筛选推荐结果表"
 SCREENING_RESULT_PREFIX_COLUMNS = (
@@ -261,8 +262,12 @@ def build_screening_result_records(
     criterion_columns = collect_criterion_columns(result)
     records: list[dict[str, Any]] = []
     for idx, item in enumerate(result.get("recommendations") or [], 1):
-        readiness = str(item.get("readiness") or "ready")
-        conclusion = "✅ 直接推荐" if readiness == "ready" else "⚠️ 待核实推荐"
+        tier = str(item.get("final_tier") or "").strip().upper()
+        if tier in TIER_BADGES:
+            conclusion = TIER_BADGES[tier]
+        else:
+            readiness = str(item.get("readiness") or "ready")
+            conclusion = "✅ 直接推荐" if readiness == "ready" else "⚠️ 待核实推荐"
         order_label = str(item.get("recommendation_order") or idx)
         records.append(
             _build_record_fields(

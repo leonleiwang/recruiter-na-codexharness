@@ -153,7 +153,7 @@ def _experience_context(section: str, line: _Line) -> dict[str, str]:
         project = _PROJECT_LABEL.fullmatch(label)
         if project:
             return {"title": (project["name"] or project["title"] or project["numbered"]).strip()}
-    else:
+    elif section != "education":
         work = _WORK_LABEL.fullmatch(label)
         if work:
             key = "position" if work[1].lower() in _POSITION_KEYS else "company"
@@ -179,6 +179,8 @@ def _experience_context(section: str, line: _Line) -> dict[str, str]:
     if name and not _is_headline(name):
         return {}
     context = {"date_range": date[0].strip()} if date else {}
+    if section == "education":
+        return context
     if section == "project":
         if date and name:
             context["title"] = name

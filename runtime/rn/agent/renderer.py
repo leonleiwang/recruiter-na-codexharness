@@ -131,11 +131,26 @@ def _merge_interview_focus(
 
 def render_screening_overview(position_title: str, summary: dict[str, Any]) -> str:
     evaluated = int(summary.get("evaluated_count") or 0)
-    ready = int(summary.get("ready_count") or 0)
-    needs_verify = int(summary.get("needs_verification_count") or 0)
     rejected = int(summary.get("reject_count") or 0)
     failed = int(summary.get("technical_failure_count") or 0)
     title = clean_display_text(position_title or "当前岗位")
+    tier_counts = summary.get("tier_counts")
+    if summary.get("tier_mode") and isinstance(tier_counts, dict):
+        parts = [
+            f"🏆 优先推荐 **{int(tier_counts.get('T1') or 0)}** 人",
+            f"👍 达标备选 **{int(tier_counts.get('T2') or 0)}** 人",
+            f"💡 特例潜力 **{int(tier_counts.get('T3') or 0)}** 人",
+            f"❌ 硬门槛未通过 **{int(tier_counts.get('REJECTED', rejected) or 0)}** 人",
+        ]
+        if failed > 0:
+            parts.append(f"⏳ 技术待重试 **{failed}** 人")
+        return "\n".join([
+            f"### 📊 {title}｜本轮筛选总览",
+            f"- 共评估 **{evaluated}** 人：" + "｜".join(parts),
+            "- 说明：按岗位匹配度分梯队呈现（同梯队不再强排名次）；单项有差距但核心能力突出的候选人单列在「特例潜力」。",
+        ])
+    ready = int(summary.get("ready_count") or 0)
+    needs_verify = int(summary.get("needs_verification_count") or 0)
     parts = [
         f"✅ 直接推荐 **{ready}** 人",
         f"⚠️ 待核实推荐 **{needs_verify}** 人",
@@ -149,6 +164,77 @@ def render_screening_overview(position_title: str, summary: dict[str, Any]) -> s
     ])
 
 
+def _tier_map_block(summary: dict[str, Any], current_tier: str) -> str:
+    tier_counts = summary.get("tier_counts")
+    if not isinstance(tier_counts, dict):
+        return ""
+    lines = [
+        f"**📊 全局梯队地图**：优先推荐 {int(tier_counts.get('T1') or 0)} 人｜"
+        f"达标备选 {int(tier_counts.get('T2') or 0)} 人｜"
+        f"特例潜力 {int(tier_counts.get('T3') or 0)} 人｜"
+        f"未通过 {int(tier_counts.get('REJECTED') or 0)} 人"
+    ]
+    highlights = summary.get("t3_highlights") or []
+    if highlights and current_tier != "T3":
+        entries = []
+        for h in highlights[:5]:
+            if not isinstance(h, dict):
+                continue
+            nm = clean_display_text(h.get("name") or "")
+            hl = clean_display_text(h.get("highlight") or "")
+            if nm:
+                entries.append(f"{nm}（{hl}）" if hl else nm)
+        if entries:
+            lines.append("**💡 特例潜力直达**：" + "；".join(entries))
+    return "\n".join(lines)
+
+
+def _compact_candidate_lines(
+    numeral: str,
+    item: dict[str, Any],
+    download_links: dict[str, str] | None,
+) -> list[str]:
+    cand_summary = item.get("summary") or {}
+    bg_bits = [
+        clean_display_text(x)
+        for x in [
+            cand_summary.get("current_position"),
+            cand_summary.get("degree"),
+            (
+                f"{cand_summary.get('total_work_years')}年经验"
+                if cand_summary.get("total_work_years") not in (None, "", 0)
+                else ""
+            ),
+        ]
+        if x
+    ]
+    tag_total = int(item.get("applicable_tag_count") or 0)
+    tag_part = f"标签 {int(item.get('matched_tag_count') or 0)}/{tag_total}" if tag_total else ""
+    role_tag = clean_display_text(item.get("tier_role_tag") or "")
+    name_label = f"{numeral} **{display_candidate_name(item)}**" + (f"【{role_tag}】" if role_tag else "")
+    header_parts = [p for p in [name_label, tag_part, "·".join(bg_bits)] if p]
+    out = ["｜".join(header_parts)]
+
+    hl = clean_display_text(item.get("tier_highlight") or "")
+    detail_bits: list[str] = []
+    if hl:
+        detail_bits.append(f"说明：{hl}")
+    else:
+        matched_names = [clean_display_text(n) for n in (item.get("matched_tag_names") or [])[:2] if clean_display_text(n)]
+        if matched_names:
+            detail_bits.append("亮点：" + "、".join(matched_names))
+    interview = _merge_interview_focus(item.get("needs_verification"), item.get("interview_focus"), limit=1)
+    if interview:
+        short_iv = interview[0].lstrip("①②③④⑤ ").strip()
+        detail_bits.append(f"待核实：{_clip(short_iv, 36)}")
+    if detail_bits:
+        out.append("  " + "｜".join(detail_bits))
+
+    link = (download_links or {}).get(str(item.get("candidate_id") or ""))
+    out.append(f"  [下载个人简历]({link})" if link else "  个人简历暂不可下载，请联系 HR")
+    return out
+
+
 def render_candidate_batch(
     request: dict[str, Any],
     batch: list[dict[str, Any]],
@@ -156,11 +242,17 @@ def render_candidate_batch(
     download_links: dict[str, str] | None = None,
     include_overview: bool = False,
     retry_notice: str = "",
+    tier_view: dict[str, Any] | None = None,
 ) -> str:
     req_payload = request.get("request") or {}
     position_title = clean_display_text(request.get("position_title") or "当前岗位")
     pending = req_payload.get("pending_evaluations") or []
     summary = req_payload.get("screening_summary") or {}
+    active_tier_view = tier_view
+    if active_tier_view is None and summary.get("tier_mode"):
+        stored_view = req_payload.get("last_tier_view")
+        if isinstance(stored_view, dict) and stored_view.get("tier_mode"):
+            active_tier_view = stored_view
 
     blocks: list[str] = []
     if retry_notice:
@@ -205,11 +297,56 @@ def render_candidate_batch(
         )
         return "\n\n".join(blocks)
 
-    lines = [f"### 👥 {position_title}｜本批推荐 {len(batch)} 人", ""]
+    tier_labels = {"T1": "第一梯队（优先推荐）", "T2": "第二梯队（达标备选）", "T3": "特例潜力"}
+    tier_emojis = {"T1": "🏆", "T2": "👍", "T3": "💡"}
+    numerals = "①②③④⑤⑥⑦⑧⑨⑩"
+
+    if active_tier_view:
+        cur_tier = str(active_tier_view.get("tier") or "T1").upper()
+        tier_total = int(active_tier_view.get("tier_total") or len(batch))
+        page = int(active_tier_view.get("page") or 1)
+        total_pages = int(active_tier_view.get("total_pages") or 1)
+        display_mode = str(active_tier_view.get("display_mode") or ("compact" if len(batch) > 4 else "full"))
+        page_suffix = f"（第 {page}/{total_pages} 页，本页 {len(batch)} 人）" if total_pages > 1 else ""
+        header = f"### {tier_emojis.get(cur_tier, '👥')} {position_title}｜{tier_labels.get(cur_tier, cur_tier)}·共 {tier_total} 人{page_suffix}"
+        if display_mode == "compact":
+            lines = [header, ""]
+            for idx, item in enumerate(batch, 1):
+                mark = numerals[idx - 1] if idx <= len(numerals) else f"{idx}."
+                lines.extend(_compact_candidate_lines(mark, item, download_links))
+                if idx < len(batch):
+                    lines.append("")
+            map_block = _tier_map_block(summary, cur_tier)
+            if map_block:
+                lines.extend(["", "---", "", map_block])
+            hints = [
+                "回复「选第1个」或姓名获取简历；回复「看第1个详情」可展开完整评估；"
+                "回复「换一批」「看达标备选」「看特例潜力」切换查看。"
+            ]
+            if int(summary.get("reject_count") or 0) > 0:
+                hints.append("如需复核未通过原因，可回复「未通过的人为什么没过」。")
+            if isinstance(req_payload.get("temp_policy_snapshot"), dict):
+                hints.append("对这套临时标准满意可回复「保存这套标准供审核」。")
+            lines.append("\n" + " ".join(hints))
+            if notice:
+                lines.append("\n" + notice)
+            blocks.append("\n".join(lines))
+            return "\n\n".join(blocks)
+        lines = [header, ""]
+    else:
+        lines = [f"### 👥 {position_title}｜本批推荐 {len(batch)} 人", ""]
+
     for idx, item in enumerate(batch, 1):
         lines.extend(["---", ""] if idx == 1 else ["", "────────────", ""])
-        badge = "⚠️ 待核实推荐" if item.get("readiness") == "needs_verification" else "✅ 直接推荐"
-        lines.append(f"**{idx}. {display_candidate_name(item)}**｜{badge}")
+        if active_tier_view:
+            mark = numerals[idx - 1] if idx <= len(numerals) else f"{idx}."
+            item_tier = str(item.get("final_tier") or active_tier_view.get("tier") or "")
+            badge_map = {"T1": "🏆 优先推荐", "T2": "👍 达标备选", "T3": "💡 特例潜力"}
+            badge = badge_map.get(item_tier, "⚠️ 待核实推荐" if item.get("readiness") == "needs_verification" else "✅ 直接推荐")
+            lines.append(f"**{mark} {display_candidate_name(item)}**｜{badge}")
+        else:
+            badge = "⚠️ 待核实推荐" if item.get("readiness") == "needs_verification" else "✅ 直接推荐"
+            lines.append(f"**{idx}. {display_candidate_name(item)}**｜{badge}")
         cand_summary = item.get("summary") or {}
         bits = [
             clean_display_text(x)
@@ -284,10 +421,20 @@ def render_candidate_batch(
         link = (download_links or {}).get(str(item.get("candidate_id") or ""))
         lines.extend(["", f"[下载个人简历]({link})" if link else "个人简历暂不可下载，请联系 HR"])
 
-    hints = [
-        "不合适可回复「换一批」；想了解细节可直接追问（如“第1和第2个有什么区别”）；"
-        "看中某人可回复「选第1个/第2个/第3个」或直接说名字。"
-    ]
+    if active_tier_view:
+        cur_tier = str(active_tier_view.get("tier") or "T1").upper()
+        map_block = _tier_map_block(summary, cur_tier)
+        if map_block:
+            lines.append("\n---\n\n" + map_block)
+        hints = [
+            "回复「选第1个」或姓名获取简历；想看对比或细节可直接追问；"
+            "回复「换一批」「看达标备选」「看特例潜力」切换查看。"
+        ]
+    else:
+        hints = [
+            "不合适可回复「换一批」；想了解细节可直接追问（如“第1和第2个有什么区别”）；"
+            "看中某人可回复「选第1个/第2个/第3个」或直接说名字。"
+        ]
     if int(summary.get("reject_count") or 0) > 0:
         hints.append("如需复核未通过原因，可回复「未通过的人为什么没过」。")
     if isinstance(req_payload.get("temp_policy_snapshot"), dict):

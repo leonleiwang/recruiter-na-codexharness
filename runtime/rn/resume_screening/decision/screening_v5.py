@@ -20,6 +20,7 @@ from match.policy_evidence.contracts import compute_snapshot_hash
 from match.policy_evidence.policy_v2_runtime import V2_REVIEW_PROMPT_VERSION
 from match.policy_evidence.recall_queries import load_recall_queries
 from rn.resume_screening.decision.candidate_decision_v5 import decide_candidate, recommendation_order_key
+from rn.resume_screening.decision.tiering import assign_candidate_tiers
 from rn.resume_screening.decision.criteria_adapter_v5 import build_actual_criteria, load_inspection_technician_policy, supports_inspection_technician
 from rn.resume_screening.decision.decision_evidence_evaluator import DecisionEvidenceEvaluator, validate_decision_evidence_contract
 from rn.resume_screening.decision.evidence_grounding import repair_decision_grounding, validate_decision_grounding
@@ -883,6 +884,21 @@ class HiringDecisionScreeningService:
                 "summary": item.get("candidate_summary") or {},
             })
 
+        tier_llm_enabled = os.environ.get("RECRUITER_TIER_LLM_REFINE", "1").strip() != "0"
+        tier_model = None
+        if tier_llm_enabled:
+            try:
+                tier_model = self._get_policy_model()
+            except Exception:
+                tier_model = None
+        tier_info = assign_candidate_tiers(
+            recommendations,
+            rejected_candidates,
+            policy_snapshot=policy_snapshot,
+            model=tier_model,
+            position_title=str(request.get("position_title") or ""),
+            llm_refine=tier_llm_enabled,
+        )
         screening_elapsed_ms = round((time.perf_counter() - screening_started) * 1000, 3)
         performance = {
             "worker_count": min(workers, len(pool)) if pool else 0,
@@ -904,6 +920,7 @@ class HiringDecisionScreeningService:
             "rejected_candidates": rejected_candidates,
             "failures": failures,
             "performance": performance,
+            **tier_info,
         }
         if binding is not None:
             snapshot["intake_binding"] = binding

@@ -103,7 +103,7 @@ INTENT_CLASSIFY_PROMPT = """你是招聘助手意图分类器。根据用户消�
 - generic: 其他/闲聊/不知道
 
 若 intent 为 select，必须同时判断用户选择的是当前批次的第几位：
-- selection_ordinal: 只能是 1、2、3 或 null；“第二个”“第2个”“选 2 位”等都填写对应数字。
+- selection_ordinal: 只能是 1 到 8 的整数或 null；“第二个”“第2个”“第5个”等都填写对应数字。
 - selection_name: 仅用户明确说出候选人姓名时填写，否则为空字符串。
 - delete_current: 仅用户明确要求删除当前/这条招聘需求时为 true；删除目标不明确或提及他人时为 false。没有编号且目标不明确必须先澄清，不能默认删除当前需求。
 
@@ -147,7 +147,7 @@ def _classify_intent_semantic(analyzer: Any, text: str, status: str, title: str,
         valid = {"retry_pending", "next_batch", "show_current_batch", "select", "start_screen", "pause", "restart_hiring", "show_progress", "new_hiring", "delete_request", "modify_jd", "resend_resume", "confirm_ccc_contact", "decline_ccc_contact", "restricted", "generic"}
         if intent in valid:
             ordinal = result.get("selection_ordinal")
-            ordinal = ordinal if isinstance(ordinal, int) and ordinal in {1, 2, 3} else None
+            ordinal = ordinal if isinstance(ordinal, int) and not isinstance(ordinal, bool) and 1 <= ordinal <= 8 else None
             return {"intent": intent, "selection_ordinal": ordinal,
                     "selection_name": str(result.get("selection_name") or "").strip(),
                     "delete_current": result.get("delete_current") is True}
@@ -163,7 +163,7 @@ def _selection_reference(text: str, semantic: dict[str, Any] | None) -> tuple[in
     """Candidate selection is entirely supplied by the semantic turn decision."""
     if (semantic or {}).get("intent") == "select":
         ordinal = semantic.get("selection_ordinal")
-        if ordinal in {1, 2, 3}:
+        if isinstance(ordinal, int) and not isinstance(ordinal, bool) and 1 <= ordinal <= 8:
             return int(ordinal) - 1, ""
         name = str(semantic.get("selection_name") or "").strip()
         if name:
