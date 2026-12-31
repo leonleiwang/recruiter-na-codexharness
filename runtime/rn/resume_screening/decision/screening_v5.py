@@ -26,6 +26,7 @@ from rn.resume_screening.decision.decision_evidence_evaluator import DecisionEvi
 from rn.resume_screening.decision.evidence_grounding import repair_decision_grounding, validate_decision_grounding
 from rn.resume_screening.decision.job_contract_v3 import normalize_resume_facts
 from rn.resume_screening.decision.policy_decision_adapter import build_document_input_from_resume, decide_from_policy_report
+from rn.resume_screening.decision.label_condenser import condense_criterion_labels
 from rn.resume_screening.decision.policy_model_bridge import FallbackStructuredModel
 from rn.resume_screening.decision.policy_registry import PolicyRegistry, PolicyRoute
 from rn.resume_screening.decision.vector_recall import vector_recall
@@ -909,6 +910,21 @@ class HiringDecisionScreeningService:
         )
         for idx, item in enumerate(recommendations, 1):
             item["recommendation_order"] = idx
+
+        criterion_names: list[str] = []
+        for rec in recommendations:
+            for entry in (rec.get("tag_statuses") or []):
+                if isinstance(entry, dict) and entry.get("name"):
+                    criterion_names.append(str(entry["name"]))
+            for raw_name in (rec.get("matched_tag_names") or []):
+                if raw_name:
+                    criterion_names.append(str(raw_name))
+        if isinstance(policy_snapshot, dict):
+            for crit in (policy_snapshot.get("criteria") or []):
+                if isinstance(crit, dict) and crit.get("name"):
+                    criterion_names.append(str(crit["name"]))
+        short_labels = condense_criterion_labels(criterion_names, model=tier_model)
+
         screening_elapsed_ms = round((time.perf_counter() - screening_started) * 1000, 3)
         performance = {
             "worker_count": min(workers, len(pool)) if pool else 0,
@@ -930,6 +946,7 @@ class HiringDecisionScreeningService:
             "rejected_candidates": rejected_candidates,
             "failures": failures,
             "performance": performance,
+            "short_labels": short_labels,
             **tier_info,
         }
         if binding is not None:

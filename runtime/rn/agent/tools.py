@@ -131,6 +131,8 @@ def _build_screening_summary(result: dict[str, Any]) -> dict[str, Any]:
         summary["tier_counts"] = result.get("tier_counts") or {}
         summary["t3_highlights"] = result.get("t3_highlights") or []
         summary["tier_meta"] = result.get("tier_meta") or {}
+    if isinstance(result.get("short_labels"), dict) and result["short_labels"]:
+        summary["short_labels"] = dict(result["short_labels"])
     return summary
 
 
@@ -1230,6 +1232,8 @@ class RecruiterToolKit:
                     for item in t3_items
                 ]
                 summary["tier_meta"] = notable_result.get("tier_meta") or {}
+            if isinstance(notable_result.get("short_labels"), dict) and notable_result["short_labels"]:
+                summary["short_labels"] = dict(notable_result["short_labels"])
         else:
             summary = _build_screening_summary(result)
         payload = dict(stored.get("request") or {})

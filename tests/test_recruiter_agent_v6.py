@@ -918,14 +918,13 @@ def test_clean_display_text_and_slim_card_with_contextual_hints():
     }]
     card = render_candidate_batch(req, batch, include_overview=True)
     assert "$100\\mathrm{W}+$" not in card
-    assert "100W+" in card
-    assert "不要重复出现" not in card
-    assert "第四项应被截断" not in card
-    assert "多省社保" in card
-    assert "数据分析" in card
+    assert "**面试重点：**" not in card
+    assert "**推荐依据：**" not in card
+    assert "本岗位评估标签" not in card
     assert "未通过的人为什么没过" in card
     assert "误杀" not in card
     assert "保存这套标准供审核" in card
+    assert "通过理由（命中 3/8）：" in card
 
 
 def test_fmt_duration_and_screening_in_progress_guard(tmp_path: Path):
@@ -1003,14 +1002,26 @@ def test_renderer_three_state_overview_and_merged_interview_focus():
     assert "通过（需确认）" not in msg
     assert "**待核实：**" not in msg
     assert "需查验相关证明材料" not in msg
-    assert "**面试重点：**" in msg
-    assert "① 检验师证（简历未提及）" in msg
-    assert "② 二代测序经验（核实建库独立操作深度）" in msg
-    assert "确认是否持证" not in msg
+    assert "**面试重点：**" not in msg
+    assert "**推荐依据：**" not in msg
+
+    from rn.agent.renderer import _merge_interview_focus
+    merged = _merge_interview_focus(
+        [
+            {"item": "学历要求", "reason": "简历已满足，需查验相关证明材料"},
+            {"item": "检验师证", "reason": "简历未提及"},
+        ],
+        [
+            {"item": "检验师证", "question_direction": "确认是否持证"},
+            {"item": "二代测序经验", "question_direction": "核实建库独立操作深度"},
+        ],
+        limit=3,
+    )
+    assert merged == ["① 检验师证（简历未提及）", "② 二代测序经验（核实建库独立操作深度）"]
 
 
 def test_merged_interview_focus_prioritizes_extra_and_deduplicates():
-    from rn.agent.renderer import render_candidate_batch
+    from rn.agent.renderer import _merge_interview_focus, render_candidate_batch
     from rn.hiring_workflow_v5 import _merged_interview_items
 
     verification = [
@@ -1020,6 +1031,15 @@ def test_merged_interview_focus_prioritizes_extra_and_deduplicates():
         {"item": "检验师证", "reason": "重复记录应被去重"},
         {"item": "能接受夜班", "reason": "本次招聘补充要求，需在沟通或面试中确认"},
     ]
+    merged_agent = _merge_interview_focus(
+        verification,
+        [{"item": "沟通表达", "question_direction": "核实跨部门协作"}],
+        limit=3,
+    )
+    assert merged_agent[0].startswith("① 能接受夜班（本次招聘补充要求")
+    assert merged_agent[1].startswith("② SOP编写（SOP编写需人工/电话确认）")
+    assert merged_agent[2].startswith("③ 检验师证（简历未提及）")
+
     msg = render_candidate_batch(
         {"position_title": "检验技术员", "request": {}},
         [{
@@ -1031,11 +1051,7 @@ def test_merged_interview_focus_prioritizes_extra_and_deduplicates():
             ],
         }],
     )
-    assert "① 能接受夜班（本次招聘补充要求" in msg
-    assert "② SOP编写（SOP编写需人工/电话确认）" in msg
-    assert "③ 检验师证（简历未提及）" in msg
-    assert "无违纪记录" not in msg
-    assert "重复记录应被去重" not in msg
+    assert "**面试重点：**" not in msg
 
     merged_v5 = _merged_interview_items(verification, [], limit=4)
     assert len(merged_v5) == 4
@@ -1131,70 +1147,101 @@ def test_renderer_lists_matched_tags_and_reasons_on_separate_lines():
             "hard_check_summary": {"items": [{"name": "日常SSC服务项目交付能力", "status": "pass"}]},
         }],
     )
-    assert (
-        "**通过理由：** 简历阶段符合标签 3/8\n"
-        "· 日常SSC服务项目交付能力\n"
-        "· 社保公积金、商业保险及福利管理\n"
-        "· 人才政策了解与统筹运用"
-    ) in msg
-    assert (
-        "**推荐依据：**\n"
-        "① 日常SSC服务项目交付能力：6年工作经验\n"
-        "② 社保公积金、商业保险及福利管理：负责五家分公司核算\n"
-        "③ 人才政策了解与统筹运用：建立政策监测机制"
-    ) in msg
+    assert "**推荐依据：**" not in msg
+    assert "**面试重点：**" not in msg
+    assert "**通过理由（命中 3/8）：**" in msg
+    assert "6年工作经验" in msg
+    assert "负责五家分公司核算" in msg
+    assert "建立政策监测机制" in msg
+    assert "；" in msg
 
 
 def test_renderer_shows_all_tag_statuses_without_truncation():
     from rn.agent.renderer import render_candidate_batch
 
     tag_statuses = [
-        {"name": "判据1", "status": "matched"},
+        {"name": "统筹医学诊断服务相关学科运营规划制定与全流程落地推进", "status": "matched", "evidence": "从0到1搭建覆盖15个病种和4家医院的慢病管理增长体系"},
         {"name": "判据2", "status": "partial"},
         {"name": "判据3", "status": "unknown"},
         {"name": "判据4", "status": "not_satisfied"},
-        {"name": "判据5", "status": "matched"},
+        {"name": "开发学科领域专家及上下游合作资源并推动专项项目落地", "status": "matched", "evidence": "负责院方客户及关键科室沟通协同"},
         {"name": "判据6", "status": "unknown"},
-        {"name": "判据7", "status": "matched"},
-        {"name": "判据8", "status": "unknown"},
+        {"name": "设计学科专业推广活动及学术内容方案支撑业务转化", "status": "matched", "evidence": "组织5+场跨科室沟通会"},
+        {"name": "监控学科运营核心业务数据指标并复盘迭代输出优化方案", "status": "matched", "evidence": "监控核心指标并复盘"},
+        {"name": "维护学科合作渠道与核心专家关系保障业务稳定开展", "status": "matched", "evidence": "维护核心专家"},
+        {"name": "判据10", "status": "unknown"},
     ]
     msg = render_candidate_batch(
         {
-            "position_title": "HRSSC专员",
+            "position_title": "学科运营岗",
             "request": {
-                "screening_summary": {"evaluated_count": 5, "pass_count": 3, "reject_count": 2},
+                "screening_summary": {
+                    "evaluated_count": 5,
+                    "pass_count": 3,
+                    "reject_count": 2,
+                    "short_labels": {
+                        "统筹医学诊断服务相关学科运营规划制定与全流程落地推进": "学科运营规划",
+                    },
+                },
             },
         },
         [{
             "candidate_id": "C1",
-            "name": "吴晓林",
-            "applicable_tag_count": 8,
-            "matched_tag_count": 3,
+            "name": "巨小小",
+            "applicable_tag_count": 10,
+            "matched_tag_count": 5,
             "tag_statuses": tag_statuses,
         }],
         include_overview=True,
     )
-    assert (
-        "**📋 本岗位评估标签（共 8 项）：**\n"
-        "· 判据1\n"
-        "· 判据2\n"
-        "· 判据3\n"
-        "· 判据4\n"
-        "· 判据5\n"
-        "· 判据6\n"
-        "· 判据7\n"
-        "· 判据8"
-    ) in msg
-    assert (
-        "**通过理由：** 简历阶段符合标签 3/8\n"
-        "· 判据1 ✅\n"
-        "· 判据5 ✅\n"
-        "· 判据7 ✅"
-    ) in msg
-    assert "⚠️（部分匹配）" not in msg
-    assert "❌" not in msg.split("**通过理由：**")[1]
-    assert "❓（简历未提及）" not in msg
-    assert "等共" not in msg
+    assert "本岗位评估标签" not in msg
+    assert "**推荐依据：**" not in msg
+    assert "**面试重点：**" not in msg
+    assert "**通过理由（命中 5/10）：** 学科运营规划（从0到1搭建覆盖15个病种和…）；" in msg
+    assert "等共 5 项。" in msg
+    assert "判据2" not in msg
+    assert "判据3" not in msg
+    assert "判据4" not in msg
+
+
+def test_label_condenser_llm_cache_and_rule_fallback():
+    from rn.resume_screening.decision.label_condenser import condense_criterion_labels, fallback_short_label
+
+    short_rule = fallback_short_label("统筹医学诊断服务相关学科运营规划制定与全流程落地推进", max_len=10)
+    assert 4 <= len(short_rule) <= 10
+
+    calls = {"count": 0}
+
+    class _FakeModel:
+        def generate(self, task, payload, schema, timeout_seconds=12.0):
+            calls["count"] += 1
+            return {
+                "items": [
+                    {"original": payload["criteria"][0], "short": "唯一短标签示例"},
+                    {"original": payload["criteria"][1], "short": "这是一个超过十个字符长度的异常输出标签"},
+                ]
+            }
+
+    names = ["用于测试模型凝练缓存的较长招聘评估判据条目甲", "用于测试模型超长回退规则的较长招聘评估判据条目乙"]
+    first = condense_criterion_labels(names, model=_FakeModel(), max_len=10)
+    second = condense_criterion_labels(names, model=_FakeModel(), max_len=10)
+    assert calls["count"] == 1
+    assert first == second
+    assert first[names[0]] == "唯一短标签示例"
+    assert len(first[names[1]]) <= 10
+
+    # All-short input skips LLM completely.
+    short_names = ["短标签A", "短标签B"]
+    assert condense_criterion_labels(short_names, model=_FakeModel(), max_len=10) == {"短标签A": "短标签A", "短标签B": "短标签B"}
+    assert calls["count"] == 1
+
+    # Exception falls back cleanly without raising.
+    class _BrokenModel:
+        def generate(self, *args, **kwargs):
+            raise RuntimeError("boom")
+
+    fb = condense_criterion_labels(["负责异常回退场景的长判据描述丙甲乙丁"], model=_BrokenModel(), max_len=10)
+    assert 4 <= len(fb["负责异常回退场景的长判据描述丙甲乙丁"]) <= 10
 
 
 def test_one_turn_selection_invalidated_before_delivery(tmp_path):

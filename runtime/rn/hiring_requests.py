@@ -677,7 +677,7 @@ class HiringRequestRepository:
             if tier_total <= 4:
                 page_size = tier_total
                 display_mode = "full"
-            elif tier_total <= 8:
+            elif tier_total <= 5:
                 page_size = tier_total
                 display_mode = "compact"
             else:

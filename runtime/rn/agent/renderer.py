@@ -5,6 +5,7 @@ import re
 from typing import Any
 
 from rn.hiring_workflow_v5 import _hard_condition_line
+from rn.resume_screening.decision.label_condenser import fallback_short_label
 
 _LATEX_TEXT_RE = re.compile(r"\\(?:mathrm|text|textbf|textit|mathbf|operatorname)\{([^{}]*)\}")
 _WHITESPACE_RE = re.compile(r"\s+")
@@ -129,6 +130,86 @@ def _merge_interview_focus(
     return out
 
 
+def _clip_quote(text: str, max_len: int = 15) -> str:
+    cleaned = clean_display_text(text)
+    cleaned = re.sub(r"^(?:引文|简历)[：:]\s*", "", cleaned).strip()
+    if len(cleaned) <= max_len:
+        return cleaned
+    return cleaned[: max(1, max_len - 1)].rstrip("，；。、,;.：: ") + "…"
+
+
+def _extract_reason_quote_map(reasons: Any) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for raw in (reasons or []):
+        cleaned = clean_display_text(raw)
+        if not cleaned:
+            continue
+        for sep in ("：", ":"):
+            if sep in cleaned:
+                k, v = cleaned.split(sep, 1)
+                key = k.strip()
+                val = v.strip()
+                if key and val and key not in out:
+                    out[key] = val
+                break
+    return out
+
+
+def _build_inline_pass_reason(
+    item: dict[str, Any],
+    short_labels: dict[str, str],
+    *,
+    max_items: int = 4,
+) -> str:
+    tag_total = int(item.get("applicable_tag_count") or 0)
+    matched_count = int(item.get("matched_tag_count") or 0)
+    raw_statuses = item.get("tag_statuses")
+    reason_quote_map = _extract_reason_quote_map(item.get("recommendation_reasons"))
+
+    if not tag_total:
+        if item.get("tag_match_source") == "resume_screening_jd_rules":
+            return "**通过理由：** 本次JD未解析出可匹配的能力/经验标签"
+        return "**通过理由：** 已按本次岗位标准完成筛选"
+
+    pairs: list[tuple[str, str]] = []
+    if isinstance(raw_statuses, list) and raw_statuses:
+        for entry in raw_statuses:
+            if not isinstance(entry, dict):
+                continue
+            if str(entry.get("status") or "unknown").strip() != "matched":
+                continue
+            raw_name = clean_display_text(entry.get("name") or "")
+            if not raw_name:
+                continue
+            quote = clean_display_text(entry.get("evidence") or "") or reason_quote_map.get(raw_name, "")
+            pairs.append((raw_name, quote))
+    else:
+        names = item.get("matched_tag_names")
+        if names is None:
+            return f"**通过理由（命中 {matched_count}/{tag_total}）：** 历史记录未保存标签明细"
+        for n in names:
+            raw_name = clean_display_text(n)
+            if raw_name:
+                pairs.append((raw_name, reason_quote_map.get(raw_name, "")))
+
+    if not pairs:
+        return f"**通过理由（命中 {matched_count}/{tag_total}）：** 暂无已确认命中标签"
+
+    display_total = max(matched_count, len(pairs))
+    ordered_pairs = sorted(pairs, key=lambda pair: 0 if pair[1] else 1)
+    selected = ordered_pairs[:max_items]
+    segments: list[str] = []
+    for raw_name, quote in selected:
+        short_name = short_labels.get(raw_name) or fallback_short_label(raw_name, max_len=10)
+        short_quote = _clip_quote(quote, max_len=15) if quote else ""
+        segments.append(f"{short_name}（{short_quote}）" if short_quote else short_name)
+
+    body = "；".join(segments)
+    if display_total > len(selected):
+        body += f" 等共 {display_total} 项"
+    return f"**通过理由（命中 {display_total}/{tag_total}）：** {body}。"
+
+
 def render_screening_overview(position_title: str, summary: dict[str, Any]) -> str:
     evaluated = int(summary.get("evaluated_count") or 0)
     rejected = int(summary.get("reject_count") or 0)
@@ -136,21 +217,25 @@ def render_screening_overview(position_title: str, summary: dict[str, Any]) -> s
     title = clean_display_text(position_title or "当前岗位")
     tier_counts = summary.get("tier_counts")
     if summary.get("tier_mode") and isinstance(tier_counts, dict):
-        low_count = int(tier_counts.get("LOW") or 0)
-        parts = [
-            f"🏆 优先推荐 **{int(tier_counts.get('T1') or 0)}** 人",
-            f"👍 达标备选 **{int(tier_counts.get('T2') or 0)}** 人",
-            f"💡 特例潜力 **{int(tier_counts.get('T3') or 0)}** 人",
-        ]
-        if low_count > 0:
-            parts.append(f"📎 低匹配 **{low_count}** 人")
-        parts.append(f"❌ 硬门槛未通过 **{int(tier_counts.get('REJECTED', rejected) or 0)}** 人")
+        parts: list[str] = []
+        for key, label in (
+            ("T1", "🏆 优先推荐"),
+            ("T2", "👍 达标备选"),
+            ("T3", "💡 特例潜力"),
+            ("LOW", "📎 低匹配"),
+        ):
+            count = int(tier_counts.get(key) or 0)
+            if count > 0:
+                parts.append(f"{label} **{count}** 人")
+        rej_count = int(tier_counts.get("REJECTED", rejected) or 0)
+        if rej_count > 0:
+            parts.append(f"❌ 未通过 **{rej_count}** 人")
         if failed > 0:
-            parts.append(f"⏳ 技术待重试 **{failed}** 人")
+            parts.append(f"⏳ 待重试 **{failed}** 人")
+        stat_line = f"共评估 **{evaluated}** 人" + ("：" + "｜".join(parts) if parts else "")
         return "\n".join([
             f"### 📊 {title}｜本轮筛选总览",
-            f"- 共评估 **{evaluated}** 人：" + "｜".join(parts),
-            "- 说明：按岗位匹配度分梯队呈现（同梯队不再强排名次）；单项有差距但核心能力突出的候选人单列在「特例潜力」。",
+            stat_line,
         ])
     ready = int(summary.get("ready_count") or 0)
     needs_verify = int(summary.get("needs_verification_count") or 0)
@@ -160,26 +245,32 @@ def render_screening_overview(position_title: str, summary: dict[str, Any]) -> s
         f"❌ 硬门槛未通过 **{rejected}** 人",
     ]
     if failed > 0:
-        parts.append(f"⏳ 技术待重试 **{failed}** 人")
+        parts.append(f"⏳ 待重试 **{failed}** 人")
     return "\n".join([
         f"### 📊 {title}｜本轮筛选总览",
-        f"- 共评估 **{evaluated}** 人：" + "｜".join(parts),
+        f"共评估 **{evaluated}** 人：" + "｜".join(parts),
     ])
 
 
-def _tier_map_block(summary: dict[str, Any], current_tier: str) -> str:
+def _tier_map_block(summary: dict[str, Any], current_tier: str, *, include_map: bool = True) -> str:
     tier_counts = summary.get("tier_counts")
     if not isinstance(tier_counts, dict):
         return ""
-    low_count = int(tier_counts.get("LOW") or 0)
-    low_segment = f"低匹配 {low_count} 人｜" if low_count > 0 else ""
-    lines = [
-        f"**📊 全局梯队地图**：优先推荐 {int(tier_counts.get('T1') or 0)} 人｜"
-        f"达标备选 {int(tier_counts.get('T2') or 0)} 人｜"
-        f"特例潜力 {int(tier_counts.get('T3') or 0)} 人｜"
-        f"{low_segment}"
-        f"未通过 {int(tier_counts.get('REJECTED') or 0)} 人"
-    ]
+    lines: list[str] = []
+    if include_map:
+        segments: list[str] = []
+        for key, label in (
+            ("T1", "优先推荐"),
+            ("T2", "达标备选"),
+            ("T3", "特例潜力"),
+            ("LOW", "低匹配"),
+            ("REJECTED", "未通过"),
+        ):
+            count = int(tier_counts.get(key) or 0)
+            if count > 0:
+                segments.append(f"{label} {count} 人")
+        if segments:
+            lines.append("**📊 全局梯队地图**：" + "｜".join(segments))
     highlights = summary.get("t3_highlights") or []
     if highlights and current_tier != "T3":
         entries = []
@@ -254,6 +345,12 @@ def render_candidate_batch(
     position_title = clean_display_text(request.get("position_title") or "当前岗位")
     pending = req_payload.get("pending_evaluations") or []
     summary = req_payload.get("screening_summary") or {}
+    short_labels_raw = summary.get("short_labels")
+    short_labels: dict[str, str] = (
+        {str(k): str(v) for k, v in short_labels_raw.items() if str(k).strip() and str(v).strip()}
+        if isinstance(short_labels_raw, dict)
+        else {}
+    )
     active_tier_view = tier_view
     if active_tier_view is None and summary.get("tier_mode"):
         stored_view = req_payload.get("last_tier_view")
@@ -265,26 +362,6 @@ def render_candidate_batch(
         blocks.append(clean_display_text(retry_notice))
     if include_overview and summary:
         blocks.append(render_screening_overview(position_title, summary))
-    if include_overview and batch:
-        first_statuses = next(
-            (
-                item.get("tag_statuses")
-                for item in batch
-                if isinstance(item.get("tag_statuses"), list) and item.get("tag_statuses")
-            ),
-            None,
-        )
-        if first_statuses:
-            all_tag_names = [
-                clean_display_text(entry.get("name") or "")
-                for entry in first_statuses
-                if isinstance(entry, dict) and clean_display_text(entry.get("name") or "")
-            ]
-            if all_tag_names:
-                blocks.append(
-                    f"**📋 本岗位评估标签（共 {len(all_tag_names)} 项）：**\n"
-                    + "\n".join(f"· {n}" for n in all_tag_names)
-                )
 
     notice = (
         f"另有 {len(pending)} 位候选人因技术问题尚未完成评估，当前评估尚未结束。"
@@ -293,7 +370,7 @@ def render_candidate_batch(
         else ""
     )
 
-    tier_labels = {"T1": "第一梯队（优先推荐）", "T2": "第二梯队（达标备选）", "T3": "特例潜力"}
+    tier_labels = {"T1": "优先推荐", "T2": "达标备选", "T3": "特例潜力"}
     tier_emojis = {"T1": "🏆", "T2": "👍", "T3": "💡"}
     numerals = "①②③④⑤⑥⑦⑧⑨⑩"
 
@@ -323,38 +400,14 @@ def render_candidate_batch(
         tier_total = int(active_tier_view.get("tier_total") or len(batch))
         page = int(active_tier_view.get("page") or 1)
         total_pages = int(active_tier_view.get("total_pages") or 1)
-        display_mode = str(active_tier_view.get("display_mode") or ("compact" if len(batch) > 4 else "full"))
-        page_suffix = f"（第 {page}/{total_pages} 页，本页 {len(batch)} 人）" if total_pages > 1 else ""
-        header = f"### {tier_emojis.get(cur_tier, '👥')} {position_title}｜{tier_labels.get(cur_tier, cur_tier)}·共 {tier_total} 人{page_suffix}"
-        if display_mode == "compact":
-            lines = [header, ""]
-            for idx, item in enumerate(batch, 1):
-                mark = numerals[idx - 1] if idx <= len(numerals) else f"{idx}."
-                lines.extend(_compact_candidate_lines(mark, item, download_links))
-                if idx < len(batch):
-                    lines.append("")
-            map_block = _tier_map_block(summary, cur_tier)
-            if map_block:
-                lines.extend(["", "---", "", map_block])
-            hints = [
-                "回复「选第1个」或姓名获取简历；回复「看第1个详情」可展开完整评估；"
-                "回复「换一批」「看达标备选」「看特例潜力」切换查看。"
-            ]
-            if int(summary.get("reject_count") or 0) > 0:
-                hints.append("如需复核未通过原因，可回复「未通过的人为什么没过」。")
-            if isinstance(req_payload.get("temp_policy_snapshot"), dict):
-                hints.append("对这套临时标准满意可回复「保存这套标准供审核」。")
-            lines.append("\n" + " ".join(hints))
-            if notice:
-                lines.append("\n" + notice)
-            blocks.append("\n".join(lines))
-            return "\n\n".join(blocks)
+        page_suffix = f"，第 {page}/{total_pages} 页" if total_pages > 1 else ""
+        header = f"### {tier_emojis.get(cur_tier, '👥')} {position_title}｜{tier_labels.get(cur_tier, cur_tier)}（共 {tier_total} 人{page_suffix}）"
         lines = [header, ""]
     else:
         lines = [f"### 👥 {position_title}｜本批推荐 {len(batch)} 人", ""]
 
     for idx, item in enumerate(batch, 1):
-        lines.extend(["---", ""] if idx == 1 else ["", "────────────", ""])
+        lines.extend(["---", ""] if idx == 1 else ["", "---", ""])
         if active_tier_view:
             mark = numerals[idx - 1] if idx <= len(numerals) else f"{idx}."
             item_tier = str(item.get("final_tier") or active_tier_view.get("tier") or "")
@@ -381,82 +434,35 @@ def render_candidate_batch(
         ]
         if bits:
             lines.append("｜".join(bits))
-        tag_total = int(item.get("applicable_tag_count") or 0)
-        raw_statuses = item.get("tag_statuses")
-        if tag_total:
-            if isinstance(raw_statuses, list) and raw_statuses:
-                status_lines = [
-                    _format_tag_status_line(entry)
-                    for entry in raw_statuses
-                    if isinstance(entry, dict) and str(entry.get("status") or "unknown").strip() == "matched"
-                ]
-                status_lines = [line for line in status_lines if line]
-                if status_lines:
-                    tag_block = (
-                        f"**通过理由：** 简历阶段符合标签 {int(item.get('matched_tag_count') or 0)}/{tag_total}\n"
-                        + "\n".join(status_lines)
-                    )
-                else:
-                    tag_block = f"**通过理由：** 简历阶段符合标签：{int(item.get('matched_tag_count') or 0)}/{tag_total}（暂无已确认命中标签）"
-            else:
-                names = item.get("matched_tag_names")
-                if names is None:
-                    tag_block = f"**通过理由：** 简历阶段符合标签：{int(item.get('matched_tag_count') or 0)}/{tag_total}（历史记录未保存标签明细）"
-                else:
-                    cleaned_names = [clean_display_text(n) for n in names if clean_display_text(n)]
-                    if not cleaned_names:
-                        tag_block = f"**通过理由：** 简历阶段符合标签：{int(item.get('matched_tag_count') or 0)}/{tag_total}（暂无已确认命中标签）"
-                    else:
-                        tag_lines = [f"· {n}" for n in cleaned_names]
-                        tag_block = (
-                            f"**通过理由：** 简历阶段符合标签 {int(item.get('matched_tag_count') or 0)}/{tag_total}\n"
-                            + "\n".join(tag_lines)
-                        )
-        elif item.get("tag_match_source") == "resume_screening_jd_rules":
-            tag_block = "**通过理由：** 本次JD未解析出可匹配的能力/经验标签"
-        else:
-            tag_block = "**通过理由：** 已按本次岗位标签完成筛选"
-        lines.append(tag_block)
         hard_line = _hard_condition_line(item.get("hard_check_summary"))
         if hard_line:
             lines.append(clean_display_text(hard_line))
-        reasons = [_clip(x, 60) for x in (item.get("recommendation_reasons") or [])[:3] if clean_display_text(x)]
-        if reasons:
-            numerals = "①②③④⑤"
-            reason_lines = [
-                f"{numerals[i] if i < len(numerals) else f'{i + 1}.'} {reason}"
-                for i, reason in enumerate(reasons)
-            ]
-            lines.append("**推荐依据：**\n" + "\n".join(reason_lines))
-        interview = _merge_interview_focus(
-            item.get("needs_verification"),
-            item.get("interview_focus"),
-            limit=3,
-        )
-        if interview:
-            lines.append("**面试重点：**\n" + "\n".join(interview))
+        if active_tier_view:
+            item_tier = str(item.get("final_tier") or active_tier_view.get("tier") or "").upper()
+            hl = clean_display_text(item.get("tier_highlight") or "")
+            if item_tier == "T3" and hl:
+                lines.append(f"**待关注：** {hl}")
+        lines.append(_build_inline_pass_reason(item, short_labels, max_items=4))
         link = (download_links or {}).get(str(item.get("candidate_id") or ""))
-        lines.extend(["", f"[下载个人简历]({link})" if link else "个人简历暂不可下载，请联系 HR"])
+        lines.append(f"[下载个人简历]({link})" if link else "个人简历暂不可下载，请联系 HR")
 
     if active_tier_view:
         cur_tier = str(active_tier_view.get("tier") or "T1").upper()
-        map_block = _tier_map_block(summary, cur_tier)
+        map_block = _tier_map_block(summary, cur_tier, include_map=not include_overview)
         if map_block:
-            lines.append("\n---\n\n" + map_block)
+            lines.extend(["", "---", "", map_block])
         hints = [
-            "回复「选第1个」或姓名获取简历；想看对比或细节可直接追问；"
-            "回复「换一批」「看达标备选」「看特例潜力」切换查看。"
+            "回复「选第1个」拿简历、「看第1个详情」看完整分析与面试重点、「换一批」或「看达标备选/特例潜力」切梯队。"
         ]
     else:
         hints = [
-            "不合适可回复「换一批」；想了解细节可直接追问（如“第1和第2个有什么区别”）；"
-            "看中某人可回复「选第1个/第2个/第3个」或直接说名字。"
+            "回复「选第1个」拿简历、「看第1个详情」看完整分析与面试重点、「换一批」看下一批。"
         ]
     if int(summary.get("reject_count") or 0) > 0:
-        hints.append("如需复核未通过原因，可回复「未通过的人为什么没过」。")
+        hints.append("查淘汰原因回复「未通过的人为什么没过」。")
     if isinstance(req_payload.get("temp_policy_snapshot"), dict):
-        hints.append("对这套临时标准满意可回复「保存这套标准供审核」。")
-    lines.append("\n---\n\n" + " ".join(hints))
+        hints.append("保存标准回复「保存这套标准供审核」。")
+    lines.extend(["", "---", "", " ".join(hints)])
     if notice:
         lines.append("\n" + notice)
 

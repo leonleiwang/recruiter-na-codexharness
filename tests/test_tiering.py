@@ -194,17 +194,22 @@ def test_renderer_tier_explanation_compact_and_notable_badges():
     overview = render_screening_overview("医学经理", summary)
     assert "优先推荐 **5** 人" in overview
     assert "特例潜力 **1** 人" in overview
-    assert "不再强排名次" in overview
+    assert "不再强排名次" not in overview
+    assert "低匹配" not in overview
 
     batch = [_cand(f"T1-{i}", f"候选{i}", core=5) for i in range(1, 6)]
     for b in batch:
         b["final_tier"] = "T1"
     request = {"position_title": "医学经理", "request": {"screening_summary": summary}}
     view = {"tier_mode": "deterministic_v1", "tier": "T1", "display_mode": "compact", "page": 1, "total_pages": 1, "tier_total": 5}
+    # First screen omits duplicate 全局梯队地图 but keeps 特例潜力直达.
     md = render_candidate_batch(request, batch, include_overview=True, tier_view=view)
-    assert "全局梯队地图" in md
+    assert "全局梯队地图" not in md
     assert "陈成" in md
     assert "①" in md and "⑤" in md
+    # Paged / follow-up screen displays 全局梯队地图.
+    md_paged = render_candidate_batch(request, batch, include_overview=False, tier_view=view)
+    assert "全局梯队地图" in md_paged
 
     # Legacy overview unchanged when tier_mode is absent
     legacy_ov = render_screening_overview("旧岗位", {"evaluated_count": 3, "ready_count": 3, "needs_verification_count": 0, "reject_count": 0})
