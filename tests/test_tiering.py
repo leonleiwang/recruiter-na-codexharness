@@ -505,7 +505,7 @@ def test_from_waiting_rescreen_syncs_full_pool_and_retry_preserves_tiers(tmp_pat
     se: dict = {}
     out = tk._start_screening(owner=owner, request_id=rid, side_effects=se)
     assert out["screening_summary"]["evaluated_count"] == 2
-    assert out["screening_summary"]["tier_counts"] == {"T1": 1, "T2": 0, "T3": 1, "REJECTED": 0}
+    assert out["screening_summary"]["tier_counts"] == {"T1": 1, "T2": 0, "T3": 1, "LOW": 0, "REJECTED": 0}
     assert [c["name"] for c in out["shown_candidates"]] == ["新候选2"]
     assert len(synced_payloads[-1]["recommendations"]) == 2
 
@@ -573,3 +573,127 @@ def test_selected_status_allows_get_tier_and_next_candidates(tmp_path: Path):
 
     next_out = tk._get_next_candidates(owner=owner, side_effects={}, request_id="")
     assert "error" not in next_out
+
+
+def test_low_tier_and_t3_threshold_hardening(tmp_path: Path):
+    from rn.agent.renderer import _tier_map_block, render_screening_overview
+    from rn.notable_sync.screening_sync import build_screening_result_records
+
+    # total_must = 8 -> min_abs = 4, t3_min_core = max(1, 4 - 1) = 3
+    recs = [
+        _cand("T1-A", "强匹配A", core=6),
+        _cand("T1-B", "强匹配B", core=5),
+        {**_cand("T2-A", "达标A", core=3), "preference_signals": [{"item": "强优先经验", "evidence": "有实操经验"}]},
+        # Eligible T3: core=3 >= t3_min_core(3), mismatch=1
+        _cand("T3-OK", "特例合格", core=3, mismatch=1),
+        # LOW: mismatch >= 2 (must never enter T2 or T3)
+        _cand("LOW-M2", "两项不符", core=5, mismatch=2),
+        # LOW: mismatch >= 2 AND unconf_hard >= 1 (must never sneak into T3 via `or`)
+        _cand("LOW-M2U1", "两项不符且待核", core=5, mismatch=2, unconf_hard=1),
+        # LOW: core=2 < t3_min_core(3) with mismatch=1 (must not enter T3 or t3_highlights)
+        _cand("LOW-C2M1", "低核单项不符", core=2, mismatch=1),
+        # LOW: core=1 < t3_min_core(3) with unconf_hard=1
+        _cand("LOW-C1U1", "低核硬条件待核", core=1, unconf_hard=1),
+        # LOW: clean but core=0 when total_must > 0
+        _cand("LOW-C0", "零核心命中", core=0),
+    ]
+    rejected = [{"candidate_id": "REJ-1", "name": "硬淘汰1", "decision": "fail", "fail_reasons": []}]
+
+    sent_codes: list[int] = []
+
+    class _SpyModel:
+        def generate(self, task, payload, schema, timeout_seconds=30.0):
+            sent_codes.append(len(payload["candidates"]))
+            return {"items": []}
+
+    info = assign_candidate_tiers(
+        recs,
+        rejected,
+        policy_snapshot=_policy(8),
+        model=_SpyModel(),
+        llm_refine=True,
+    )
+    assert info["tier_meta"]["t3_min_core"] == 3
+    assert info["tiers"]["T1"] == ["T1-A", "T1-B"]
+    assert info["tiers"]["T2"] == ["T2-A"]
+    assert info["tiers"]["T3"] == ["T3-OK"]
+    assert set(info["tiers"]["LOW"]) == {"LOW-M2", "LOW-M2U1", "LOW-C2M1", "LOW-C1U1", "LOW-C0"}
+    assert info["tiers"]["REJECTED"] == ["REJ-1"]
+    assert [h["candidate_id"] for h in info["t3_highlights"]] == ["T3-OK"]
+    # LLM refine only receives clean T1 + T2 items (3 candidates), never LOW
+    assert sent_codes == [3]
+
+    # Notable sync sorts T1 -> T2 -> T3 -> LOW -> REJECTED and badges LOW
+    result_payload = {
+        "recommendations": list(reversed(recs)),
+        "rejected_candidates": rejected,
+        "tier_mode": info["tier_mode"],
+        "tier_counts": info["tier_counts"],
+    }
+    _, rows = build_screening_result_records(
+        {"request_id": "REQ-LOW", "position_title": "测试岗", "owner_staff_id": "dingtalk:u1"},
+        result_payload,
+    )
+    conclusions = [r["推荐结论"] for r in rows]
+    assert conclusions[0] == "🏆 第一梯队·优先推荐"
+    assert conclusions[2] == "👍 第二梯队·达标备选"
+    assert conclusions[3] == "💡 特例潜力"
+    assert conclusions[4:9] == ["📎 低匹配"] * 5
+    assert conclusions[-1] == "❌ 硬门槛未通过"
+
+    # Renderer shows 低匹配 only when LOW > 0
+    summary_with_low = {
+        "evaluated_count": 10,
+        "reject_count": 1,
+        "tier_mode": "deterministic_v1",
+        "tier_counts": info["tier_counts"],
+        "t3_highlights": info["t3_highlights"],
+    }
+    overview_with_low = render_screening_overview("测试岗", summary_with_low)
+    assert "低匹配 **5** 人" in overview_with_low
+    assert "低匹配 5 人" in _tier_map_block(summary_with_low, "T1")
+
+    summary_no_low = {
+        **summary_with_low,
+        "tier_counts": {**info["tier_counts"], "LOW": 0},
+    }
+    assert "低匹配" not in render_screening_overview("测试岗", summary_no_low)
+    assert "低匹配" not in _tier_map_block(summary_no_low, "T1")
+
+    # Only-LOW ranking transitions cleanly to WAITING_HR_SOURCING instead of recommending LOW
+    repo = HiringRequestRepository(tmp_path / "low_only.sqlite3")
+    owner = "dingtalk:bob"
+    req = repo.create(owner, {"fields": {"position_title": "测试岗"}})
+    rid = req["request_id"]
+    low_only = [{**_cand("L1", "低匹配甲", core=1, mismatch=2), "final_tier": "LOW", "recommendation_order": 1}]
+    repo.set_recommendations_for_owner(owner, rid, low_only, resume_count=1)
+    batch, tier_view = repo.next_tier_batch(owner, rid)
+    assert batch == []
+    assert tier_view["tier"] == "DONE"
+    assert repo.get_for_owner(owner, rid)["status"] == "WAITING_HR_SOURCING"
+
+
+def test_sparse_must_role_uses_all_tags_without_double_counting_preferred():
+    # Simulate a responsibility-heavy role: only 2 must tags, 10 total applicable tags
+    sparse_recs = [
+        _cand("S1", "高匹配A", core=2, matched=8, total=10),
+        _cand("S2", "高匹配B", core=2, matched=7, total=10),
+        {**_cand("S3", "中匹配C", core=2, matched=5, total=10), "preference_signals": [{"item": "p1"}, {"item": "p2"}]},
+        _cand("S4", "低中匹配D", core=1, matched=4, total=10),
+    ]
+    sparse_info = assign_candidate_tiers(sparse_recs, [], policy_snapshot=_policy(2), llm_refine=False)
+    assert sparse_info["tier_meta"]["score_basis"] == "all_tags"
+    assert sparse_info["tier_meta"]["pure_must_total"] == 2
+    assert sparse_info["tiers"]["T1"] == ["S1", "S2"]
+    assert sparse_info["tiers"]["T2"] == ["S3", "S4"]
+
+    # Rich must role (>= 3 must criteria) keeps core_must scoring
+    rich_recs = [
+        _cand("R1", "核心A", core=4, matched=6, total=10),
+        _cand("R2", "核心B", core=3, matched=5, total=10),
+        _cand("R3", "核心C", core=1, matched=4, total=10),
+    ]
+    rich_info = assign_candidate_tiers(rich_recs, [], policy_snapshot=_policy(4), llm_refine=False)
+    assert rich_info["tier_meta"]["score_basis"] == "core_must"
+    assert rich_info["tiers"]["T1"] == ["R1", "R2"]
+    assert rich_info["tiers"]["T2"] == ["R3"]

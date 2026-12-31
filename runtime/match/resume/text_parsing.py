@@ -20,7 +20,8 @@ _RANGE_RE = re.compile(
     r"\s*(?:-|—|–|－|~|～|至|到|直到)\s*[/]?\s*"
     r"(?:(?P<ey>(?:19|20)\d{2})"
     r"(?:(?P<ed>[./\-·]|[^\S\r\n]*年)\s*(?P<em>1[0-2]|0?[1-9])(?!\d)\s*月?)?"
-    r"|(?P<present>至今|现在|目前|今|present|now))",
+    r"|(?P<present>至今|现在|目前|今|present|now)"
+    r"(?:\s*[\(（]\s*(?:预计|拟|将于)?\s*(?P<py>(?:19|20)\d{2})(?:(?P<pd>[./\-·]|[^\S\r\n]*年)\s*(?P<pm>1[0-2]|0?[1-9])(?!\d)\s*月?)?\s*(?:毕业|止|截止)?\s*[\)）])?)",
     re.IGNORECASE,
 )
 
@@ -283,12 +284,21 @@ def _range_info(match: re.Match[str]) -> dict[str, Any]:
     sy = int(match.group("sy"))
     sm = match.group("sm")
     if match.group("present"):
-        ey, em = today.year, today.month
-        present = True
+        py = match.group("py")
+        if py:
+            ey = int(py)
+            em = match.group("pm") or "12"
+            present = False
+            end_missing = match.group("pm") is None
+        else:
+            ey, em = today.year, today.month
+            present = True
+            end_missing = False
     else:
         ey = int(match.group("ey"))
         em = match.group("em") or "12"
         present = False
+        end_missing = match.group("em") is None
     start = f"{sy:04d}-{int(sm or 1):02d}"
     end = f"{ey:04d}-{int(em):02d}"
     return {
@@ -296,7 +306,7 @@ def _range_info(match: re.Match[str]) -> dict[str, Any]:
         "end": end,
         "present": present,
         "start_missing": sm is None,
-        "end_missing": (not present) and match.group("em") is None,
+        "end_missing": end_missing,
     }
 
 
@@ -315,13 +325,10 @@ def is_date_range(text: str) -> bool:
     return _RANGE_RE.fullmatch(text) is not None
 
 
-def parse_month_interval(text: str, *, allow_year_lower_bound: bool = False) -> tuple[int, int] | None:
-    """Return a half-open month interval [start, end) for a date range.
-
-    When ``allow_year_lower_bound`` is True, ranges missing month precision
-    use a strict mathematical lower bound (e.g., ``2021-2024`` -> ``2021.12``
-    to ``2024.01``, at least 26 months) without overestimating duration.
-    """
+def parse_month_interval_info(
+    text: str, *, allow_year_lower_bound: bool = False
+) -> tuple[int, int, bool] | None:
+    """Return ``(start, end, is_open_present)`` half-open month interval."""
     match = _RANGE_RE.fullmatch(text)
     if match is None:
         return None
@@ -333,10 +340,21 @@ def parse_month_interval(text: str, *, allow_year_lower_bound: bool = False) -> 
         ey = int(info["end"][:4])
         start = _month_index(f"{sy:04d}-12") if info["start_missing"] else _month_index(info["start"])
         end = (_month_index(f"{ey:04d}-01") if info["end_missing"] else _month_index(info["end"])) + 1
-        return (start, end) if start < end else None
+        return (start, end, bool(info["present"])) if start < end else None
     start = _month_index(info["start"])
     end = _month_index(info["end"]) + 1
-    return (start, end) if start < end else None
+    return (start, end, bool(info["present"])) if start < end else None
+
+
+def parse_month_interval(text: str, *, allow_year_lower_bound: bool = False) -> tuple[int, int] | None:
+    """Return a half-open month interval [start, end) for a date range.
+
+    When ``allow_year_lower_bound`` is True, ranges missing month precision
+    use a strict mathematical lower bound (e.g., ``2021-2024`` -> ``2021.12``
+    to ``2024.01``, at least 26 months) without overestimating duration.
+    """
+    parsed = parse_month_interval_info(text, allow_year_lower_bound=allow_year_lower_bound)
+    return None if parsed is None else (parsed[0], parsed[1])
 
 
 def _match_section_header(line: str) -> Optional[str]:
@@ -530,4 +548,5 @@ __all__ = [
     "is_date_range",
     "parse_chinese_integer",
     "parse_month_interval",
+    "parse_month_interval_info",
 ]

@@ -327,14 +327,14 @@ def build_screening_result_records(
     criterion_columns, criterion_column_map = build_criterion_column_map(result)
     recs = list(result.get("recommendations") or [])
     has_tiers = any(
-        str(item.get("final_tier") or "").strip().upper() in {"T1", "T2", "T3"}
+        str(item.get("final_tier") or "").strip().upper() in {"T1", "T2", "T3", "LOW"}
         for item in recs
         if isinstance(item, dict)
     )
     if has_tiers:
-        _tier_rank = {"T1": 0, "T2": 1, "T3": 2}
+        _tier_rank = {"T1": 0, "T2": 1, "T3": 2, "LOW": 3}
         recs.sort(
-            key=lambda item: _tier_rank.get(str((item or {}).get("final_tier") or "T2").strip().upper(), 3)
+            key=lambda item: _tier_rank.get(str((item or {}).get("final_tier") or "T2").strip().upper(), 4)
         )
     records: list[dict[str, Any]] = []
     for idx, item in enumerate(recs, 1):

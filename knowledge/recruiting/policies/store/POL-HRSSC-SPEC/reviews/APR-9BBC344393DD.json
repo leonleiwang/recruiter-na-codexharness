@@ -1,0 +1,92 @@
+{
+  "schema_version": "match-policy-review/2.0",
+  "policy_id": "POL-HRSSC-SPEC",
+  "draft_id": "DRF-CC6EAB6E0A48",
+  "draft_sha256": "e6967a74d68a6e585e2856cd0679228061c793ad5bff15b1a9880f37a2835902",
+  "evidence_guidelines_ref": {
+    "version": "match-evidence-guidelines/1.2",
+    "sha256": "2092ed890e539855f5e5680144095e768174dc8ecd33644ceec2ba8a348a9c72"
+  },
+  "jd_ir_ref": {
+    "ir_id": "IR-47236569A038",
+    "ir_sha256": "b8b37666adc355e6e763dd98f2ea3c4d7c76816afaff67ed1b94a751f80b9200"
+  },
+  "validation_sha256": "9ad6a58103bf199a61fff637eefabfd0c574b0a8c947b22115f38b9d1daa536c",
+  "review_kind": "business_approval",
+  "reviewed_by": "dingtalk:admin",
+  "reviewed_at": "2026-12-31T03:30:04Z",
+  "business_authorization_ref": "dingtalk-policy-autopublish:dingtalk:admin:2026-12-31T03:30:04Z",
+  "confirmed": true,
+  "confirm_all": true,
+  "decisions": [
+    {
+      "criterion_id": "CRT-045887D8ED80",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-1DC3D84AD8B9",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-F35599D6E461",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-7E93DED975AE",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-2B2B1614A0D8",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-C6286D19CC22",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-A62780757E20",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-E598E85DD1C2",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-C36E4AA29B22",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-978CDE0E372C",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-806A8A21AEF3",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-5564C00EDD65",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-BD1AEADC8CB0",
+      "action": "pending"
+    }
+  ],
+  "group_decisions": [],
+  "section_decisions": {
+    "description": "pending",
+    "business_challenge": "pending",
+    "hard_filter_ids": "pending",
+    "red_line_ids": "pending"
+  },
+  "exclusion_decisions": [],
+  "revision_reason": null,
+  "changes": {},
+  "issue_resolutions": [
+    {
+      "issue_id": "ISS-EC2EA18C73CB",
+      "action": "unresolved",
+      "reason": null
+    }
+  ]
+}

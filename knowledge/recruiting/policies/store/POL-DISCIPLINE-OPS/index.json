@@ -1,6 +1,6 @@
 {
   "policy_id": "POL-DISCIPLINE-OPS",
-  "latest_version": 4,
+  "latest_version": 5,
   "versions": [
     {
       "version": 1,
@@ -37,6 +37,15 @@
       "profile_id": null,
       "approved_by": "dingtalk:admin",
       "approved_at": "2026-12-31T01:30:50Z"
+    },
+    {
+      "version": 5,
+      "snapshot_sha256": "85d4f58c45ac4b8316105a655fdf5a1ae82f98ccb5ae7e5e9650b634ee3ffd32",
+      "role_id": "DISCIPLINE_OPS",
+      "role_name": "学科运营岗",
+      "profile_id": null,
+      "approved_by": "dingtalk:admin",
+      "approved_at": "2026-12-31T03:33:02Z"
     }
   ]
 }

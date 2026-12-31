@@ -22,12 +22,14 @@ TIER_LABELS: dict[str, str] = {
     "T1": "第一梯队（优先推荐）",
     "T2": "第二梯队（达标备选）",
     "T3": "特例潜力",
+    "LOW": "低匹配备选",
     "REJECTED": "硬门槛未通过",
 }
 TIER_BADGES: dict[str, str] = {
     "T1": "🏆 第一梯队·优先推荐",
     "T2": "👍 第二梯队·达标备选",
     "T3": "💡 特例潜力",
+    "LOW": "📎 低匹配",
     "REJECTED": "❌ 硬门槛未通过",
 }
 _COUNTED_DIMENSIONS = {"capability", "experience"}
@@ -82,6 +84,10 @@ def _has_sensitive_text(text: str) -> bool:
 def _core_score(item: dict[str, Any]) -> int:
     if "confirmed_core_capability_count" in item:
         return int(item.get("confirmed_core_capability_count") or 0)
+    return int(item.get("matched_tag_count") or 0)
+
+
+def _tag_score(item: dict[str, Any]) -> int:
     return int(item.get("matched_tag_count") or 0)
 
 
@@ -161,15 +167,17 @@ def _should_run_llm_refine(
     t2_items: list[dict[str, Any]],
     *,
     t1_threshold: int = 1,
+    use_all_tags: bool = False,
 ) -> bool:
     if not (t1_items or t2_items):
         return False
+    score_of = _tag_score if use_all_tags else _core_score
     min_for_pref_promote = max(1, t1_threshold - 2)
     has_t2_pref_candidate = any(
         len(x.get("preference_signals") or []) >= 1
         and int(x.get("confirmed_must_mismatch_count") or 0) == 0
         and int(x.get("unconfirmed_hard_filter_count") or 0) == 0
-        and _core_score(x) >= min_for_pref_promote
+        and score_of(x) >= min_for_pref_promote
         for x in t2_items
     )
     if has_t2_pref_candidate:
@@ -179,9 +187,9 @@ def _should_run_llm_refine(
     if len(t1_items) > 4:
         return True
     if t1_items and t2_items:
-        t1_min = min(_core_score(x) for x in t1_items)
-        t2_max = max(_core_score(x) for x in t2_items)
-        tie_count = sum(1 for x in (*t1_items, *t2_items) if _core_score(x) in {t1_min, t2_max})
+        t1_min = min(score_of(x) for x in t1_items)
+        t2_max = max(score_of(x) for x in t2_items)
+        tie_count = sum(1 for x in (*t1_items, *t2_items) if score_of(x) in {t1_min, t2_max})
         if tie_count >= 3:
             return True
     return False
@@ -266,8 +274,10 @@ def _run_llm_refine(
     position_title: str,
     policy_snapshot: dict[str, Any] | None,
     t1_threshold: int = 1,
+    use_all_tags: bool = False,
     timeout_seconds: float = 30.0,
 ) -> dict[str, Any]:
+    score_of = _tag_score if use_all_tags else _core_score
     sent = [*t1_items, *t2_items][:15]
     max_changes = max(1, math.floor(len(sent) * 0.4))
     min_promote_core = max(1, t1_threshold - 2)
@@ -318,7 +328,7 @@ def _run_llm_refine(
             if (
                 int(item.get("confirmed_must_mismatch_count") or 0) == 0
                 and int(item.get("unconfirmed_hard_filter_count") or 0) == 0
-                and _core_score(item) >= min_promote_core
+                and score_of(item) >= min_promote_core
             ):
                 item["final_tier"] = "T1"
                 item["tier_adjusted"] = True
@@ -347,25 +357,32 @@ def assign_candidate_tiers(
     position_title: str = "",
     llm_refine: bool | None = None,
 ) -> dict[str, Any]:
-    """Assign T1/T2/T3/REJECTED tiers with optional bounded LLM ±1 refinement."""
-    total_must = _estimate_total_must(recommendations, policy_snapshot)
-    min_abs = max(1, math.ceil(total_must * 0.5)) if total_must > 0 else 1
+    """Assign T1/T2/T3/LOW/REJECTED tiers with optional bounded LLM ±1 refinement."""
+    pure_must_total = _estimate_total_must(recommendations, policy_snapshot)
+    max_applicable = max((int(c.get("applicable_tag_count") or 0) for c in recommendations), default=0)
+    use_all_tags = pure_must_total <= 2 and max_applicable >= 4
+    score_of = _tag_score if use_all_tags else _core_score
+    effective_total = max_applicable if use_all_tags else pure_must_total
+    min_abs = max(1, math.ceil(effective_total * 0.5)) if effective_total > 0 else 1
+    t3_min_core = max(1, min_abs - 1)
 
     t3_candidates: list[dict[str, Any]] = []
     clean_candidates: list[dict[str, Any]] = []
+    low_candidates: list[dict[str, Any]] = []
     for item in recommendations:
-        core = _core_score(item)
+        score = score_of(item)
         mismatch = int(item.get("confirmed_must_mismatch_count") or 0)
         unconf_hard = int(item.get("unconfirmed_hard_filter_count") or 0)
-        if core >= 1 and (mismatch == 1 or unconf_hard >= 1):
+        if score >= t3_min_core and mismatch <= 1 and (mismatch == 1 or unconf_hard >= 1):
             _annotate(item, "T3", highlight=_t3_highlight(item))
             t3_candidates.append(item)
-        elif mismatch == 0 and unconf_hard == 0:
+        elif mismatch == 0 and unconf_hard == 0 and (score >= 1 or effective_total == 0):
             clean_candidates.append(item)
         else:
-            _annotate(item, "T2")
+            _annotate(item, "LOW")
+            low_candidates.append(item)
 
-    scores = sorted((_core_score(c) for c in clean_candidates), reverse=True)
+    scores = sorted((score_of(c) for c in clean_candidates), reverse=True)
     if len(scores) >= 2 and (scores[0] - scores[1]) >= 2:
         anchor = scores[1]
     else:
@@ -374,22 +391,20 @@ def assign_candidate_tiers(
 
     t1_items: list[dict[str, Any]] = []
     t2_items: list[dict[str, Any]] = []
-    for item in recommendations:
-        if item in t3_candidates:
-            continue
-        if item in clean_candidates:
-            core = _core_score(item)
-            pref_count = len(item.get("preference_signals") or [])
-            qualifies_t1 = (core >= t1_threshold and core >= 1) or (
-                core >= max(1, t1_threshold - 1) and pref_count >= 2
-            )
-            if qualifies_t1:
-                _annotate(item, "T1")
-                t1_items.append(item)
-            else:
-                _annotate(item, "T2")
-                t2_items.append(item)
+    for item in clean_candidates:
+        score = score_of(item)
+        pref_count = len(item.get("preference_signals") or [])
+        if use_all_tags:
+            qualifies_t1 = score >= t1_threshold and score >= 1
         else:
+            qualifies_t1 = (score >= t1_threshold and score >= 1) or (
+                score >= max(1, t1_threshold - 1) and pref_count >= 2
+            )
+        if qualifies_t1:
+            _annotate(item, "T1")
+            t1_items.append(item)
+        else:
+            _annotate(item, "T2")
             t2_items.append(item)
 
     for item in rejected_candidates:
@@ -399,7 +414,7 @@ def assign_candidate_tiers(
     tier_mode = TIER_MODE
     llm_refine_meta: dict[str, Any] = {"status": "disabled", "sent": 0, "applied": 0}
     if use_llm and model is not None:
-        if _should_run_llm_refine(t1_items, t2_items, t1_threshold=t1_threshold):
+        if _should_run_llm_refine(t1_items, t2_items, t1_threshold=t1_threshold, use_all_tags=use_all_tags):
             llm_refine_meta = _run_llm_refine(
                 t1_items,
                 t2_items,
@@ -407,6 +422,7 @@ def assign_candidate_tiers(
                 position_title=position_title,
                 policy_snapshot=policy_snapshot,
                 t1_threshold=t1_threshold,
+                use_all_tags=use_all_tags,
             )
             if llm_refine_meta.get("status") == "applied":
                 tier_mode = HYBRID_TIER_MODE
@@ -416,6 +432,7 @@ def assign_candidate_tiers(
     t1_ids = [str(item.get("candidate_id") or "") for item in recommendations if item.get("final_tier") == "T1"]
     t2_ids = [str(item.get("candidate_id") or "") for item in recommendations if item.get("final_tier") == "T2"]
     t3_ids = [str(item.get("candidate_id") or "") for item in recommendations if item.get("final_tier") == "T3"]
+    low_ids = [str(item.get("candidate_id") or "") for item in recommendations if item.get("final_tier") == "LOW"]
     rejected_ids = [str(item.get("candidate_id") or "") for item in rejected_candidates]
 
     t3_highlights = [
@@ -433,12 +450,14 @@ def assign_candidate_tiers(
             "T1": t1_ids,
             "T2": t2_ids,
             "T3": t3_ids,
+            "LOW": low_ids,
             "REJECTED": rejected_ids,
         },
         "tier_counts": {
             "T1": len(t1_ids),
             "T2": len(t2_ids),
             "T3": len(t3_ids),
+            "LOW": len(low_ids),
             "REJECTED": len(rejected_ids),
         },
         "t3_highlights": t3_highlights,
@@ -446,7 +465,10 @@ def assign_candidate_tiers(
             "anchor": anchor,
             "min_abs": min_abs,
             "t1_threshold": t1_threshold,
-            "total_must": total_must,
+            "t3_min_core": t3_min_core,
+            "total_must": effective_total,
+            "pure_must_total": pure_must_total,
+            "score_basis": "all_tags" if use_all_tags else "core_must",
             "llm_refine_enabled": use_llm,
             "llm_refine": llm_refine_meta,
         },

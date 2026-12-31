@@ -8,7 +8,7 @@ from .evidence_guidelines import load_evidence_guidelines
 from .experience import minimum_experience_months
 from .policy_v2 import REVIEW_KINDS
 
-V2_REVIEW_PROMPT_VERSION = "review-b3-policy-v2/1.1"
+V2_REVIEW_PROMPT_VERSION = "review-b3-policy-v2/1.2"
 V2_REVIEW_REPORT_SCHEMA_VERSION = "match-policy-evidence/1.3"
 V2_BATCH_REPORT_SCHEMA_VERSION = "match-policy-evidence-batch/1.1"
 
@@ -23,7 +23,8 @@ _TASK = (
     "satisfied + confirmed 表示直接支撑；not_satisfied + confirmed 表示明确反证；"
     "unknown + partial 表示部分支撑或正反冲突；unknown + none 表示无证据，evidence 必须为空。"
     "有 minimum_experience_months 且没有汇总年限时，引齐职责和对应 experience_date。"
-    "简历中出现‘至今/目前/present’等当前时间表述时，一律以输入中的 reference_date 为当前基准日期计算时长。"
+    "简历中出现‘至今/目前/present’等当前时间表述时，若括号内已标明截止/毕业年月（如‘2020.09-至今(2026.06)’），以括号内年月截止计算；否则以输入中的 reference_date 为基准日期计算，且不得用‘至今’推算覆盖简历中更短的明确年限自述（如‘1年半经验’‘工作经验：1年’）。"
+    "先对照 evidence_standard.required_facts 与 partial_rule 逐项核对，再填写 criterion_result 与 evidence_status；若 reasoning_summary 中已指出未达门槛、缺必需要素或应为部分支撑，严禁输出 satisfied + confirmed。"
     "组合是原文逻辑上下文，只对 criteria 列表中的单项返回结果。\n"
 )
 

@@ -136,12 +136,15 @@ def render_screening_overview(position_title: str, summary: dict[str, Any]) -> s
     title = clean_display_text(position_title or "当前岗位")
     tier_counts = summary.get("tier_counts")
     if summary.get("tier_mode") and isinstance(tier_counts, dict):
+        low_count = int(tier_counts.get("LOW") or 0)
         parts = [
             f"🏆 优先推荐 **{int(tier_counts.get('T1') or 0)}** 人",
             f"👍 达标备选 **{int(tier_counts.get('T2') or 0)}** 人",
             f"💡 特例潜力 **{int(tier_counts.get('T3') or 0)}** 人",
-            f"❌ 硬门槛未通过 **{int(tier_counts.get('REJECTED', rejected) or 0)}** 人",
         ]
+        if low_count > 0:
+            parts.append(f"📎 低匹配 **{low_count}** 人")
+        parts.append(f"❌ 硬门槛未通过 **{int(tier_counts.get('REJECTED', rejected) or 0)}** 人")
         if failed > 0:
             parts.append(f"⏳ 技术待重试 **{failed}** 人")
         return "\n".join([
@@ -168,10 +171,13 @@ def _tier_map_block(summary: dict[str, Any], current_tier: str) -> str:
     tier_counts = summary.get("tier_counts")
     if not isinstance(tier_counts, dict):
         return ""
+    low_count = int(tier_counts.get("LOW") or 0)
+    low_segment = f"低匹配 {low_count} 人｜" if low_count > 0 else ""
     lines = [
         f"**📊 全局梯队地图**：优先推荐 {int(tier_counts.get('T1') or 0)} 人｜"
         f"达标备选 {int(tier_counts.get('T2') or 0)} 人｜"
         f"特例潜力 {int(tier_counts.get('T3') or 0)} 人｜"
+        f"{low_segment}"
         f"未通过 {int(tier_counts.get('REJECTED') or 0)} 人"
     ]
     highlights = summary.get("t3_highlights") or []
@@ -352,7 +358,7 @@ def render_candidate_batch(
         if active_tier_view:
             mark = numerals[idx - 1] if idx <= len(numerals) else f"{idx}."
             item_tier = str(item.get("final_tier") or active_tier_view.get("tier") or "")
-            badge_map = {"T1": "🏆 优先推荐", "T2": "👍 达标备选", "T3": "💡 特例潜力"}
+            badge_map = {"T1": "🏆 优先推荐", "T2": "👍 达标备选", "T3": "💡 特例潜力", "LOW": "📎 低匹配"}
             badge = badge_map.get(item_tier, "⚠️ 待核实推荐" if item.get("readiness") == "needs_verification" else "✅ 直接推荐")
             lines.append(f"**{mark} {display_candidate_name(item)}**｜{badge}")
         else:

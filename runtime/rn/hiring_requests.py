@@ -462,11 +462,20 @@ class HiringRequestRepository:
                     known.add(item["candidate_id"])
             if append and unseen_tail:
                 from rn.resume_screening.decision.candidate_decision_v5 import recommendation_order_key
+                _tier_rank = {"T1": 0, "T2": 1, "T3": 2, "LOW": 3}
+                has_tiered_tail = any(
+                    str(item.get("final_tier") or "").upper() in _tier_rank
+                    for item in unseen_tail
+                )
                 unseen_tail = [
                     item
                     for _, item in sorted(
                         enumerate(unseen_tail),
-                        key=lambda pair: recommendation_order_key(pair[1], pair[0]),
+                        key=lambda pair: (
+                            (_tier_rank.get(str(pair[1].get("final_tier") or "T2").upper(), 4), recommendation_order_key(pair[1], pair[0]))
+                            if has_tiered_tail
+                            else recommendation_order_key(pair[1], pair[0])
+                        ),
                     )
                 ]
             ranking = [
@@ -572,7 +581,7 @@ class HiringRequestRepository:
             summary = current["request"].get("screening_summary") or {}
             tier_mode = str(summary.get("tier_mode") or "").strip()
             if not tier_mode:
-                has_tiered_items = any(str(x.get("final_tier") or "") in {"T1", "T2", "T3"} for x in current["ranking"])
+                has_tiered_items = any(str(x.get("final_tier") or "") in {"T1", "T2", "T3", "LOW"} for x in current["ranking"])
                 if not has_tiered_items:
                     # Fallback outside the write transaction to reuse next_batch logic.
                     tier_mode = ""

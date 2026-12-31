@@ -1,6 +1,6 @@
 {
   "policy_id": "POL-HRSSC-SPEC",
-  "latest_version": 4,
+  "latest_version": 5,
   "versions": [
     {
       "version": 1,
@@ -37,6 +37,15 @@
       "profile_id": null,
       "approved_by": "dingtalk:admin",
       "approved_at": "2026-12-31T01:36:32Z"
+    },
+    {
+      "version": 5,
+      "snapshot_sha256": "c12f66745e4bcbc48cd2737a9c5e353a664b6843f3edd31b10748a625957c3ca",
+      "role_id": "HRSSC_SPEC",
+      "role_name": "HRSSC专员",
+      "profile_id": null,
+      "approved_by": "dingtalk:admin",
+      "approved_at": "2026-12-31T03:30:04Z"
     }
   ]
 }

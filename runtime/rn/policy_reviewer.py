@@ -56,7 +56,7 @@ _SEVERITIES = ("BLOCKING", "MAJOR", "MINOR")
 
 _POLICY_V2_DEFAULT_RULES = (
     "【Policy 2.0 已知默认业务规则（符合以下规则的设置属于预期行为，请勿误报）】\n"
-    "1. 纯岗位职责（responsibility）条款默认一律降为 level=preferred、is_hard_filter=false，禁止标为硬门槛；不要因岗位职责是 preferred 而报错。\n"
+    "1. 仅原文明示‘优先/加分/甚佳/优先考虑’或放宽豁免的条款归为 level=preferred；其余岗位职责（responsibility）与任职要求（requirement）默认均归为 level=must。纯岗位职责（responsibility）永远不得设为硬门槛（is_hard_filter=false），不要因岗位职责是普通 must 而报错。\n"
     "2. 红线/禁止事实（is_red_line=true / prohibition）的 definition 保持禁止事实本身，支撑/required_facts 表示禁止事实存在，"
     "contradiction_rule 表示原文明确证明不存在该禁止情形（未提及既不触发红线也不构成反证）。这是规范定义，不要报错。\n"
     "3. 放宽性/豁免性说明（如‘无需相关工作经验’‘不限专业’‘有无经验均可’）绝不能设为 is_hard_filter=true。\n"
@@ -64,6 +64,7 @@ _POLICY_V2_DEFAULT_RULES = (
     "5. 简历未提及/信息缺失一律按 unknown 处理，绝不等于反证（unknown ≠ fail）。\n"
     "6. 学历（education）、专业（major）、证书/资格证（certificate）三类正式任职要求（非「优先/甚佳」且非「不限/放宽」条款）默认必须设为硬门槛（is_hard_filter=true, level=must）；不要将其误报为 THRESHOLD_MISMATCH。若原 JD 明确要求学历/专业/证书但漏设硬门槛，应报 THRESHOLD_MISMATCH。\n"
     "7. 工作经验/工作年限（work_experience）默认只作为普通 must 项判据（level=must, is_hard_filter=false），不设为硬门槛；若被误设为 is_hard_filter=true，应报 THRESHOLD_MISMATCH 并用 DISABLE_HARD_FILTER 改为 false。\n"
+    "8. partial_rule 中写明的反拉伸边界（如分公司≠跨省、公司门店≠个人体量、执行既有流程/模板≠SOP优化、售前/客服库≠临床系统、无关学科/在投论文≠相关领域SCI）、required_facts 中的通用缩写括注（如 NCCL 含国家临检中心/室间质评）、以及将‘协助’向上覆盖为‘参与/协助/主导/组织’，均为标准编译约定，不得误报为 UNSUPPORTED_OR_STRENGTHENED。\n"
 )
 
 _REVIEWER_TASK = (

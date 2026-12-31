@@ -296,9 +296,17 @@ def _linked_ir(snapshot: Any, jd_ir: Any, sources: dict) -> None:
         for rid in ids:
             mapped[rid].add(basis["criterion_id"])
             unit = requirements[rid]
-            explicit_level = "preferred" if unit.get("clause_type") == "preference" else unit.get("explicit_level")
-            if explicit_level is not None and explicit_level != basis["explicit_level"]:
-                raise PolicyEvidenceError("REVIEW_INCOMPLETE", f"{basis['criterion_id']} 改变了 JD IR 中的明确重要程度")
+            clause_type = unit.get("clause_type")
+            if clause_type == "preference":
+                if basis["explicit_level"] != "preferred":
+                    raise PolicyEvidenceError("REVIEW_INCOMPLETE", f"{basis['criterion_id']} 改变了 JD IR 中的明确重要程度")
+            elif clause_type in ("responsibility", "duty"):
+                if basis["explicit_level"] not in ("preferred", "must", unit.get("explicit_level")):
+                    raise PolicyEvidenceError("REVIEW_INCOMPLETE", f"{basis['criterion_id']} 改变了 JD IR 中的明确重要程度")
+            else:
+                explicit_level = unit.get("explicit_level")
+                if explicit_level is not None and explicit_level != basis["explicit_level"]:
+                    raise PolicyEvidenceError("REVIEW_INCOMPLETE", f"{basis['criterion_id']} 改变了 JD IR 中的明确重要程度")
             prohibited = unit.get("clause_type") == "prohibition" and unit.get("polarity") == "negative"
             if (basis["requirement_kind"] == "prohibition") != prohibited:
                 raise PolicyEvidenceError("SOURCE_INVALID", f"{basis['criterion_id']} 的禁止事实与 JD IR 方向不一致")

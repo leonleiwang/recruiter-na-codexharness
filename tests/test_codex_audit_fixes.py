@@ -682,6 +682,34 @@ def test_policy_v2_default_rules_work_experience_is_non_hard_must():
     )
     assert pcr_pref_rule["level"] == "preferred" and pcr_pref_rule["hard_filter"] is False
 
+    duty_unit = [{"clause_type": "responsibility", "polarity": "affirmative", "explicit_level": "must", "source_refs": []}]
+    duty_rule, duty_basis = _rule(
+        {"requirement_kind": "other", "dimension": "capability", "explicit_hard": True, "allows_exception": False, "requirement_ids": ["R5"], "definition": "协助三甲医院开展科研工作"},
+        duty_unit, "CRT-DUTY", [], issues,
+    )
+    assert duty_rule["level"] == "must" and duty_rule["hard_filter"] is False
+    assert duty_basis["explicit_hard"] is False
+    assert duty_basis["explicit_level"] == "must"
+
+    duty_pref_unit = [{"clause_type": "responsibility", "polarity": "affirmative", "explicit_level": "preferred", "source_refs": []}]
+    duty_pref_rule, _ = _rule(
+        {"requirement_kind": "other", "dimension": "capability", "explicit_hard": False, "allows_exception": False, "requirement_ids": ["R6"], "definition": "有跨部门科研转化经验者优先"},
+        duty_pref_unit, "CRT-DUTY-PREF", [], issues,
+    )
+    assert duty_pref_rule["level"] == "preferred" and duty_pref_rule["hard_filter"] is False
+
+    req_other_rule, _ = _rule(
+        {"requirement_kind": "other", "dimension": "capability", "explicit_hard": False, "allows_exception": False, "requirement_ids": ["R7"], "definition": "熟悉Python等工具"},
+        req_unit, "CRT-REQ-OTHER", [], issues,
+    )
+    assert req_other_rule["level"] == "must" and req_other_rule["hard_filter"] is False
+
+    exc_rule, _ = _rule(
+        {"requirement_kind": "other", "dimension": "experience", "explicit_hard": False, "allows_exception": True, "requirement_ids": ["R8"], "definition": "无需相关工作经验"},
+        req_unit, "CRT-EXC", [], issues,
+    )
+    assert exc_rule["level"] == "preferred" and exc_rule["hard_filter"] is False
+
 
 def test_evidence_guidelines_v11_and_phd_experience_duration():
     from match.policy_evidence.contracts import sha256_text
@@ -693,23 +721,24 @@ def test_evidence_guidelines_v11_and_phd_experience_duration():
     )
     from match.policy_evidence.experience import cited_experience_months
 
-    assert EVIDENCE_GUIDELINES_VERSION == "match-evidence-guidelines/1.1"
-    ref_v11 = evidence_guidelines_ref()
-    assert ref_v11["version"] == "match-evidence-guidelines/1.1"
-    loaded_v11 = load_evidence_guidelines(ref_v11)
-    assert "默认含本数" in loaded_v11
-    assert "博士在读期间" in loaded_v11
-    assert "区间年限表述" in loaded_v11
-    assert "等相关专业" in loaded_v11
-    assert "复合工作项判据" in loaded_v11
-    assert "国家临检中心" in loaded_v11
-    assert "二代测序" in loaded_v11
-    # Old frozen 1.0 policies must continue to validate without hash mismatch
-    ref_v10 = {
-        "version": "match-evidence-guidelines/1.0",
-        "sha256": sha256_text(_RULES["match-evidence-guidelines/1.0"]),
-    }
-    assert load_evidence_guidelines(ref_v10) == _RULES["match-evidence-guidelines/1.0"]
+    assert EVIDENCE_GUIDELINES_VERSION == "match-evidence-guidelines/1.2"
+    ref_v12 = evidence_guidelines_ref()
+    assert ref_v12["version"] == "match-evidence-guidelines/1.2"
+    loaded_v12 = load_evidence_guidelines(ref_v12)
+    assert "默认含本数" in loaded_v12
+    assert "硕士、博士研究生在读期间" in loaded_v12
+    assert "区间年限表述" in loaded_v12
+    assert "等相关专业" in loaded_v12
+    assert "开放表述" in loaded_v12
+    assert "封闭限定" in loaded_v12
+    assert "统一判为满足" in loaded_v12
+    assert "复合工作项判据" in loaded_v12
+    assert "国家临检中心" in loaded_v12
+    assert "二代测序" in loaded_v12
+    # Old frozen 1.0 and 1.1 policies must continue to validate without hash mismatch
+    for old_ver in ("match-evidence-guidelines/1.0", "match-evidence-guidelines/1.1"):
+        old_ref = {"version": old_ver, "sha256": sha256_text(_RULES[old_ver])}
+        assert load_evidence_guidelines(old_ref) == _RULES[old_ver]
 
     segments = {
         "p_date": {
@@ -963,3 +992,186 @@ def test_mineru_blank_line_education_anchoring_phd_vs_bachelor():
     assert cited_experience_months(
         [{"source_ref": {"segment_id": ug_date["segment_id"], "quote": ug_date["text"]}}], segs
     ) == 0
+
+
+def test_p1_reasoning_label_conflict_guardrail():
+    from match.policy_evidence.grounding import build_criterion_assessment
+    from match.resume.segments import build_resume_segments
+
+    segmented = build_resume_segments("服务400+员工，具备相关经验。")
+    seg = segmented["segments"][0]
+    criterion = {
+        "criterion_id": "CRT-P1A",
+        "name": "千人体量经验",
+        "dimension": "experience",
+        "level": "preferred",
+        "definition": "具有千人体量服务经验",
+        "verification_methods": ["resume"],
+        "evidence_standard": {
+            "required_facts": ["服务千人以上"],
+            "partial_rule": "明显低于千人",
+            "contradiction_rule": "无",
+        },
+        "source_refs": [],
+    }
+    for bad_reason in (
+        "临床基因检测报告解读经验累计不足24个月，仅约12个月，故判部分支撑。",
+        "经复核，400+未达千人，应为部分支撑。",
+        "未逐字明确客户为三甲医院，属部分缺口，整体按充分支撑处理。",
+    ):
+        res = build_criterion_assessment(
+            criterion,
+            {
+                "criterion_id": "CRT-P1A",
+                "criterion_result": "satisfied",
+                "evidence_status": "confirmed",
+                "evidence": [{"source_id": seg["segment_id"], "quote": "服务400+员工"}],
+                "reasoning_summary": bad_reason,
+            },
+            segmented_resume=segmented,
+            mode="ternary",
+            v2_rules={"practice_required": False, "experience_threshold": None, "prohibited_fact": False},
+        )
+        assert res["criterion_result"] == "unknown"
+        assert res["evidence_status"] == "partial"
+        assert "reasoning_label_conflict" in res["review_reasons"]
+
+    ok_res = build_criterion_assessment(
+        criterion,
+        {
+            "criterion_id": "CRT-P1A",
+            "criterion_result": "satisfied",
+            "evidence_status": "confirmed",
+            "evidence": [{"source_id": seg["segment_id"], "quote": "服务400+员工"}],
+            "reasoning_summary": "不少于2篇SCI，不低于24个月，满足要求。",
+        },
+        segmented_resume=segmented,
+        mode="ternary",
+        v2_rules={"practice_required": False, "experience_threshold": None, "prohibited_fact": False},
+    )
+    assert ok_res["criterion_result"] == "satisfied"
+    assert ok_res["evidence_status"] == "confirmed"
+    assert "reasoning_label_conflict" not in ok_res["review_reasons"]
+
+    for valid_reason in (
+        "工作28个月，虽未达3年上限，但已满2年下限要求。",
+        "并非仅属部分支撑，而是充分支撑。",
+        "不按部分支撑处理，已满足要求。",
+    ):
+        ok_valid = build_criterion_assessment(
+            criterion,
+            {
+                "criterion_id": "CRT-P1A",
+                "criterion_result": "satisfied",
+                "evidence_status": "confirmed",
+                "evidence": [{"source_id": seg["segment_id"], "quote": "服务400+员工"}],
+                "reasoning_summary": valid_reason,
+            },
+            segmented_resume=segmented,
+            mode="ternary",
+            v2_rules={"practice_required": False, "experience_threshold": None, "prohibited_fact": False},
+        )
+        assert ok_valid["criterion_result"] == "satisfied"
+        assert "reasoning_label_conflict" not in ok_valid["review_reasons"]
+
+
+def test_p1_bracketed_end_date_self_claim_guardrail_and_masters_duration():
+    from match.policy_evidence.experience import cited_experience_months
+    from match.resume.text_parsing import parse_month_interval, parse_month_interval_info
+
+    # Bracketed end-date truncates instead of stretching to today
+    s1, e1, open1 = parse_month_interval_info("2020.09-至今(2026.06)")
+    assert open1 is False
+    assert e1 - s1 == 70
+    s2, e2, open2 = parse_month_interval_info("2023.09-至今（预计2026.07毕业）")
+    assert open2 is False
+    assert e2 - s2 == 35
+    assert parse_month_interval("2020.09-至今(2026.06)") == (s1, e1)
+
+    # Half-year self-claim caps open-ended `至今` extrapolation (1年半 = 18m < 24m)
+    segs_half = {
+        "hdr": {"section": "summary", "segment_kind": "body", "experience_id": None, "text": "1年半科研服务经验"},
+        "w1": {
+            "section": "work",
+            "segment_kind": "experience_date",
+            "experience_id": "e1",
+            "text": "2024.07 - 至今 | 样例公司 | 医学经理",
+        },
+    }
+    assert cited_experience_months([{"source_ref": {"segment_id": "w1", "quote": segs_half["w1"]["text"]}}], segs_half) == 18
+
+    # Explicit 1年 work claim caps open-ended work-only span, but does NOT suppress closed Master's research (口径2)
+    segs_master = {
+        "hdr": {"section": "summary", "segment_kind": "body", "experience_id": None, "text": "工作经验：1年"},
+        "w1": {
+            "section": "work",
+            "segment_kind": "experience_date",
+            "experience_id": "w1",
+            "text": "2025.6 - 至今 | 样例公司 | 生信分析",
+        },
+        "m_date": {
+            "section": "education",
+            "segment_kind": "experience_date",
+            "experience_id": "m1",
+            "text": "2022.9 - 2025.6",
+        },
+        "m_body": {
+            "section": "education",
+            "segment_kind": "body",
+            "experience_id": "m1",
+            "text": "温州医科大学 生物医学工程 研究生",
+        },
+        "u_date": {
+            "section": "education",
+            "segment_kind": "experience_date",
+            "experience_id": "u1",
+            "text": "2018.9 - 2022.6",
+        },
+        "u_body": {
+            "section": "education",
+            "segment_kind": "body",
+            "experience_id": "u1",
+            "text": "哈尔滨医科大学 生物医学工程 本科",
+        },
+    }
+    assert cited_experience_months([{"source_ref": {"segment_id": "w1", "quote": segs_master["w1"]["text"]}}], segs_master) == 12
+    assert cited_experience_months([{"source_ref": {"segment_id": "m_date", "quote": "2022.9 - 2025.6"}}], segs_master) == 34
+    assert cited_experience_months(
+        [
+            {"source_ref": {"segment_id": "w1", "quote": segs_master["w1"]["text"]}},
+            {"source_ref": {"segment_id": "m_date", "quote": "2022.9 - 2025.6"}},
+        ],
+        segs_master,
+    ) >= 34
+    # Bachelor education still strictly returns 0
+    assert cited_experience_months([{"source_ref": {"segment_id": "u_date", "quote": "2018.9 - 2022.6"}}], segs_master) == 0
+
+    # Prefix quote against bracketed experience_date still resolves full bracketed span (70m, not 0)
+    segs_prefix = {
+        "phd_date": {
+            "section": "education",
+            "segment_kind": "experience_date",
+            "experience_id": "p1",
+            "text": "2020.09-至今(2026.06)",
+        },
+        "phd_body": {
+            "section": "education",
+            "segment_kind": "body",
+            "experience_id": "p1",
+            "text": "哈尔滨医科大学 生物医学工程 博士",
+        },
+    }
+    assert cited_experience_months([{"source_ref": {"segment_id": "phd_date", "quote": "2020.09-至今"}}], segs_prefix) == 70
+
+    # Inline self_evaluation claim and work-section colon claim cap open-ended `至今` even when uncited
+    segs_inline = {
+        "se": {"section": "self_evaluation", "segment_kind": "body", "experience_id": None, "text": "浙大药学本硕，1年半科研服务经验"},
+        "w1": {"section": "work", "segment_kind": "experience_date", "experience_id": "e1", "text": "2024.07 - 至今 | 样例公司 | 医学经理"},
+    }
+    assert cited_experience_months([{"source_ref": {"segment_id": "w1", "quote": segs_inline["w1"]["text"]}}], segs_inline) == 18
+
+    segs_work_hdr = {
+        "wh": {"section": "work", "segment_kind": "body", "experience_id": None, "text": "工作经验：1年"},
+        "w1": {"section": "work", "segment_kind": "experience_date", "experience_id": "e1", "text": "2025.6 - 至今 | 样例公司 | 生信分析"},
+    }
+    assert cited_experience_months([{"source_ref": {"segment_id": "w1", "quote": segs_work_hdr["w1"]["text"]}}], segs_work_hdr) == 12

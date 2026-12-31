@@ -34,6 +34,23 @@ _OTHER_SUBJECT = re.compile(
     rf"(?:^|[，,。；;：:\n])\s*(?:由\s*)?(?:(?:我的?|其他|另一位|项目|所在)?(?:同事|团队)|他人|别人)"
     rf"\s*(?:从未|未曾|尚未|没有|并未|曾|独立|实际)?\s*{_PRACTICE_VERBS}"
 )
+_SELF_CONTRADICTORY_SATISFIED_RE = re.compile(
+    r"(?:应(?:该)?(?:判|归)?为|故判为?|判为|判定为|按|属于|属)\s*(?:部分支撑|部分匹配|部分满足|部分缺口|部分证据)"
+    r"|(?<![不非未无])(?:不足|不到|不满|未满|未达到?|低于)\s*(?:\d+(?:\.\d+)?\s*(?:个月|年|篇|例|人)(?!上限)|千人(?:体量|规模|量级)?|门槛|最低(?:年限|要求))"
+)
+_CONCESSIVE_OR_NEGATED_RE = re.compile(r"虽|虽然|即使|哪怕|并非|不是|不仅|不只|不止|不按|不属|未因|不得|(?<![不非])不$")
+
+
+def _has_self_contradictory_satisfied_reasoning(reasoning: str) -> bool:
+    if not reasoning:
+        return False
+    for match in _SELF_CONTRADICTORY_SATISFIED_RE.finditer(reasoning):
+        prefix = reasoning[max(0, match.start() - 10):match.start()]
+        clause_prefix = re.split(r"[，,。；;\n]", prefix)[-1]
+        if _CONCESSIVE_OR_NEGATED_RE.search(clause_prefix):
+            continue
+        return True
+    return False
 
 
 def validate_evidence_item(
@@ -320,6 +337,13 @@ def build_criterion_assessment(
         if mode == "binary":
             processing_status = "partial"
         review_reasons.append("relevant_experience_duration_unverified")
+
+    if criterion_result == "satisfied" and _has_self_contradictory_satisfied_reasoning(reasoning_summary):
+        criterion_result = "unknown"
+        evidence_status = "partial" if mode == "ternary" else None
+        if mode == "binary":
+            processing_status = "partial"
+        review_reasons.append("reasoning_label_conflict")
 
     # 5. 确定 needs_review 与 review_reasons
     if criterion_result == "not_satisfied":

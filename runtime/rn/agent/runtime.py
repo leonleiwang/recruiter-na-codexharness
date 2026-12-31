@@ -139,11 +139,14 @@ def _format_live_context(requests_repo: HiringRequestRepository, owner: str) -> 
                 if view.get("tier"):
                     page_info = f" 第{view.get('page')}/{view.get('total_pages')}页" if int(view.get("total_pages") or 0) > 1 else ""
                     tier_desc = f"｜当前展示：{view.get('tier')}{page_info}"
+                low_count = int(tier_counts.get("LOW") or 0)
+                low_segment = f"低匹配 {low_count} 人 / " if low_count > 0 else ""
                 lines.append(
                     f"- 最近筛选总览：评估 {summary.get('evaluated_count', 0)} 人 / "
                     f"第一梯队(优先推荐) {int(tier_counts.get('T1') or 0)} 人 / "
                     f"第二梯队(达标备选) {int(tier_counts.get('T2') or 0)} 人 / "
                     f"特例潜力 {int(tier_counts.get('T3') or 0)} 人 / "
+                    f"{low_segment}"
                     f"未通过 {int(tier_counts.get('REJECTED', summary.get('reject_count', 0)) or 0)} 人"
                     f"{tier_desc}"
                 )

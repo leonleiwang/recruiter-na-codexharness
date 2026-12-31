@@ -903,9 +903,9 @@ class HiringDecisionScreeningService:
             position_title=str(request.get("position_title") or ""),
             llm_refine=tier_llm_enabled,
         )
-        _tier_rank = {"T1": 0, "T2": 1, "T3": 2}
+        _tier_rank = {"T1": 0, "T2": 1, "T3": 2, "LOW": 3}
         recommendations.sort(
-            key=lambda item: _tier_rank.get(str(item.get("final_tier") or "T2").upper(), 3)
+            key=lambda item: _tier_rank.get(str(item.get("final_tier") or "T2").upper(), 4)
         )
         for idx, item in enumerate(recommendations, 1):
             item["recommendation_order"] = idx

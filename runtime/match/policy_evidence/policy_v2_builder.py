@@ -30,7 +30,7 @@ from .policy_v2 import (
 from .source import contains_sensitive_text, prepare_source_bundle
 
 POLICY_V2_DRAFT_SCHEMA_VERSION = "match-policy-draft/2.0"
-POLICY_V2_BUILDER_PROMPT_VERSION = "policy-v2-draft-build/1.7"
+POLICY_V2_BUILDER_PROMPT_VERSION = "policy-v2-draft-build/1.9"
 
 POLICY_V2_BUILDER_TASK = (
     "根据已经过结构校验的独立 JD IR 和同一来源条款生成精简岗位 Policy 草稿。"
@@ -64,6 +64,7 @@ POLICY_V2_BUILDER_TASK = (
     "explicit_hard 只在原文出现明确硬性或一票否决措辞（如‘硬性要求’‘一票否决’‘必须持有某证书’‘仅限某专业/专业不符不考虑’）时才为真（但对 work_experience 始终填 false）。"
     "当同一句同时写‘学历层级 + 专业’（如‘本科及以上学历，医学检验专业’）时：仅当 JD IR 已将其拆为两个独立单元时才分别映射为 education 与 major；若 JD IR 仅提取为单个单元，严禁重复引用同一 requirement_id，直接生成 1 条判据（标为 education 即可，由程序默认纳入硬门槛）。"
     "responsibility 岗位职责属于日常工作内容，永远不得设为 explicit_hard=true，也不得标为 education/major/certificate/work_experience。"
+    "纯岗位职责（responsibility）默认归为普通 must 项判据（level=must, hard_filter=false），绝不设为硬门槛；仅原文明示优先/加分/甚佳或放宽豁免的条款才归为 preferred。"
     "放宽性/豁免性说明（如‘无需相关工作经验’‘不限专业’‘学历不限’‘有无经验均可’）同样不得标为 education/major/certificate/work_experience 或 explicit_hard=true，应标为 other 且 explicit_hard=false。"
     "普通任职要求中的工具熟练度、论文发表、分析能力、沟通协作及 trait 软素质若无显式硬性措辞一律为假，trait 永远为假。"
     "allows_exception 只表示原文明示可例外/可放宽/不限/有无均可。‘已经具有某资格证或者具有一年内考取该资格证的资质’属于完整的 OR 必备资质要求，不是例外放宽，allows_exception 必须为 false。"
@@ -75,6 +76,14 @@ POLICY_V2_BUILDER_TASK = (
     "required_facts 应以核心目标 CCC 为判定锚点：即使简历未逐字写明前置动作 AAA 或 BBB，只要明确体现了核心结果或等价职责 CCC 也可判定为满足或部分满足，不要把每个前置动词都写成缺一不可的必含词。"
     "对于同时要求 A 且 B 的复合硬门槛（如‘本科及以上且医学检验专业’），contradiction_rule 须使用反逻辑‘明确不满足 A 或明确不满足 B’，不得写成‘不满足 A 且不满足 B’。"
     "对于带‘等’字的代表性工具或技能枚举（如‘熟悉 Python、R、shell 等常用工具’），required_facts 应明确为‘掌握其中核心工具并在相关项目或工作中有实际分析/使用实践即可，不要求简历逐字列出全部枚举工具’。"
+    "编写 evidence_standard.partial_rule 时，须针对判据类型写明常见过度拉伸边界（均判部分支撑而非满足）："
+    "① 跨地域/多省份要求：仅提多家分公司/门店无跨省地域信息，或仅单省实操，判为部分支撑（非无证据）；"
+    "② 个人服务体量/规模要求（如千人体量）：公司总规模或门店数不得替代个人服务人数，个人实际服务规模明显低于阈值判为部分支撑；"
+    "③ 流程梳理优化与 SOP 规范：仅执行既有流程、修订一般制度或搭建个人 Excel/OA 模板，未体现梳理优化业务流程或制定规范 SOP，判为部分支撑；"
+    "④ 临床/业务系统与数据库维护：仅售前资料库或客服问答库等非对口领域知识库，不得等同于临床/核心业务系统维护；"
+    "⑤ 相关领域论文/科研合作：非相关学科论文或在投未发表论文、或仅开发内部临床软件未体现科研合作，判为部分支撑。"
+    "编写 required_facts 与 partial_rule 时，对行业通用英文缩写应括注常见中文全称与等价实践（例如 NCCL 括注‘含国家临检中心/卫健委临检中心飞行检查或室间质评’，NGS 括注‘含二代测序/WES/WGS/高通量测序’）；"
+    "对原文以‘协助…’表述的项目或协作要求，required_facts 须明确覆盖‘参与、协助、主导或独立组织同类项目’（不得因候选人写‘主导/组织’而反判未满足）。"
     "已明确适用面试的判据保留其证据边界，"
     "不要因为缺少量化指标而留空或自定最低指标；原文未写明最低年限时保留原文经验要求并照常生成完整三字段标准，不因未量化年限而留空或报阻塞。"
     "存在跨方向累计等歧义时仍尽量依据原文生成忠实的三字段证据标准，仅当要求本身无法形成可核验含义时才设为 null。"
@@ -160,10 +169,16 @@ def _rule(row: dict, units: list, cid: str, refs: list, issues: list) -> tuple[d
     pure_duty = bool(units) and all(unit["clause_type"] in ("responsibility", "duty") for unit in units) and not prohibited
     effective_kind = "other" if (is_trait or pure_duty) and kind in ("education", "major", "certificate", "work_experience") else kind
     effective_hard = False if (is_trait or pure_duty or effective_kind == "work_experience") else row["explicit_hard"]
-    explicit = {
-        "must" if pure_duty else ("preferred" if unit["clause_type"] == "preference" else unit["explicit_level"])
-        for unit in units if pure_duty or unit["clause_type"] == "preference" or unit["explicit_level"] is not None
-    }
+    explicit: set[str] = set()
+    for unit in units:
+        ct = unit["clause_type"]
+        ul = unit["explicit_level"]
+        if ct == "preference" or ul == "preferred":
+            explicit.add("preferred")
+        elif ct in ("responsibility", "duty", "requirement") and not row["allows_exception"]:
+            explicit.add("must")
+        elif ul is not None:
+            explicit.add(ul)
     basis = {
         "criterion_id": cid, "requirement_ids": row["requirement_ids"], "requirement_kind": effective_kind,
         "explicit_level": next(iter(explicit)) if len(explicit) == 1 else None,

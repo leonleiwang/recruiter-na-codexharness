@@ -1,0 +1,82 @@
+{
+  "outcome": "PASSED_AFTER_REPAIR",
+  "repair_rounds": 1,
+  "initial_issues": [
+    {
+      "issue_id": "REV-001",
+      "category": "SOURCE_AMBIGUITY",
+      "severity": "MAJOR",
+      "criterion_id": "CRT-629F8EAB196B",
+      "criterion_name": "本科及以上在读",
+      "field": "definition",
+      "jd_quote": "本科及以上在读，25/26届优先",
+      "observed_policy_text": "候选人须为本科及以上学历在读。",
+      "reason": "原 JD 将“本科及以上在读”与“25/26届优先”并列，未明确“在读”是否仅限 25/26 届在校生，也未说明已毕业但属于 25/26 届者是否仍满足“在读”。Policy 将其定义为“当前为本科及以上学历在读”，并把 contradiction_rule 写为“已明确非在读状态”，可能把已毕业的 25/26 届候选人判为反证，而原文并未明确排除该情形，属于需 HR 拍板的关键门槛歧义。",
+      "suggested_fix": "请 HR 确认“本科及以上在读”是否严格限定当前在校生；若 25/26 届已毕业者也可接受，应将 definition 与 contradiction_rule 调整为不把“已毕业的 25/26 届”直接判为反证，而按 unknown/部分支撑处理。",
+      "quote_grounded": true,
+      "auto_fixable": false
+    },
+    {
+      "issue_id": "REV-002",
+      "category": "EVIDENCE_BOUNDARY_ERROR",
+      "severity": "MINOR",
+      "criterion_id": "CRT-FF2F1D01FE73",
+      "criterion_name": "熟练使用Office办公软件，掌握Excel基础数据处理",
+      "field": "evidence_standard.required_facts",
+      "jd_quote": "熟练使用Office办公软件，掌握Excel基础数据处理",
+      "observed_policy_text": "熟练使用Office办公软件，并掌握Excel基础数据处理",
+      "reason": "required_facts 写成“熟练使用Office办公软件，并掌握Excel基础数据处理”，把原文并列能力表述固化为同时满足的复合事实；而 partial_rule 又仅以“未体现Excel数据处理”作为降级条件，二者边界不一致。对仅明确体现 Excel 熟练使用、未逐字写“Office”的候选人，可能被机械判为不满足 required_facts，偏离原文以 Excel 数据处理为核心的考察意图。",
+      "suggested_fix": "将 required_facts 调整为“熟练使用Office办公软件（含Excel）并具备Excel基础数据处理能力”，或在 partial_rule 中明确仅体现Excel基础数据处理可视为满足核心要求，避免因未逐字写Office而误判。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    }
+  ],
+  "remaining_blocking_issues": [],
+  "remaining_issues": [
+    {
+      "issue_id": "REV-001",
+      "category": "SOURCE_AMBIGUITY",
+      "severity": "MAJOR",
+      "criterion_id": "CRT-629F8EAB196B",
+      "criterion_name": "本科及以上在读",
+      "field": "definition",
+      "jd_quote": "本科及以上在读，25/26届优先",
+      "observed_policy_text": "候选人须为本科及以上学历在读。",
+      "reason": "原 JD 将“本科及以上在读”与“25/26届优先”并列，未明确“在读”是否仅限 25/26 届在校生，也未说明已毕业但属于 25/26 届者是否仍满足“在读”。Policy 将其定义为“当前为本科及以上学历在读”，并把 contradiction_rule 写为“已明确非在读状态”，可能把已毕业的 25/26 届候选人判为反证，而原文并未明确排除该情形，属于需 HR 拍板的关键门槛歧义。",
+      "suggested_fix": "请 HR 确认“本科及以上在读”是否严格限定当前在校生；若 25/26 届已毕业者也可接受，应将 definition 与 contradiction_rule 调整为不把“已毕业的 25/26 届”直接判为反证，而按 unknown/部分支撑处理。",
+      "quote_grounded": true,
+      "auto_fixable": false
+    }
+  ],
+  "diff": [
+    {
+      "criterion_id": "CRT-FF2F1D01FE73",
+      "criterion_name": "熟练使用Office办公软件，掌握Excel基础数据处理",
+      "field": "evidence_standard.required_facts",
+      "old_value": [
+        "熟练使用Office办公软件，并掌握Excel基础数据处理"
+      ],
+      "new_value": [
+        "熟练使用Office办公软件（含Excel）并具备Excel基础数据处理能力"
+      ],
+      "issue_ids": [
+        "REV-002"
+      ],
+      "reason": "按授权问题 REV-002，将固化为同时满足的复合事实改为原文并列能力表述，明确 Office 含 Excel，避免仅体现 Excel 熟练使用时被机械判为不满足。"
+    }
+  ],
+  "regression": {
+    "accepted": true,
+    "issue_resolutions": [
+      {
+        "issue_id": "REV-002",
+        "resolution_status": "RESOLVED",
+        "reason": "diff 将 required_facts 由“熟练使用Office办公软件，并掌握Excel基础数据处理”改为“熟练使用Office办公软件（含Excel）并具备Excel基础数据处理能力”，与 JD 原文“熟练使用Office办公软件，掌握Excel基础数据处理”一致，并明确 Office 含 Excel，消除了仅体现 Excel 熟练使用时被机械判为不满足的边界不一致问题；partial_rule 仍以未体现 Excel 数据处理为降级条件，与 required_facts 核心指向一致。"
+      }
+    ],
+    "new_issues": [],
+    "resolved_count": 1
+  },
+  "error": "",
+  "summary_text": "【AI已自动修正 1 处，建议抽检】熟练使用Office办公软件，掌握Excel基础数据处理（evidence_standard.required_facts）\n【AI审校-重要】本科及以上在读：原 JD 将“本科及以上在读”与“25/26届优先”并列，未明确“在读”是否仅限 25/26 届在校生，也未说明已毕业但属于 25/26 届者是否仍满足“在读”。Policy 将其定义为“当前为本科…"
+}

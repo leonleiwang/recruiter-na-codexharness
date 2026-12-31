@@ -1212,11 +1212,13 @@ class RecruiterToolKit:
                 t1_count = sum(1 for r in merged_ranking if str(r.get("final_tier") or "T2").upper() == "T1")
                 t2_count = sum(1 for r in merged_ranking if str(r.get("final_tier") or "T2").upper() == "T2")
                 t3_items = [r for r in merged_ranking if str(r.get("final_tier") or "").upper() == "T3"]
+                low_count = sum(1 for r in merged_ranking if str(r.get("final_tier") or "T2").upper() == "LOW")
                 summary["tier_mode"] = tier_mode
                 summary["tier_counts"] = {
                     "T1": t1_count,
                     "T2": t2_count,
                     "T3": len(t3_items),
+                    "LOW": low_count,
                     "REJECTED": reject_count,
                 }
                 summary["t3_highlights"] = [
@@ -1776,11 +1778,13 @@ class RecruiterToolKit:
             t1_count = sum(1 for r in merged_ranking if str(r.get("final_tier") or "T2").upper() == "T1")
             t2_count = sum(1 for r in merged_ranking if str(r.get("final_tier") or "T2").upper() == "T2")
             t3_items = [r for r in merged_ranking if str(r.get("final_tier") or "").upper() == "T3"]
+            low_count = sum(1 for r in merged_ranking if str(r.get("final_tier") or "T2").upper() == "LOW")
             merged_summary["tier_mode"] = tier_mode
             merged_summary["tier_counts"] = {
                 "T1": t1_count,
                 "T2": t2_count,
                 "T3": len(t3_items),
+                "LOW": low_count,
                 "REJECTED": reject_count,
             }
             merged_summary["t3_highlights"] = [

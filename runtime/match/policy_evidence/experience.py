@@ -6,7 +6,7 @@ import math
 import re
 from typing import Any
 
-from match.resume.text_parsing import find_date_ranges, parse_chinese_integer, parse_month_interval
+from match.resume.text_parsing import find_date_ranges, parse_chinese_integer, parse_month_interval_info
 from match.resume.quote_location import normalize_source_text
 
 _NUMBER = r"\d{1,2}(?:\.\d+)?|[一二两三四五六七八九十]+"
@@ -18,9 +18,9 @@ _MINIMUM = re.compile(
 )
 _TENURE_REQUIREMENT = re.compile(rf"(?:^|具备|具有|拥有|要求)\s*{_QUANTITY}[^,。;\n]{{0,22}}经验")
 _CLAIM = re.compile(
-    rf"(?:^\s*[-•]?|具备|具有|拥有|已有|有|积累|(?:工作年限|从业年限|从业背景|工作经验)\s*[:：]?)\s*{_QUANTITY}(?!期|度)[^,。;\n]{{0,24}}(?:经验|从业年限|经历|工作经验|从业经历)"
+    rf"(?:^\s*[-•]?|具备|具有|拥有|已有|有|积累|(?:工作年限|从业年限|从业背景|工作经验)\s*[:：]?)\s*{_QUANTITY}(?!半|期|度)[^,。;\n]{{0,24}}(?:经验|从业年限|经历|工作经验|从业经历)"
     rf"|(?:从事|从业|任职|工作|开发|维护|管理|销售|分析|交付)\s*[^,。;\n]{{0,16}}?"
-    rf"(?:累计|共计|已满|满|达)?\s*{_QUANTITY}(?!期|度)"
+    rf"(?:累计|共计|已满|满|达)?\s*{_QUANTITY}(?!半|期|度)"
     rf"(?:以上|及以上|余|多)?(?=\s*[,、。;\n]|\s*$)"
 )
 _UNCONFIRMED_DURATION = re.compile(r"不足|不到|不满|未满|未达|少于|不超过|以内|以下|最多|计划|预计|未来|希望")
@@ -29,13 +29,70 @@ _EXPERIENCE_TEXT = re.compile(r"经验|经历|实践|从业|年限|工作|实习
 _COUNTING_ASSUMPTION = re.compile(
     rf"(?<![不非])(?:累计|连续)(?=\s*(?:{_QUANTITY}|(?:相关)?(?:工作|从业)?经验(?:时长|年限)|至少|不少于|不低于|满))"
 )
+_HALF_CLAIM = re.compile(
+    rf"(?:^\s*[-•]?|具备|具有|拥有|已有|有|积累|(?:工作年限|从业年限|从业背景|工作经验)\s*[:：]?)\s*(?:(?P<half_yr>{_NUMBER})\s*年\s*半|(?P<just_half>半)\s*年)(?!期|度)[^,。;\n]{{0,24}}(?:经验|从业年限|经历|工作经验|从业经历)"
+)
+_HEADER_SECTIONS = {"summary", "basic", "unknown", "other", "self_eval", "self_evaluation"}
+_HEADER_COLON_CLAIM = re.compile(
+    rf"(?:工作年限|从业年限|从业背景|工作经验)\s*[:：]\s*{_QUANTITY}(?!半|期|度)"
+)
+_HEADER_COLON_HALF_CLAIM = re.compile(
+    rf"(?:工作年限|从业年限|从业背景|工作经验)\s*[:：]\s*(?:(?P<half_yr>{_NUMBER})\s*年\s*半|(?P<just_half>半)\s*年)(?!期|度)"
+)
+_HEADER_CLAIM = re.compile(
+    rf"(?:工作年限|从业年限|从业背景|工作经验)\s*[:：]\s*{_QUANTITY}(?!半|期|度)"
+    rf"|(?:^|[，,；;。|｜\s]|具备|具有|拥有|已有)\s*[-•]?\s*{_QUANTITY}(?!半|期|度)\s*(?:相关|科研服务|工作|从业|行业|生信|临床)?(?:经验|经历|年限)"
+)
+_HEADER_HALF_CLAIM = re.compile(
+    rf"(?:工作年限|从业年限|从业背景|工作经验)\s*[:：]\s*(?:(?P<half_yr>{_NUMBER})\s*年\s*半|(?P<just_half>半)\s*年)(?!期|度)"
+    rf"|(?:^|[，,；;。|｜\s]|具备|具有|拥有|已有)\s*[-•]?\s*(?:(?P<h_yr>{_NUMBER})\s*年\s*半|(?P<h_just>半)\s*年)(?!期|度)\s*(?:相关|科研服务|工作|从业|行业|生信|临床)?(?:经验|经历|年限)"
+)
 _EXPERIENCE_SECTIONS = {"work", "internship", "project"}
-_PHD_RE = re.compile(r"博士|ph\.?\s*d|doctor", re.IGNORECASE)
+_GRAD_EDU_RE = re.compile(r"博士|硕士|研究生|ph\.?\s*d|master|m\.?sc|doctor", re.IGNORECASE)
 _WORK_CONTEXT_RE = re.compile(
     r"公司|医院|研究院|研究所|实验室|中心|工程师|经理|主管|总监|专员|分析师|研究员|技术员|开发|产品|顾问|实习"
 )
-_NON_PHD_EDU_RE = re.compile(r"本科|学士|大专|专科|硕士|研究生|学院|大学|高中|中学")
+_UNDERGRAD_EDU_RE = re.compile(r"本科|学士|大专|专科|高中|中学")
 _CJK_DATE_SPACE = re.compile(r"(?<=\d)\s+(?=[年月])|(?<=[年月])\s+(?=\d)")
+
+
+def _merge_spans(spans: list[tuple[int, int]]) -> int:
+    total, previous_end = 0, 0
+    for start, end in sorted(spans):
+        total += max(0, end - max(start, previous_end))
+        previous_end = max(previous_end, end)
+    return total
+
+
+def _extract_half_months(pattern: re.Pattern[str], text: str) -> list[int]:
+    out: list[int] = []
+    for match in pattern.finditer(text):
+        gd = match.groupdict()
+        if gd.get("just_half") or gd.get("h_just"):
+            out.append(6)
+        else:
+            yr = gd.get("half_yr") or gd.get("h_yr")
+            if yr:
+                base = Decimal(yr) if yr[0].isdigit() else (parse_chinese_integer(yr) or 0)
+                out.append(math.floor(base * 12) + 6)
+    return out
+
+
+def _add_parsed_spans(
+    text: str, closed_spans: list[tuple[int, int]], open_spans: list[tuple[int, int]]
+) -> bool:
+    compact = _CJK_DATE_SPACE.sub("", text)
+    parsed = parse_month_interval_info(compact, allow_year_lower_bound=True)
+    if parsed is not None:
+        (open_spans if parsed[2] else closed_spans).append((parsed[0], parsed[1]))
+        return True
+    found = False
+    for match in find_date_ranges(compact):
+        parsed = parse_month_interval_info(match.group(0), allow_year_lower_bound=True)
+        if parsed is not None:
+            (open_spans if parsed[2] else closed_spans).append((parsed[0], parsed[1]))
+            found = True
+    return found
 
 
 def _months(quantity: str, unit: str) -> int | Decimal:
@@ -98,53 +155,67 @@ def minimum_experience_months(criterion: Mapping[str, Any]) -> int | None:
 def cited_experience_months(
     evidence: Sequence[Mapping[str, Any]], segments: Mapping[str, Mapping[str, Any]],
 ) -> int:
-    phd_exp_ids = {
+    grad_exp_ids = {
         seg["experience_id"]
         for seg in segments.values()
         if seg.get("section") == "education"
         and seg.get("experience_id")
-        and _PHD_RE.search(str(seg.get("text") or ""))
+        and _GRAD_EDU_RE.search(str(seg.get("text") or ""))
     }
     qualified_ids = set()
-    explicit_months = 0
+    cited_claim_months: list[int] = []
+    header_claim_months: list[int] = []
     date_refs = []
     explicit_date_exp_ids = set()
-    spans = []
+    closed_spans: list[tuple[int, int]] = []
+    open_present_spans: list[tuple[int, int]] = []
+
+    for seg in segments.values():
+        if seg.get("segment_kind") == "experience_date":
+            continue
+        sec = seg.get("section")
+        if sec in _HEADER_SECTIONS or sec == "work":
+            raw_hdr = normalize_source_text(str(seg.get("text") or ""))
+            flat_hdr = re.sub(r"(?<=[\u4e00-\u9fff])\s*\n\s*(?=[\u4e00-\u9fff])", "", raw_hdr)
+            flat_hdr = re.sub(r"\s*\n\s*", " ", flat_hdr)
+            if not _UNCONFIRMED_DURATION.search(flat_hdr) and not _NON_TENURE.search(flat_hdr):
+                claim_pat = _HEADER_CLAIM if sec in _HEADER_SECTIONS else _HEADER_COLON_CLAIM
+                half_pat = _HEADER_HALF_CLAIM if sec in _HEADER_SECTIONS else _HEADER_COLON_HALF_CLAIM
+                for match in claim_pat.finditer(flat_hdr):
+                    quantity, unit = (group for group in match.groups() if group is not None)
+                    header_claim_months.append(math.floor(_months(quantity, unit)))
+                header_claim_months.extend(_extract_half_months(half_pat, flat_hdr))
+
     for item in evidence:
         ref = item["source_ref"]
         segment = segments[ref["segment_id"]]
         quote = normalize_source_text(ref["quote"])
         seg_text = str(segment.get("text") or "")
-        is_phd_edu = segment.get("section") == "education" and (
-            segment.get("experience_id") in phd_exp_ids
-            or bool(_PHD_RE.search(quote))
-            or bool(_PHD_RE.search(seg_text))
+        is_grad_edu = segment.get("section") == "education" and (
+            segment.get("experience_id") in grad_exp_ids
+            or bool(_GRAD_EDU_RE.search(quote))
+            or bool(_GRAD_EDU_RE.search(seg_text))
         )
         is_work_quote = bool(_WORK_CONTEXT_RE.search(quote))
-        is_pure_non_phd_edu = (
-            bool(_NON_PHD_EDU_RE.search(seg_text))
+        is_pure_undergrad_edu = (
+            bool(_UNDERGRAD_EDU_RE.search(seg_text))
             and not bool(_WORK_CONTEXT_RE.search(seg_text))
-            and not bool(_PHD_RE.search(seg_text))
+            and not bool(_GRAD_EDU_RE.search(seg_text))
         )
-        is_unknown_work = segment.get("section") == "unknown" and not is_pure_non_phd_edu and (
-            bool(_WORK_CONTEXT_RE.search(seg_text)) or bool(_PHD_RE.search(seg_text)) or len(evidence) >= 2
+        is_unknown_work = segment.get("section") == "unknown" and not is_pure_undergrad_edu and (
+            bool(_WORK_CONTEXT_RE.search(seg_text)) or bool(_GRAD_EDU_RE.search(seg_text)) or len(evidence) >= 2
         )
-        counts_as_exp = segment.get("section") in _EXPERIENCE_SECTIONS or is_phd_edu or is_work_quote or is_unknown_work
+        counts_as_exp = segment.get("section") in _EXPERIENCE_SECTIONS or is_grad_edu or is_work_quote or is_unknown_work
         if segment.get("segment_kind") == "experience_date":
-            if quote == normalize_source_text(segment["text"]):
+            full_date = normalize_source_text(segment["text"])
+            if quote and quote in full_date:
                 exp_id = segment["experience_id"]
-                date_refs.append((exp_id, quote))
+                date_refs.append((exp_id, full_date))
                 explicit_date_exp_ids.add(exp_id)
                 if counts_as_exp and exp_id:
                     qualified_ids.add(exp_id)
                 elif counts_as_exp and not exp_id:
-                    compact_date = _CJK_DATE_SPACE.sub("", quote)
-                    if span := parse_month_interval(compact_date, allow_year_lower_bound=True):
-                        spans.append(span)
-                    else:
-                        for match in find_date_ranges(compact_date):
-                            if span := parse_month_interval(match.group(0), allow_year_lower_bound=True):
-                                spans.append(span)
+                    _add_parsed_spans(full_date, closed_spans, open_present_spans)
         else:
             if counts_as_exp and segment.get("experience_id"):
                 qualified_ids.add(segment["experience_id"])
@@ -153,14 +224,10 @@ def cited_experience_months(
             if not _UNCONFIRMED_DURATION.search(flat_quote) and not _NON_TENURE.search(flat_quote):
                 for match in _CLAIM.finditer(flat_quote):
                     quantity, unit = (group for group in match.groups() if group is not None)
-                    explicit_months = max(explicit_months, math.floor(_months(quantity, unit)))
+                    cited_claim_months.append(math.floor(_months(quantity, unit)))
+                cited_claim_months.extend(_extract_half_months(_HALF_CLAIM, flat_quote))
                 if counts_as_exp:
-                    compact_quote = _CJK_DATE_SPACE.sub("", quote)
-                    has_inline_date = False
-                    for match in find_date_ranges(compact_quote):
-                        if span := parse_month_interval(match.group(0), allow_year_lower_bound=True):
-                            spans.append(span)
-                            has_inline_date = True
+                    has_inline_date = _add_parsed_spans(quote, closed_spans, open_present_spans)
                     if has_inline_date and segment.get("experience_id"):
                         explicit_date_exp_ids.add(segment["experience_id"])
 
@@ -175,16 +242,20 @@ def cited_experience_months(
             date_refs.append((exp_id, unique_dates[0]))
 
     for experience_id, quote in date_refs:
-        compact_date = _CJK_DATE_SPACE.sub("", quote)
         if experience_id in qualified_ids:
-            if span := parse_month_interval(compact_date, allow_year_lower_bound=True):
-                spans.append(span)
-            else:
-                for match in find_date_ranges(compact_date):
-                    if span := parse_month_interval(match.group(0), allow_year_lower_bound=True):
-                        spans.append(span)
-    total, previous_end = 0, 0
-    for start, end in sorted(spans):
-        total += max(0, end - max(start, previous_end))
-        previous_end = max(previous_end, end)
-    return max(explicit_months, total)
+            _add_parsed_spans(quote, closed_spans, open_present_spans)
+
+    closed_total = _merge_spans(closed_spans)
+    all_spans_total = _merge_spans([*closed_spans, *open_present_spans])
+    explicit_months = max(cited_claim_months) if cited_claim_months else 0
+    if cited_claim_months:
+        self_claim: int | None = max(cited_claim_months)
+    elif open_present_spans and header_claim_months:
+        self_claim = max(header_claim_months)
+    else:
+        self_claim = None
+
+    # Guardrail: open-ended `至今` extrapolation must not override a shorter explicit self-reported tenure claim.
+    if open_present_spans and self_claim is not None and self_claim < all_spans_total:
+        return max(self_claim, closed_total)
+    return max(explicit_months, all_spans_total)
