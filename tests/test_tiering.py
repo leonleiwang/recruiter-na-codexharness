@@ -84,21 +84,19 @@ def test_tiering_outlier_anchor_and_t3_boundaries():
     info = assign_candidate_tiers(recs, rejected, policy_snapshot=_policy(8))
 
     assert info["tier_mode"] == "deterministic_v1"
-    # anchor uses 2nd highest (5) because 7-5 >= 2; min_abs = ceil(8*0.5) = 4
-    assert info["tier_meta"]["anchor"] == 5
-    assert info["tier_meta"]["t1_threshold"] == 4
+    # Fixed 60%/40% thresholds on 8 core musts -> t1_threshold=ceil(8*0.6)=5, t2_special_min=ceil(8*0.4)=4
+    assert info["tier_meta"]["t1_threshold"] == 5
+    assert info["tier_meta"]["t2_special_min"] == 4
     assert info["tiers"]["T1"] == ["C1", "C2", "C3", "C4", "C5"]
-    assert info["tiers"]["T2"] == ["C6"]
-    assert info["tiers"]["T3"] == ["C7", "C8"]
+    # C7 and C8 (1 gap / unconf hard with core >= 4) placed ahead of regular backup C6 in T2
+    assert info["tiers"]["T2"] == ["C7", "C8", "C6"]
+    assert info["tiers"]["T3"] == []
     assert info["tiers"]["REJECTED"] == ["R1"]
-    # Rejected never gets pulled into T3
     assert rejected[0]["final_tier"] == "REJECTED"
-    # T3 highlights are concise and jargon-free
-    hl_by_name = {h["name"]: h["highlight"] for h in info["t3_highlights"]}
-    assert "2年以上相关工作经验" in hl_by_name["陈成"]
-    assert "3年经验" in hl_by_name["邓思思"]
-    assert "mismatch" not in str(hl_by_name)
-    assert "must" not in str(hl_by_name)
+    assert "2年以上相关工作经验" in recs[6]["tier_highlight"]
+    assert "3年经验" in recs[7]["tier_highlight"]
+    assert "mismatch" not in recs[6]["tier_highlight"]
+    assert "must" not in recs[6]["tier_highlight"]
 
 
 def test_tiering_allows_empty_t1_when_all_below_half():
@@ -152,23 +150,20 @@ def test_next_tier_batch_adaptive_pagination_and_legacy_fallback(tmp_path: Path)
     assert len(b1) == 5 and v1["tier"] == "T1" and v1["display_mode"] == "compact"
     assert v1["page"] == 1 and v1["total_pages"] == 2 and v1["has_more_in_tier"] is True
 
-    # Direct jump to T3 works without consuming T1 page 2
+    # Legacy target_tier="T3" maps cleanly to T2 (which includes T2-1, T2-2, and legacy T3-1)
     b_t3, v_t3 = repo.next_tier_batch(owner, rid, target_tier="T3")
-    assert [x["candidate_id"] for x in b_t3] == ["T3-1"] and v_t3["display_mode"] == "full"
+    assert [x["candidate_id"] for x in b_t3] == ["T2-1", "T2-2", "T3-1"] and v_t3["display_mode"] == "full"
+    assert v_t3["tier"] == "T2"
 
-    # Revisiting T3 shows it again cleanly
-    b_t3_again, v_t3_again = repo.next_tier_batch(owner, rid, target_tier="T3")
-    assert [x["candidate_id"] for x in b_t3_again] == ["T3-1"] and v_t3_again["revisit"] is True
+    # Revisiting T2 shows them again cleanly
+    b_t3_again, v_t3_again = repo.next_tier_batch(owner, rid, target_tier="T2")
+    assert [x["candidate_id"] for x in b_t3_again] == ["T2-1", "T2-2", "T3-1"] and v_t3_again["revisit"] is True
 
     # Continue next unseen batch -> T1 page 2 (4 remaining)
     b2, v2 = repo.next_tier_batch(owner, rid)
     assert len(b2) == 4 and v2["tier"] == "T1" and v2["page"] == 2 and v2["has_more_in_tier"] is False
 
-    # Next -> T2 (2 candidates, full)
-    b3, v3 = repo.next_tier_batch(owner, rid)
-    assert len(b3) == 2 and v3["tier"] == "T2" and v3["display_mode"] == "full"
-
-    # Exhausted -> WAITING_HR_SOURCING
+    # All items already seen -> WAITING_HR_SOURCING
     b4, _ = repo.next_tier_batch(owner, rid)
     assert b4 == []
     assert repo.get_for_owner(owner, rid)["status"] == "WAITING_HR_SOURCING"
@@ -193,8 +188,9 @@ def test_renderer_tier_explanation_compact_and_notable_badges():
     }
     overview = render_screening_overview("医学经理", summary)
     assert "**优先推荐 5 人**" in overview
-    assert "**特例潜力 1 人**" in overview
-    assert "不再强排名次" not in overview
+    assert "**备选人选 3 人**" in overview
+    assert "**暂不推荐 2 人**" in overview
+    assert "特例潜力" not in overview
     assert "低匹配" not in overview
 
     batch = [_cand(f"T1-{i}", f"候选{i}", core=5) for i in range(1, 6)]
@@ -202,14 +198,14 @@ def test_renderer_tier_explanation_compact_and_notable_badges():
         b["final_tier"] = "T1"
     request = {"position_title": "医学经理", "request": {"screening_summary": summary}}
     view = {"tier_mode": "deterministic_v1", "tier": "T1", "display_mode": "compact", "page": 1, "total_pages": 1, "tier_total": 5}
-    # First screen omits duplicate 全局梯队地图 but keeps 特例潜力直达.
+    # First screen omits duplicate 全局梯队地图
     md = render_candidate_batch(request, batch, include_overview=True, tier_view=view)
     assert "全局梯队地图" not in md
-    assert "陈成" in md
     assert "①" in md and "⑤" in md
-    # Paged / follow-up screen displays 全局梯队地图.
+    # Paged / follow-up screen displays 全局梯队地图
     md_paged = render_candidate_batch(request, batch, include_overview=False, tier_view=view)
     assert "全局梯队地图" in md_paged
+    assert "备选人选 3 人" in md_paged
 
     # Legacy overview unchanged when tier_mode is absent
     legacy_ov = render_screening_overview("旧岗位", {"evaluated_count": 3, "ready_count": 3, "needs_verification_count": 0, "reject_count": 0})
@@ -272,14 +268,16 @@ def test_llm_refine_guardrails_anonymization_and_fallback():
     ]
     rejected = [{"candidate_id": "R1", "name": "淘汰者", "decision": "fail"}]
 
-    # 1. Valid demote + valid promote + sensitive reason blocked + 40% cap (floor(6*0.4)=2)
+    # 1. Valid demote + valid promote + sensitive reason blocked + 40% cap (floor(7*0.4)=2)
+    # Note: t2_items = [T3-1(陈成, C06, mismatch=1), T2-1(孙八, C07, clean)]
     resp = {
         "items": [
             {"code": "C01", "action": "keep", "role_tag": "临床遗传解读", "reason": "核心对口"},
             {"code": "C02", "action": "demote_to_t2", "role_tag": "纯后台开发", "reason": "偏向纯后台，缺少临床交付"},
             {"code": "C03", "action": "demote_to_t2", "role_tag": "偏实验岗", "reason": "年龄偏大不适合"},  # sensitive -> blocked
-            {"code": "C06", "action": "promote_to_t1", "role_tag": "多组学骨干", "reason": "核心交付成果极度对口"},
+            {"code": "C07", "action": "promote_to_t1", "role_tag": "多组学骨干", "reason": "核心交付成果极度对口"},
             {"code": "C04", "action": "demote_to_t2", "role_tag": "通用分析", "reason": "超40%上限应拦截"},  # over cap -> blocked
+            {"code": "C06", "action": "promote_to_t1", "role_tag": "潜力选手", "reason": "尝试提拔有mismatch人选应拦截"},
         ]
     }
     info = assign_candidate_tiers(
@@ -296,8 +294,8 @@ def test_llm_refine_guardrails_anonymization_and_fallback():
     assert recs[3]["final_tier"] == "T1" and recs[3]["tier_adjusted"] is False  # 40% cap blocked
     assert recs[5]["final_tier"] == "T1" and recs[5]["tier_adjusted"] is True
     assert recs[0]["tier_role_tag"] == "临床遗传解读"
-    # T3 and REJECTED locked
-    assert recs[6]["final_tier"] == "T3"
+    # T2 highlight candidate and REJECTED locked
+    assert recs[6]["final_tier"] == "T2"
     assert rejected[0]["final_tier"] == "REJECTED"
 
     # 2. Exception from model falls back cleanly to deterministic_v1
@@ -331,16 +329,18 @@ def test_preferred_python_compensation_and_llm_max_2_must_gap():
     ]
     rej = [{"candidate_id": "R1", "name": "硬门槛失败", "decision": "fail", "preference_signals": [{"item": "优1"}, {"item": "优2"}]}]
 
-    # 1. Pure Python: 4 must + 2 preferred compensates 1 must gap into base T1; T3 & REJECTED never lifted
+    # 1. Fixed 60% line (8 must -> ceil(8*0.6)=5): P1 (6) -> T1; P2 (4), P3 (3), P4 (2), P5 (5, mismatch=1) -> T2
     det = assign_candidate_tiers([c_top, c_comp, c_only_1pref, c_gap3, c_t3], rej, policy_snapshot=_policy(8), llm_refine=False)
-    assert c_comp["base_tier"] == "T1" and c_comp["final_tier"] == "T1"
+    assert c_top["final_tier"] == "T1"
+    assert c_comp["base_tier"] == "T2"
     assert c_only_1pref["base_tier"] == "T2"
     assert c_gap3["base_tier"] == "T2"
-    assert c_t3["base_tier"] == "T3" and c_t3["final_tier"] == "T3"
+    assert c_t3["base_tier"] == "T2" and c_t3["final_tier"] == "T2"
     assert rej[0]["final_tier"] == "REJECTED"
-    assert det["tiers"]["T1"] == ["P1", "P2"]
+    assert det["tiers"]["T1"] == ["P1"]
+    assert det["tiers"]["T2"][0] == "P5"
 
-    # 2. LLM refine triggers even when len(base T1) == 2 (because T2 has preferred candidate within 2 must gap)
+    # 2. Legacy explicit llm_refine=True still works when requested
     seen_payload: dict = {}
 
     class PrefModel:
@@ -348,8 +348,8 @@ def test_preferred_python_compensation_and_llm_max_2_must_gap():
             seen_payload["data"] = payload
             return {
                 "items": [
-                    {"code": "C03", "action": "promote_to_t1", "role_tag": "临床遗传解读", "reason": "命中高含金量报告解读优先项"},
-                    {"code": "C04", "action": "promote_to_t1", "role_tag": "报告解读相关", "reason": "试图提拔差3个must的候选人"},
+                    {"code": "C04", "action": "promote_to_t1", "role_tag": "临床遗传解读", "reason": "命中高含金量报告解读优先项"},
+                    {"code": "C05", "action": "promote_to_t1", "role_tag": "报告解读相关", "reason": "试图提拔差3个must的候选人"},
                 ]
             }
 
@@ -362,15 +362,12 @@ def test_preferred_python_compensation_and_llm_max_2_must_gap():
         llm_refine=True,
     )
     assert hyb["tier_mode"] == "hybrid_v1"
-    # preferred_matches must be included in anonymized payload
-    p3_card = next(x for x in seen_payload["data"]["candidates"] if x["code"] == "C03")
+    p3_card = next(x for x in seen_payload["data"]["candidates"] if x["code"] == "C04")
     assert p3_card["preferred_matches"] and "临床基因检测报告解读" in p3_card["preferred_matches"][0]["item"]
-    # Gap == 2 allowed; Gap == 3 blocked by Python guardrail
     assert c_only_1pref["final_tier"] == "T1" and c_only_1pref["tier_adjusted"] is True
     assert "报告解读" in c_only_1pref["tier_adjustment_reason"]
     assert c_gap3["final_tier"] == "T2" and c_gap3["tier_adjusted"] is False
-    # T3 and REJECTED locked
-    assert c_t3["final_tier"] == "T3"
+    assert c_t3["final_tier"] == "T2"
     assert rej[0]["final_tier"] == "REJECTED"
 
 
@@ -386,8 +383,9 @@ def test_agent_ordinals_1_to_8_and_fast_tier_commands():
         assert _FAST_SELECT_COMMANDS[f"选第{n}个"] == str(n)
         assert _FAST_SELECT_COMMANDS[f"第{cn}个"] == str(n)
     assert _parse_ordinal_ref("9") is None
-    assert _FAST_TIER_COMMANDS["看特例潜力"] == "T3"
+    assert _FAST_TIER_COMMANDS["看特例潜力"] == "T2"
     assert _FAST_TIER_COMMANDS["看达标备选"] == "T2"
+    assert _FAST_TIER_COMMANDS["看备选人选"] == "T2"
     assert _FAST_TIER_COMMANDS["看优先推荐"] == "T1"
 
 
@@ -412,15 +410,15 @@ def test_next_tier_batch_empty_tier_and_multipage_revisit(tmp_path: Path):
     }
     repo.update_for_owner(owner, rid, request=payload, status="CANDIDATES_READY")
 
-    # 1. Explicit request for empty T3 does NOT mark request WAITING_HR_SOURCING
+    # 1. Explicit request for empty T2 (or legacy T3 mapped to T2) does NOT mark request WAITING_HR_SOURCING
     empty_batch, empty_view = repo.next_tier_batch(owner, rid, target_tier="T3")
     assert empty_batch == []
     assert empty_view["empty_tier"] is True
-    assert empty_view["tier"] == "T3"
+    assert empty_view["tier"] == "T2"
     after_empty = repo.get_for_owner(owner, rid)
     assert after_empty["status"] != "WAITING_HR_SOURCING"
     md = render_candidate_batch(after_empty, empty_batch, tier_view=empty_view)
-    assert "暂无「特例潜力」候选人" in md
+    assert "暂无「备选人选」候选人" in md
     assert "全部推荐完" not in md
 
     # 2. First pass through 9 T1 items: page 1 (5) -> page 2 (4)
@@ -510,7 +508,7 @@ def test_from_waiting_rescreen_syncs_full_pool_and_retry_preserves_tiers(tmp_pat
     se: dict = {}
     out = tk._start_screening(owner=owner, request_id=rid, side_effects=se)
     assert out["screening_summary"]["evaluated_count"] == 2
-    assert out["screening_summary"]["tier_counts"] == {"T1": 1, "T2": 0, "T3": 1, "LOW": 0, "REJECTED": 0}
+    assert out["screening_summary"]["tier_counts"] == {"T1": 1, "T2": 1, "T3": 0, "LOW": 0, "REJECTED": 0}
     assert [c["name"] for c in out["shown_candidates"]] == ["新候选2"]
     assert len(synced_payloads[-1]["recommendations"]) == 2
 
@@ -584,51 +582,37 @@ def test_low_tier_and_t3_threshold_hardening(tmp_path: Path):
     from rn.agent.renderer import _tier_map_block, render_screening_overview
     from rn.notable_sync.screening_sync import build_screening_result_records
 
-    # total_must = 8 -> min_abs = 4, t3_min_core = max(1, 4 - 1) = 3
+    # total_must = 8 -> t1_threshold = ceil(8*0.6) = 5, t2_special_min = ceil(8*0.4) = 4
     recs = [
         _cand("T1-A", "强匹配A", core=6),
         _cand("T1-B", "强匹配B", core=5),
         {**_cand("T2-A", "达标A", core=3), "preference_signals": [{"item": "强优先经验", "evidence": "有实操经验"}]},
-        # Eligible T3: core=3 >= t3_min_core(3), mismatch=1
-        _cand("T3-OK", "特例合格", core=3, mismatch=1),
-        # LOW: mismatch >= 2 (must never enter T2 or T3)
+        # Special backup (1 mismatch with core=4 >= 4): enters T2 ahead of regular backup
+        _cand("T2-SP", "特例合格", core=4, mismatch=1),
+        # LOW (暂不推荐): mismatch >= 2
         _cand("LOW-M2", "两项不符", core=5, mismatch=2),
-        # LOW: mismatch >= 2 AND unconf_hard >= 1 (must never sneak into T3 via `or`)
+        # LOW: mismatch >= 2 AND unconf_hard >= 1
         _cand("LOW-M2U1", "两项不符且待核", core=5, mismatch=2, unconf_hard=1),
-        # LOW: core=2 < t3_min_core(3) with mismatch=1 (must not enter T3 or t3_highlights)
-        _cand("LOW-C2M1", "低核单项不符", core=2, mismatch=1),
-        # LOW: core=1 < t3_min_core(3) with unconf_hard=1
+        # LOW: core=3 < t2_special_min(4) with mismatch=1
+        _cand("LOW-C3M1", "低核单项不符", core=3, mismatch=1),
+        # LOW: core=1 < t2_special_min(4) with unconf_hard=1
         _cand("LOW-C1U1", "低核硬条件待核", core=1, unconf_hard=1),
         # LOW: clean but core=0 when total_must > 0
         _cand("LOW-C0", "零核心命中", core=0),
     ]
     rejected = [{"candidate_id": "REJ-1", "name": "硬淘汰1", "decision": "fail", "fail_reasons": []}]
 
-    sent_codes: list[int] = []
-
-    class _SpyModel:
-        def generate(self, task, payload, schema, timeout_seconds=30.0):
-            sent_codes.append(len(payload["candidates"]))
-            return {"items": []}
-
-    info = assign_candidate_tiers(
-        recs,
-        rejected,
-        policy_snapshot=_policy(8),
-        model=_SpyModel(),
-        llm_refine=True,
-    )
-    assert info["tier_meta"]["t3_min_core"] == 3
+    info = assign_candidate_tiers(recs, rejected, policy_snapshot=_policy(8))
+    assert info["tier_mode"] == "deterministic_v1"
+    assert info["tier_meta"]["t1_threshold"] == 5
+    assert info["tier_meta"]["t2_special_min"] == 4
     assert info["tiers"]["T1"] == ["T1-A", "T1-B"]
-    assert info["tiers"]["T2"] == ["T2-A"]
-    assert info["tiers"]["T3"] == ["T3-OK"]
-    assert set(info["tiers"]["LOW"]) == {"LOW-M2", "LOW-M2U1", "LOW-C2M1", "LOW-C1U1", "LOW-C0"}
+    assert info["tiers"]["T2"] == ["T2-SP", "T2-A"]
+    assert info["tiers"]["T3"] == []
+    assert set(info["tiers"]["LOW"]) == {"LOW-M2", "LOW-M2U1", "LOW-C3M1", "LOW-C1U1", "LOW-C0"}
     assert info["tiers"]["REJECTED"] == ["REJ-1"]
-    assert [h["candidate_id"] for h in info["t3_highlights"]] == ["T3-OK"]
-    # LLM refine only receives clean T1 + T2 items (3 candidates), never LOW
-    assert sent_codes == [3]
 
-    # Notable sync sorts T1 -> T2 -> T3 -> LOW -> REJECTED and badges LOW
+    # Notable sync sorts T1 -> T2 (highlight first) -> LOW -> REJECTED and uses unified 3-tier badges
     result_payload = {
         "recommendations": list(reversed(recs)),
         "rejected_candidates": rejected,
@@ -640,30 +624,32 @@ def test_low_tier_and_t3_threshold_hardening(tmp_path: Path):
         result_payload,
     )
     conclusions = [r["推荐结论"] for r in rows]
-    assert conclusions[0] == "🏆 第一梯队·优先推荐"
-    assert conclusions[2] == "👍 第二梯队·达标备选"
-    assert conclusions[3] == "💡 特例潜力"
-    assert conclusions[4:9] == ["📎 低匹配"] * 5
-    assert conclusions[-1] == "❌ 硬门槛未通过"
+    assert conclusions[0:2] == ["🏆 优先推荐", "🏆 优先推荐"]
+    assert conclusions[2:4] == ["👍 备选人选", "👍 备选人选"]
+    assert rows[2]["候选人姓名"] == "特例合格"
+    assert conclusions[4:9] == ["❌ 暂不推荐"] * 5
+    assert conclusions[-1] == "❌ 暂不推荐"
+    rows_by_name = {r["候选人姓名"]: r for r in rows}
+    assert "多项核心要求不符" in rows_by_name["两项不符"]["未通过原因"]
 
-    # Renderer shows 低匹配 only when LOW > 0
+    # Renderer merges LOW + REJECTED into 暂不推荐 and hides when 0
     summary_with_low = {
         "evaluated_count": 10,
         "reject_count": 1,
         "tier_mode": "deterministic_v1",
         "tier_counts": info["tier_counts"],
-        "t3_highlights": info["t3_highlights"],
     }
     overview_with_low = render_screening_overview("测试岗", summary_with_low)
-    assert "**低匹配 5 人**" in overview_with_low
-    assert "低匹配 5 人" in _tier_map_block(summary_with_low, "T1")
+    assert "**暂不推荐 6 人**" in overview_with_low
+    assert "暂不推荐 6 人" in _tier_map_block(summary_with_low, "T1")
 
     summary_no_low = {
         **summary_with_low,
-        "tier_counts": {**info["tier_counts"], "LOW": 0},
+        "reject_count": 0,
+        "tier_counts": {**info["tier_counts"], "LOW": 0, "REJECTED": 0},
     }
-    assert "低匹配" not in render_screening_overview("测试岗", summary_no_low)
-    assert "低匹配" not in _tier_map_block(summary_no_low, "T1")
+    assert "暂不推荐" not in render_screening_overview("测试岗", summary_no_low)
+    assert "暂不推荐" not in _tier_map_block(summary_no_low, "T1")
 
     # Only-LOW ranking transitions cleanly to WAITING_HR_SOURCING instead of recommending LOW
     repo = HiringRequestRepository(tmp_path / "low_only.sqlite3")
@@ -679,7 +665,7 @@ def test_low_tier_and_t3_threshold_hardening(tmp_path: Path):
 
 
 def test_overview_tier_guidance_with_and_without_hard_filters():
-    # With hard filters
+    # With hard filters (3 unified tiers)
     summary_hard = {
         "evaluated_count": 12,
         "reject_count": 0,
@@ -688,12 +674,12 @@ def test_overview_tier_guidance_with_and_without_hard_filters():
         "hard_filter_names": ["本科及以上", "医学相关专业"],
     }
     ov_hard = render_screening_overview("感染学科方向产品经理", summary_hard)
-    assert "先过硬门槛（本科及以上、医学相关专业），再按核心要求匹配度分档：" in ov_hard
-    assert "· 🏆 **优先推荐 4 人**：硬门槛全过，核心要求命中最高" in ov_hard
-    assert "· 👍 **达标备选 5 人**：硬门槛全过，无硬伤，可备选" in ov_hard
-    assert "· 💡 **特例潜力 2 人**：核心能力强，但有 1 项差距或待核实" in ov_hard
-    assert "· 📎 **低匹配 1 人**：命中较少或多项不符（完整名单见多维表）" in ov_hard
-    assert "未通过" not in ov_hard
+    assert "先过硬门槛（本科及以上、医学相关专业），再按核心要求命中率分 3 档：" in ov_hard
+    assert "· 🏆 **优先推荐 4 人**：硬门槛全过，核心要求命中 ≥ 60%" in ov_hard
+    assert "· 👍 **备选人选 7 人**：基本符合，或核心不错仅 1 处待核实" in ov_hard
+    assert "· ❌ **暂不推荐 1 人**：硬门槛未过或匹配度低（名单见多维表）" in ov_hard
+    assert "特例潜力" not in ov_hard
+    assert "低匹配" not in ov_hard
 
     # Without hard filters (empty list preserved)
     summary_no_hard = {
@@ -704,10 +690,9 @@ def test_overview_tier_guidance_with_and_without_hard_filters():
         "hard_filter_names": [],
     }
     ov_no_hard = render_screening_overview("HRSSC专员", summary_no_hard)
-    assert "本岗无硬门槛，按岗位核心要求匹配度分档：" in ov_no_hard
+    assert "本岗无硬门槛，按核心要求命中率分 3 档：" in ov_no_hard
     assert "硬门槛全过" not in ov_no_hard
-    assert "特例潜力" not in ov_no_hard
-    assert "低匹配" not in ov_no_hard
+    assert "暂不推荐" not in ov_no_hard
 
     # Card link uses 查看个人简历
     md = render_candidate_batch(

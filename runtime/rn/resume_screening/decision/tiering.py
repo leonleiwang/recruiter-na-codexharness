@@ -17,20 +17,20 @@ from typing import Any
 
 TIER_MODE = "deterministic_v1"
 HYBRID_TIER_MODE = "hybrid_v1"
-TIER_ORDER = ("T1", "T2", "T3")
+TIER_ORDER = ("T1", "T2")
 TIER_LABELS: dict[str, str] = {
-    "T1": "第一梯队（优先推荐）",
-    "T2": "第二梯队（达标备选）",
-    "T3": "特例潜力",
-    "LOW": "低匹配备选",
-    "REJECTED": "硬门槛未通过",
+    "T1": "优先推荐",
+    "T2": "备选人选",
+    "T3": "备选人选",
+    "LOW": "暂不推荐",
+    "REJECTED": "暂不推荐",
 }
 TIER_BADGES: dict[str, str] = {
-    "T1": "🏆 第一梯队·优先推荐",
-    "T2": "👍 第二梯队·达标备选",
-    "T3": "💡 特例潜力",
-    "LOW": "📎 低匹配",
-    "REJECTED": "❌ 硬门槛未通过",
+    "T1": "🏆 优先推荐",
+    "T2": "👍 备选人选",
+    "T3": "👍 备选人选",
+    "LOW": "❌ 暂不推荐",
+    "REJECTED": "❌ 暂不推荐",
 }
 _COUNTED_DIMENSIONS = {"capability", "experience"}
 
@@ -360,60 +360,43 @@ def assign_candidate_tiers(
     position_title: str = "",
     llm_refine: bool | None = None,
 ) -> dict[str, Any]:
-    """Assign T1/T2/T3/LOW/REJECTED tiers with optional bounded LLM ±1 refinement."""
+    """Assign deterministic 3-tier buckets (T1 优先推荐 / T2 备选人选 / LOW+REJECTED 暂不推荐)."""
     pure_must_total = _estimate_total_must(recommendations, policy_snapshot)
     max_applicable = max((int(c.get("applicable_tag_count") or 0) for c in recommendations), default=0)
     use_all_tags = pure_must_total <= 2 and max_applicable >= 4
     score_of = _tag_score if use_all_tags else _core_score
     effective_total = max_applicable if use_all_tags else pure_must_total
-    min_abs = max(1, math.ceil(effective_total * 0.5)) if effective_total > 0 else 1
-    t3_min_core = max(1, min_abs - 1)
+    t1_threshold = max(1, math.ceil(effective_total * 0.6)) if effective_total > 0 else 0
+    t2_special_min = max(1, math.ceil(effective_total * 0.4)) if effective_total > 0 else 1
 
-    t3_candidates: list[dict[str, Any]] = []
-    clean_candidates: list[dict[str, Any]] = []
+    t1_items: list[dict[str, Any]] = []
+    t2_special_items: list[dict[str, Any]] = []
+    t2_regular_items: list[dict[str, Any]] = []
     low_candidates: list[dict[str, Any]] = []
     for item in recommendations:
         score = score_of(item)
         mismatch = int(item.get("confirmed_must_mismatch_count") or 0)
         unconf_hard = int(item.get("unconfirmed_hard_filter_count") or 0)
-        if score >= t3_min_core and mismatch <= 1 and (mismatch == 1 or unconf_hard >= 1):
-            _annotate(item, "T3", highlight=_t3_highlight(item))
-            t3_candidates.append(item)
-        elif mismatch == 0 and unconf_hard == 0 and (score >= 1 or effective_total == 0):
-            clean_candidates.append(item)
+        if mismatch == 0 and unconf_hard == 0 and (score >= t1_threshold or effective_total == 0):
+            _annotate(item, "T1")
+            t1_items.append(item)
+        elif score >= t2_special_min and mismatch <= 1 and (mismatch == 1 or unconf_hard >= 1):
+            _annotate(item, "T2", highlight=_t3_highlight(item))
+            t2_special_items.append(item)
+        elif mismatch == 0 and unconf_hard == 0 and score >= 1:
+            _annotate(item, "T2")
+            t2_regular_items.append(item)
         else:
             _annotate(item, "LOW")
             low_candidates.append(item)
 
-    scores = sorted((score_of(c) for c in clean_candidates), reverse=True)
-    if len(scores) >= 2 and (scores[0] - scores[1]) >= 2:
-        anchor = scores[1]
-    else:
-        anchor = scores[0] if scores else 0
-    t1_threshold = max(min_abs, anchor - 1) if anchor > 0 else min_abs
-
-    t1_items: list[dict[str, Any]] = []
-    t2_items: list[dict[str, Any]] = []
-    for item in clean_candidates:
-        score = score_of(item)
-        pref_count = len(item.get("preference_signals") or [])
-        if use_all_tags:
-            qualifies_t1 = score >= t1_threshold and score >= 1
-        else:
-            qualifies_t1 = (score >= t1_threshold and score >= 1) or (
-                score >= max(1, t1_threshold - 1) and pref_count >= 2
-            )
-        if qualifies_t1:
-            _annotate(item, "T1")
-            t1_items.append(item)
-        else:
-            _annotate(item, "T2")
-            t2_items.append(item)
+    t2_items = [*t2_special_items, *t2_regular_items]
 
     for item in rejected_candidates:
         _annotate(item, "REJECTED")
 
-    use_llm = (os.environ.get("RECRUITER_TIER_LLM_REFINE", "1").strip() != "0") if llm_refine is None else bool(llm_refine)
+    # Default off for deterministic white-box 3-tier classification; explicit llm_refine=True still works.
+    use_llm = bool(llm_refine) if llm_refine is not None else False
     tier_mode = TIER_MODE
     llm_refine_meta: dict[str, Any] = {"status": "disabled", "sent": 0, "applied": 0}
     if use_llm and model is not None:
@@ -433,42 +416,40 @@ def assign_candidate_tiers(
             llm_refine_meta = {"status": "skipped_trigger", "sent": 0, "applied": 0}
 
     t1_ids = [str(item.get("candidate_id") or "") for item in recommendations if item.get("final_tier") == "T1"]
-    t2_ids = [str(item.get("candidate_id") or "") for item in recommendations if item.get("final_tier") == "T2"]
-    t3_ids = [str(item.get("candidate_id") or "") for item in recommendations if item.get("final_tier") == "T3"]
+    t2_special_ids = [
+        str(item.get("candidate_id") or "")
+        for item in recommendations
+        if item.get("final_tier") == "T2" and str(item.get("tier_highlight") or "").strip()
+    ]
+    t2_regular_ids = [
+        str(item.get("candidate_id") or "")
+        for item in recommendations
+        if item.get("final_tier") == "T2" and not str(item.get("tier_highlight") or "").strip()
+    ]
+    t2_ids = [*t2_special_ids, *t2_regular_ids]
     low_ids = [str(item.get("candidate_id") or "") for item in recommendations if item.get("final_tier") == "LOW"]
     rejected_ids = [str(item.get("candidate_id") or "") for item in rejected_candidates]
-
-    t3_highlights = [
-        {
-            "candidate_id": str(item.get("candidate_id") or ""),
-            "name": str(item.get("name") or item.get("candidate_id") or "候选人"),
-            "highlight": str(item.get("tier_highlight") or ""),
-        }
-        for item in t3_candidates
-    ]
 
     return {
         "tier_mode": tier_mode,
         "tiers": {
             "T1": t1_ids,
             "T2": t2_ids,
-            "T3": t3_ids,
+            "T3": [],
             "LOW": low_ids,
             "REJECTED": rejected_ids,
         },
         "tier_counts": {
             "T1": len(t1_ids),
             "T2": len(t2_ids),
-            "T3": len(t3_ids),
+            "T3": 0,
             "LOW": len(low_ids),
             "REJECTED": len(rejected_ids),
         },
-        "t3_highlights": t3_highlights,
+        "t3_highlights": [],
         "tier_meta": {
-            "anchor": anchor,
-            "min_abs": min_abs,
             "t1_threshold": t1_threshold,
-            "t3_min_core": t3_min_core,
+            "t2_special_min": t2_special_min,
             "total_must": effective_total,
             "pure_must_total": pure_must_total,
             "score_basis": "all_tags" if use_all_tags else "core_must",

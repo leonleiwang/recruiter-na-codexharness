@@ -241,32 +241,26 @@ def render_screening_overview(
             hard_known = False
 
         if resolved_hard:
-            basis_line = f"先过硬门槛（{'、'.join(resolved_hard)}），再按核心要求匹配度分档："
+            basis_line = f"先过硬门槛（{'、'.join(resolved_hard)}），再按核心要求命中率分 3 档："
         elif hard_known:
-            basis_line = "本岗无硬门槛，按岗位核心要求匹配度分档："
+            basis_line = "本岗无硬门槛，按核心要求命中率分 3 档："
         else:
-            basis_line = "按岗位硬门槛与核心要求匹配度分档："
+            basis_line = "按岗位硬门槛与核心要求命中率分 3 档："
 
         has_hard = bool(resolved_hard) or not hard_known
         tier_lines: list[str] = []
         t1 = int(tier_counts.get("T1") or 0)
         if t1 > 0:
-            desc = "硬门槛全过，核心要求命中最高" if has_hard else "核心要求命中最高，匹配度突出"
+            desc = "硬门槛全过，核心要求命中 ≥ 60%" if has_hard else "无硬伤，核心要求命中 ≥ 60%"
             tier_lines.append(f"· 🏆 **优先推荐 {t1} 人**：{desc}")
-        t2 = int(tier_counts.get("T2") or 0)
+        t2 = int(tier_counts.get("T2") or 0) + int(tier_counts.get("T3") or 0)
         if t2 > 0:
-            desc = "硬门槛全过，无硬伤，可备选" if has_hard else "无硬伤，核心要求部分命中，可备选"
-            tier_lines.append(f"· 👍 **达标备选 {t2} 人**：{desc}")
-        t3 = int(tier_counts.get("T3") or 0)
-        if t3 > 0:
-            desc = "核心能力强，但有 1 项差距或待核实" if has_hard else "核心能力强，但有 1 项要求有差距"
-            tier_lines.append(f"· 💡 **特例潜力 {t3} 人**：{desc}")
-        low = int(tier_counts.get("LOW") or 0)
-        if low > 0:
-            tier_lines.append(f"· 📎 **低匹配 {low} 人**：命中较少或多项不符（完整名单见多维表）")
-        rej_count = int(tier_counts.get("REJECTED", rejected) or 0)
-        if rej_count > 0:
-            tier_lines.append(f"· ❌ **未通过 {rej_count} 人**：明确不满足硬门槛")
+            desc = "基本符合，或核心不错仅 1 处待核实" if has_hard else "无硬伤，或核心不错仅 1 处待核实"
+            tier_lines.append(f"· 👍 **备选人选 {t2} 人**：{desc}")
+        not_rec = int(tier_counts.get("LOW") or 0) + int(tier_counts.get("REJECTED", rejected) or 0)
+        if not_rec > 0:
+            desc = "硬门槛未过或匹配度低（名单见多维表）" if has_hard else "多项要求不符或匹配度低（名单见多维表）"
+            tier_lines.append(f"· ❌ **暂不推荐 {not_rec} 人**：{desc}")
         if failed > 0:
             tier_lines.append(f"· ⏳ **待重试 {failed} 人**：技术评估未完成，可回复重试")
 
@@ -296,31 +290,18 @@ def _tier_map_block(summary: dict[str, Any], current_tier: str, *, include_map: 
         return ""
     lines: list[str] = []
     if include_map:
+        t1 = int(tier_counts.get("T1") or 0)
+        t2 = int(tier_counts.get("T2") or 0) + int(tier_counts.get("T3") or 0)
+        not_rec = int(tier_counts.get("LOW") or 0) + int(tier_counts.get("REJECTED") or 0)
         segments: list[str] = []
-        for key, label in (
-            ("T1", "优先推荐"),
-            ("T2", "达标备选"),
-            ("T3", "特例潜力"),
-            ("LOW", "低匹配"),
-            ("REJECTED", "未通过"),
-        ):
-            count = int(tier_counts.get(key) or 0)
-            if count > 0:
-                segments.append(f"{label} {count} 人")
+        if t1 > 0:
+            segments.append(f"优先推荐 {t1} 人")
+        if t2 > 0:
+            segments.append(f"备选人选 {t2} 人")
+        if not_rec > 0:
+            segments.append(f"暂不推荐 {not_rec} 人")
         if segments:
             lines.append("**📊 全局梯队地图**：" + "｜".join(segments))
-    highlights = summary.get("t3_highlights") or []
-    if highlights and current_tier != "T3":
-        entries = []
-        for h in highlights[:5]:
-            if not isinstance(h, dict):
-                continue
-            nm = clean_display_text(h.get("name") or "")
-            hl = clean_display_text(h.get("highlight") or "")
-            if nm:
-                entries.append(f"{nm}（{hl}）" if hl else nm)
-        if entries:
-            lines.append("**💡 特例潜力直达**：" + "；".join(entries))
     return "\n".join(lines)
 
 
@@ -423,8 +404,8 @@ def render_candidate_batch(
         else ""
     )
 
-    tier_labels = {"T1": "优先推荐", "T2": "达标备选", "T3": "特例潜力"}
-    tier_emojis = {"T1": "🏆", "T2": "👍", "T3": "💡"}
+    tier_labels = {"T1": "优先推荐", "T2": "备选人选", "T3": "备选人选"}
+    tier_emojis = {"T1": "🏆", "T2": "👍", "T3": "👍"}
     numerals = "①②③④⑤⑥⑦⑧⑨⑩"
 
     if not batch and pending:
@@ -439,7 +420,7 @@ def render_candidate_batch(
             map_block = _tier_map_block(summary, cur_tier)
             if map_block:
                 empty_lines.append(map_block)
-            empty_lines.append("可回复「看优先推荐」「看达标备选」「看特例潜力」或「换一批」查看其他梯队。")
+            empty_lines.append("可回复「看优先推荐」「看备选人选」或「换一批」查看其他梯队。")
             blocks.append("\n\n".join(empty_lines))
             return "\n\n".join(blocks)
         blocks.append(
@@ -464,7 +445,7 @@ def render_candidate_batch(
         if active_tier_view:
             mark = numerals[idx - 1] if idx <= len(numerals) else f"{idx}."
             item_tier = str(item.get("final_tier") or active_tier_view.get("tier") or "")
-            badge_map = {"T1": "🏆 优先推荐", "T2": "👍 达标备选", "T3": "💡 特例潜力", "LOW": "📎 低匹配"}
+            badge_map = {"T1": "🏆 优先推荐", "T2": "👍 备选人选", "T3": "👍 备选人选", "LOW": "❌ 暂不推荐"}
             badge = badge_map.get(item_tier, "⚠️ 待核实推荐" if item.get("readiness") == "needs_verification" else "✅ 直接推荐")
             lines.append(f"**{mark} {display_candidate_name(item)}**｜{badge}")
         else:
@@ -491,10 +472,9 @@ def render_candidate_batch(
         if hard_line:
             lines.append(clean_display_text(hard_line))
         if active_tier_view:
-            item_tier = str(item.get("final_tier") or active_tier_view.get("tier") or "").upper()
             hl = clean_display_text(item.get("tier_highlight") or "")
-            if item_tier == "T3" and hl:
-                lines.append(f"**待关注：** {hl}")
+            if hl:
+                lines.append(f"**💡 待核实：** {hl}")
         lines.append(_build_inline_pass_reason(item, short_labels, max_items=4))
         link = (download_links or {}).get(str(item.get("candidate_id") or ""))
         lines.append(f"[查看个人简历]({link})" if link else "个人简历暂不可查看，请联系 HR")
@@ -505,7 +485,7 @@ def render_candidate_batch(
         if map_block:
             lines.extend(["", "---", "", map_block])
         hints = [
-            "回复「选第1个」拿简历、「看第1个详情」看完整分析与面试重点、「换一批」或「看达标备选/特例潜力」切梯队。"
+            "回复「选第1个」拿简历、「看第1个详情」看完整分析与面试重点、「换一批」或「看备选人选」切梯队。"
         ]
     else:
         hints = [

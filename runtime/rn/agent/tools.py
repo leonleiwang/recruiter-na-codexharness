@@ -226,7 +226,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "get_tier_candidates",
-            "description": "按指定梯队查看候选人（T1=第一梯队/优先推荐，T2=第二梯队/达标备选，T3=特例潜力）。",
+            "description": "按指定梯队查看候选人（T1=优先推荐，T2=备选人选）。",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -1214,25 +1214,17 @@ class RecruiterToolKit:
             tier_mode = str(notable_result.get("tier_mode") or "").strip()
             if tier_mode:
                 t1_count = sum(1 for r in merged_ranking if str(r.get("final_tier") or "T2").upper() == "T1")
-                t2_count = sum(1 for r in merged_ranking if str(r.get("final_tier") or "T2").upper() == "T2")
-                t3_items = [r for r in merged_ranking if str(r.get("final_tier") or "").upper() == "T3"]
+                t2_count = sum(1 for r in merged_ranking if str(r.get("final_tier") or "T2").upper() in {"T2", "T3"})
                 low_count = sum(1 for r in merged_ranking if str(r.get("final_tier") or "T2").upper() == "LOW")
                 summary["tier_mode"] = tier_mode
                 summary["tier_counts"] = {
                     "T1": t1_count,
                     "T2": t2_count,
-                    "T3": len(t3_items),
+                    "T3": 0,
                     "LOW": low_count,
                     "REJECTED": reject_count,
                 }
-                summary["t3_highlights"] = [
-                    {
-                        "candidate_id": str(item.get("candidate_id") or ""),
-                        "name": str(item.get("name") or item.get("candidate_id") or "候选人"),
-                        "highlight": str(item.get("tier_highlight") or ""),
-                    }
-                    for item in t3_items
-                ]
+                summary["t3_highlights"] = []
                 summary["tier_meta"] = notable_result.get("tier_meta") or {}
             if isinstance(notable_result.get("short_labels"), dict) and notable_result["short_labels"]:
                 summary["short_labels"] = dict(notable_result["short_labels"])
@@ -1328,8 +1320,10 @@ class RecruiterToolKit:
         if request["status"] == "CANCELLED":
             return {"error": "REQUEST_CANCELLED"}
         target = str(tier or "").strip().upper()
-        if target not in {"T1", "T2", "T3"}:
-            return {"error": "INVALID_TIER", "message": "梯队参数仅支持 T1、T2、T3。"}
+        if target == "T3":
+            target = "T2"
+        if target not in {"T1", "T2"}:
+            return {"error": "INVALID_TIER", "message": "梯队参数仅支持 T1、T2。"}
         req_id = str(request["request_id"])
         batch, tier_view = self.requests.next_tier_batch(
             owner, req_id, target_tier=target, expected_revision=request["request"].get("screening_revision", 0)

@@ -591,7 +591,7 @@ class HiringRequestRepository:
         if not tier_mode:
             return self.next_batch(owner_staff_id, request_id, 3, expected_revision=expected_revision), {}
 
-        tier_order = ("T1", "T2", "T3")
+        tier_order = ("T1", "T2")
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             current = self._locked_request(conn, owner_staff_id, request_id)
@@ -606,6 +606,8 @@ class HiringRequestRepository:
             buckets: dict[str, list[dict[str, Any]]] = {t: [] for t in tier_order}
             for item in ranking:
                 t = str(item.get("final_tier") or "T2").upper()
+                if t == "T3":
+                    t = "T2"
                 if t not in buckets:
                     continue
                 buckets[t].append(item)
@@ -613,6 +615,8 @@ class HiringRequestRepository:
             chosen_tier: str | None = None
             revisit = False
             req_tier = str(target_tier or "").strip().upper()
+            if req_tier == "T3":
+                req_tier = "T2"
             if req_tier in buckets:
                 chosen_tier = req_tier
                 unseen_in_tier = [x for x in buckets[req_tier] if str(x.get("candidate_id") or "") not in seen]

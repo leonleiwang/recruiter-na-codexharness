@@ -807,7 +807,7 @@ def test_screening_notable_writer_creates_sheet_and_writes_all_candidates() -> N
     link_field = next(f for f in state["fields"]["S_SCR"] if f["name"] == RESUME_LINK_COLUMN)
     assert link_field["type"] == "url"
     assert [r["推荐顺序"] for r in state["records"]] == ["1", "2", "未通过-1"]
-    assert [r["推荐结论"] for r in state["records"]] == ["✅ 直接推荐", "⚠️ 待核实推荐", "❌ 硬门槛未通过"]
+    assert [r["推荐结论"] for r in state["records"]] == ["✅ 直接推荐", "⚠️ 待核实推荐", "❌ 暂不推荐"]
     assert "本科及以上 ✅" in state["records"][0]["硬门槛情况"]
     assert "样例大学 本科" in state["records"][0]["硬门槛简历引文"]
     assert "本科及以上 ⚠️（待核实）" in state["records"][1]["硬门槛情况"]

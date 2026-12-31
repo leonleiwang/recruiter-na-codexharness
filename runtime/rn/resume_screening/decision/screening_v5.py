@@ -889,24 +889,30 @@ class HiringDecisionScreeningService:
                 "summary": item.get("candidate_summary") or {},
             })
 
-        tier_llm_enabled = os.environ.get("RECRUITER_TIER_LLM_REFINE", "1").strip() != "0"
         tier_model = None
-        if tier_llm_enabled:
-            try:
-                tier_model = self._get_policy_model()
-            except Exception:
-                tier_model = None
+        try:
+            tier_model = self._get_policy_model()
+        except Exception:
+            tier_model = None
         tier_info = assign_candidate_tiers(
             recommendations,
             rejected_candidates,
             policy_snapshot=policy_snapshot,
             model=tier_model,
             position_title=str(request.get("position_title") or ""),
-            llm_refine=tier_llm_enabled,
+            llm_refine=False,
         )
-        _tier_rank = {"T1": 0, "T2": 1, "T3": 2, "LOW": 3}
+        _tier_rank = {"T1": 0, "T2": 1, "T3": 1, "LOW": 2}
         recommendations.sort(
-            key=lambda item: _tier_rank.get(str(item.get("final_tier") or "T2").upper(), 4)
+            key=lambda item: (
+                _tier_rank.get(str(item.get("final_tier") or "T2").upper(), 3),
+                0
+                if (
+                    str(item.get("final_tier") or "").upper() in {"T2", "T3"}
+                    and str(item.get("tier_highlight") or "").strip()
+                )
+                else 1,
+            )
         )
         for idx, item in enumerate(recommendations, 1):
             item["recommendation_order"] = idx

@@ -120,6 +120,19 @@ def _format_fail_reasons(item: dict[str, Any]) -> str:
     return _clip_cell("\n".join(lines))
 
 
+def _format_low_match_reason(item: dict[str, Any]) -> str:
+    mismatch = int(item.get("confirmed_must_mismatch_count") or 0)
+    unconf_hard = int(item.get("unconfirmed_hard_filter_count") or 0)
+    matched = int(item.get("matched_tag_count") or 0)
+    applicable = int(item.get("applicable_tag_count") or 0)
+    ratio = f"（{matched}/{applicable}）" if applicable > 0 else ""
+    if mismatch >= 2:
+        return f"多项核心要求不符（{mismatch}项）"
+    if unconf_hard >= 1 or mismatch == 1:
+        return f"存在要求差距/待核实且核心匹配偏低{ratio}"
+    return f"核心要求匹配度偏低{ratio}"
+
+
 def _format_tag_overview(item: dict[str, Any]) -> str:
     applicable = int(item.get("applicable_tag_count") or 0)
     if applicable <= 0:
@@ -280,7 +293,15 @@ def _build_record_fields(
     position_title = clean_display_text(request.get("position_title") or "")
     owner = str(request.get("owner_staff_id") or "")
     resume_id = str(item.get("resume_id") or "")
-    fail_text = _format_fail_reasons(item) if rejected else ""
+    fail_text = (
+        _format_fail_reasons(item)
+        if rejected
+        else (
+            _format_low_match_reason(item)
+            if str(item.get("final_tier") or "").upper() == "LOW"
+            else ""
+        )
+    )
     interview_lines = _merge_interview_focus(
         item.get("needs_verification") or [],
         item.get("interview_focus") or [],
@@ -341,9 +362,17 @@ def build_screening_result_records(
         if isinstance(item, dict)
     )
     if has_tiers:
-        _tier_rank = {"T1": 0, "T2": 1, "T3": 2, "LOW": 3}
+        _tier_rank = {"T1": 0, "T2": 1, "T3": 1, "LOW": 2}
         recs.sort(
-            key=lambda item: _tier_rank.get(str((item or {}).get("final_tier") or "T2").strip().upper(), 4)
+            key=lambda item: (
+                _tier_rank.get(str((item or {}).get("final_tier") or "T2").strip().upper(), 3),
+                0
+                if (
+                    str((item or {}).get("final_tier") or "").strip().upper() in {"T2", "T3"}
+                    and str((item or {}).get("tier_highlight") or "").strip()
+                )
+                else 1,
+            )
         )
     records: list[dict[str, Any]] = []
     for idx, item in enumerate(recs, 1):
@@ -373,7 +402,7 @@ def build_screening_result_records(
                 request=request,
                 item=item,
                 order_label=f"未通过-{idx}",
-                conclusion="❌ 硬门槛未通过",
+                conclusion="❌ 暂不推荐",
                 screened_at=ts,
                 criterion_columns=criterion_columns,
                 criterion_column_map=criterion_column_map,
