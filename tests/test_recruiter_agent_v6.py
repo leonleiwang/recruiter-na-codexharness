@@ -273,7 +273,7 @@ def test_confirm_then_screen_and_canonical_card_preserved(tmp_path: Path):
     assert "直接推荐 **2** 人" in r2["message"]
     assert "待核实推荐 **2** 人" in r2["message"]
     assert "硬门槛未通过 **1** 人" in r2["message"]
-    assert "[下载个人简历](https://dl.example.test/" in r2["message"]
+    assert "[查看个人简历](https://dl.example.test/" in r2["message"]
     assert len(memory.recent_turns("dingtalk:alice", "conv-1", limit=10)) == 4
 
 
@@ -964,7 +964,7 @@ def test_get_current_batch_preserves_screening_overview_in_same_turn(tmp_path: P
     assert "直接推荐 **2** 人" in res["message"]
     assert "待核实推荐 **2** 人" in res["message"]
     assert "硬门槛未通过 **1** 人" in res["message"]
-    assert "[下载个人简历](https://dl.example.test/" in res["message"]
+    assert "[查看个人简历](https://dl.example.test/" in res["message"]
 
 
 def test_renderer_three_state_overview_and_merged_interview_focus():
@@ -1222,13 +1222,33 @@ def test_label_condenser_llm_cache_and_rule_fallback():
                 ]
             }
 
-    names = ["用于测试模型凝练缓存的较长招聘评估判据条目甲", "用于测试模型超长回退规则的较长招聘评估判据条目乙"]
-    first = condense_criterion_labels(names, model=_FakeModel(), max_len=10)
-    second = condense_criterion_labels(names, model=_FakeModel(), max_len=10)
+    names = ["用于测试模型凝练缓存的较长招聘评估判据条目甲", "用于测试模型超长回退规则的较长招聘评估判据条目乙", "用于测试十一字完整短语不截断的判据条目丙"]
+
+    class _FakeModel2:
+        def generate(self, task, payload, schema, timeout_seconds=12.0):
+            calls["count"] += 1
+            return {
+                "items": [
+                    {"original": payload["criteria"][0], "short": "唯一短标签示例"},
+                    {"original": payload["criteria"][1], "short": "这是一个超过十二个字符长度的异常输出标签"},
+                    {"original": payload["criteria"][2], "short": "临床需求调研落地方案"},
+                ]
+            }
+
+    calls["count"] = 0
+    first = condense_criterion_labels(names, model=_FakeModel2(), max_len=10)
+    second = condense_criterion_labels(names, model=_FakeModel2(), max_len=10)
     assert calls["count"] == 1
     assert first == second
     assert first[names[0]] == "唯一短标签示例"
     assert len(first[names[1]]) <= 10
+    assert first[names[2]] == "临床需求调研落地方案"
+
+    from rn.agent.renderer import _clip_quote
+
+    assert _clip_quote("- 工作内容：负责云南省临检体外诊断产品推广", max_len=15) == "负责云南省临检体外诊断产品推广"
+    assert _clip_quote("工作：操盘云贵核心疾病线", max_len=15) == "操盘云贵核心疾病线"
+    assert _clip_quote("15个病种和4家医院的慢病管理", max_len=15) == "15个病种和4家医院的慢病管理"
 
     # All-short input skips LLM completely.
     short_names = ["短标签A", "短标签B"]

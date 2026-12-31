@@ -333,7 +333,7 @@ class RecruiterAgentWorkflow:
         text = str(model_content or "").strip()
         if canonical:
             # Always preserve deterministic signed download links and exact tier counts.
-            if "[下载个人简历](" in canonical and "[下载个人简历](" not in text:
+            if "[查看个人简历](" in canonical and "[查看个人简历](" not in text:
                 return canonical
             if canonical in text:
                 return text

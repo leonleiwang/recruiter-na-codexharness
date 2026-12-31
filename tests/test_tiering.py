@@ -192,8 +192,8 @@ def test_renderer_tier_explanation_compact_and_notable_badges():
         "t3_highlights": [{"candidate_id": "T3-1", "name": "陈成", "highlight": "经验不足，核心能力匹配"}],
     }
     overview = render_screening_overview("医学经理", summary)
-    assert "优先推荐 **5** 人" in overview
-    assert "特例潜力 **1** 人" in overview
+    assert "**优先推荐 5 人**" in overview
+    assert "**特例潜力 1 人**" in overview
     assert "不再强排名次" not in overview
     assert "低匹配" not in overview
 
@@ -655,7 +655,7 @@ def test_low_tier_and_t3_threshold_hardening(tmp_path: Path):
         "t3_highlights": info["t3_highlights"],
     }
     overview_with_low = render_screening_overview("测试岗", summary_with_low)
-    assert "低匹配 **5** 人" in overview_with_low
+    assert "**低匹配 5 人**" in overview_with_low
     assert "低匹配 5 人" in _tier_map_block(summary_with_low, "T1")
 
     summary_no_low = {
@@ -676,6 +676,49 @@ def test_low_tier_and_t3_threshold_hardening(tmp_path: Path):
     assert batch == []
     assert tier_view["tier"] == "DONE"
     assert repo.get_for_owner(owner, rid)["status"] == "WAITING_HR_SOURCING"
+
+
+def test_overview_tier_guidance_with_and_without_hard_filters():
+    # With hard filters
+    summary_hard = {
+        "evaluated_count": 12,
+        "reject_count": 0,
+        "tier_mode": "deterministic_v1",
+        "tier_counts": {"T1": 4, "T2": 5, "T3": 2, "LOW": 1, "REJECTED": 0},
+        "hard_filter_names": ["本科及以上", "医学相关专业"],
+    }
+    ov_hard = render_screening_overview("感染学科方向产品经理", summary_hard)
+    assert "先过硬门槛（本科及以上、医学相关专业），再按核心要求匹配度分档：" in ov_hard
+    assert "· 🏆 **优先推荐 4 人**：硬门槛全过，核心要求命中最高" in ov_hard
+    assert "· 👍 **达标备选 5 人**：硬门槛全过，无硬伤，可备选" in ov_hard
+    assert "· 💡 **特例潜力 2 人**：核心能力强，但有 1 项差距或待核实" in ov_hard
+    assert "· 📎 **低匹配 1 人**：命中较少或多项不符（完整名单见多维表）" in ov_hard
+    assert "未通过" not in ov_hard
+
+    # Without hard filters (empty list preserved)
+    summary_no_hard = {
+        "evaluated_count": 14,
+        "reject_count": 0,
+        "tier_mode": "deterministic_v1",
+        "tier_counts": {"T1": 7, "T2": 7, "T3": 0, "LOW": 0, "REJECTED": 0},
+        "hard_filter_names": [],
+    }
+    ov_no_hard = render_screening_overview("HRSSC专员", summary_no_hard)
+    assert "本岗无硬门槛，按岗位核心要求匹配度分档：" in ov_no_hard
+    assert "硬门槛全过" not in ov_no_hard
+    assert "特例潜力" not in ov_no_hard
+    assert "低匹配" not in ov_no_hard
+
+    # Card link uses 查看个人简历
+    md = render_candidate_batch(
+        {"position_title": "HRSSC专员", "request": {"screening_summary": summary_no_hard}},
+        [{**_cand("C1", "甲", core=5), "final_tier": "T1"}],
+        download_links={"C1": "https://dl.example.test/r1"},
+        include_overview=True,
+        tier_view={"tier_mode": "deterministic_v1", "tier": "T1", "display_mode": "full", "page": 1, "total_pages": 1, "tier_total": 1},
+    )
+    assert "[查看个人简历](https://dl.example.test/r1)" in md
+    assert "[下载个人简历]" not in md
 
 
 def test_sparse_must_role_uses_all_tags_without_double_counting_preferred():

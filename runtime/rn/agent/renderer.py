@@ -130,9 +130,17 @@ def _merge_interview_focus(
     return out
 
 
+_QUOTE_BULLET_PREFIX_RE = re.compile(r"^[\-\*•·●▪▸►]+\s*")
+_QUOTE_LABEL_PREFIX_RE = re.compile(
+    r"^(?:引文|简历|工作内容|工作职责|主要职责|岗位职责|职责|工作|项目内容|项目职责)[：:]\s*"
+)
+
+
 def _clip_quote(text: str, max_len: int = 15) -> str:
     cleaned = clean_display_text(text)
-    cleaned = re.sub(r"^(?:引文|简历)[：:]\s*", "", cleaned).strip()
+    for _ in range(2):
+        cleaned = _QUOTE_BULLET_PREFIX_RE.sub("", cleaned).strip()
+        cleaned = _QUOTE_LABEL_PREFIX_RE.sub("", cleaned).strip()
     if len(cleaned) <= max_len:
         return cleaned
     return cleaned[: max(1, max_len - 1)].rstrip("，；。、,;.：: ") + "…"
@@ -210,32 +218,62 @@ def _build_inline_pass_reason(
     return f"**通过理由（命中 {display_total}/{tag_total}）：** {body}。"
 
 
-def render_screening_overview(position_title: str, summary: dict[str, Any]) -> str:
+def render_screening_overview(
+    position_title: str,
+    summary: dict[str, Any],
+    *,
+    hard_filter_names: list[str] | None = None,
+) -> str:
     evaluated = int(summary.get("evaluated_count") or 0)
     rejected = int(summary.get("reject_count") or 0)
     failed = int(summary.get("technical_failure_count") or 0)
     title = clean_display_text(position_title or "当前岗位")
     tier_counts = summary.get("tier_counts")
     if summary.get("tier_mode") and isinstance(tier_counts, dict):
-        parts: list[str] = []
-        for key, label in (
-            ("T1", "🏆 优先推荐"),
-            ("T2", "👍 达标备选"),
-            ("T3", "💡 特例潜力"),
-            ("LOW", "📎 低匹配"),
-        ):
-            count = int(tier_counts.get(key) or 0)
-            if count > 0:
-                parts.append(f"{label} **{count}** 人")
+        if "hard_filter_names" in summary and isinstance(summary.get("hard_filter_names"), list):
+            resolved_hard = [clean_display_text(x) for x in summary["hard_filter_names"] if clean_display_text(x)]
+            hard_known = True
+        elif hard_filter_names is not None:
+            resolved_hard = [clean_display_text(x) for x in hard_filter_names if clean_display_text(x)]
+            hard_known = True
+        else:
+            resolved_hard = []
+            hard_known = False
+
+        if resolved_hard:
+            basis_line = f"先过硬门槛（{'、'.join(resolved_hard)}），再按核心要求匹配度分档："
+        elif hard_known:
+            basis_line = "本岗无硬门槛，按岗位核心要求匹配度分档："
+        else:
+            basis_line = "按岗位硬门槛与核心要求匹配度分档："
+
+        has_hard = bool(resolved_hard) or not hard_known
+        tier_lines: list[str] = []
+        t1 = int(tier_counts.get("T1") or 0)
+        if t1 > 0:
+            desc = "硬门槛全过，核心要求命中最高" if has_hard else "核心要求命中最高，匹配度突出"
+            tier_lines.append(f"· 🏆 **优先推荐 {t1} 人**：{desc}")
+        t2 = int(tier_counts.get("T2") or 0)
+        if t2 > 0:
+            desc = "硬门槛全过，无硬伤，可备选" if has_hard else "无硬伤，核心要求部分命中，可备选"
+            tier_lines.append(f"· 👍 **达标备选 {t2} 人**：{desc}")
+        t3 = int(tier_counts.get("T3") or 0)
+        if t3 > 0:
+            desc = "核心能力强，但有 1 项差距或待核实" if has_hard else "核心能力强，但有 1 项要求有差距"
+            tier_lines.append(f"· 💡 **特例潜力 {t3} 人**：{desc}")
+        low = int(tier_counts.get("LOW") or 0)
+        if low > 0:
+            tier_lines.append(f"· 📎 **低匹配 {low} 人**：命中较少或多项不符（完整名单见多维表）")
         rej_count = int(tier_counts.get("REJECTED", rejected) or 0)
         if rej_count > 0:
-            parts.append(f"❌ 未通过 **{rej_count}** 人")
+            tier_lines.append(f"· ❌ **未通过 {rej_count} 人**：明确不满足硬门槛")
         if failed > 0:
-            parts.append(f"⏳ 待重试 **{failed}** 人")
-        stat_line = f"共评估 **{evaluated}** 人" + ("：" + "｜".join(parts) if parts else "")
+            tier_lines.append(f"· ⏳ **待重试 {failed} 人**：技术评估未完成，可回复重试")
+
         return "\n".join([
-            f"### 📊 {title}｜本轮筛选总览",
-            stat_line,
+            f"### 📊 {title}｜筛选总览（共 {evaluated} 人）",
+            basis_line,
+            *tier_lines,
         ])
     ready = int(summary.get("ready_count") or 0)
     needs_verify = int(summary.get("needs_verification_count") or 0)
@@ -328,7 +366,7 @@ def _compact_candidate_lines(
         out.append("  " + "｜".join(detail_bits))
 
     link = (download_links or {}).get(str(item.get("candidate_id") or ""))
-    out.append(f"  [下载个人简历]({link})" if link else "  个人简历暂不可下载，请联系 HR")
+    out.append(f"  [查看个人简历]({link})" if link else "  个人简历暂不可查看，请联系 HR")
     return out
 
 
@@ -361,7 +399,22 @@ def render_candidate_batch(
     if retry_notice:
         blocks.append(clean_display_text(retry_notice))
     if include_overview and summary:
-        blocks.append(render_screening_overview(position_title, summary))
+        fallback_hard: list[str] | None = None
+        if "hard_filter_names" not in summary and batch:
+            for cand in batch:
+                h_items = ((cand.get("hard_check_summary") or {}).get("items")) if isinstance(cand, dict) else None
+                if isinstance(h_items, list) and h_items:
+                    extracted: list[str] = []
+                    for entry in h_items:
+                        if not isinstance(entry, dict):
+                            continue
+                        raw_nm = clean_display_text(entry.get("name") or entry.get("label") or "")
+                        if raw_nm:
+                            extracted.append(short_labels.get(raw_nm) or fallback_short_label(raw_nm, max_len=10))
+                    if extracted:
+                        fallback_hard = extracted
+                        break
+        blocks.append(render_screening_overview(position_title, summary, hard_filter_names=fallback_hard))
 
     notice = (
         f"另有 {len(pending)} 位候选人因技术问题尚未完成评估，当前评估尚未结束。"
@@ -444,7 +497,7 @@ def render_candidate_batch(
                 lines.append(f"**待关注：** {hl}")
         lines.append(_build_inline_pass_reason(item, short_labels, max_items=4))
         link = (download_links or {}).get(str(item.get("candidate_id") or ""))
-        lines.append(f"[下载个人简历]({link})" if link else "个人简历暂不可下载，请联系 HR")
+        lines.append(f"[查看个人简历]({link})" if link else "个人简历暂不可查看，请联系 HR")
 
     if active_tier_view:
         cur_tier = str(active_tier_view.get("tier") or "T1").upper()

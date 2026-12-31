@@ -26,7 +26,7 @@ from rn.resume_screening.decision.decision_evidence_evaluator import DecisionEvi
 from rn.resume_screening.decision.evidence_grounding import repair_decision_grounding, validate_decision_grounding
 from rn.resume_screening.decision.job_contract_v3 import normalize_resume_facts
 from rn.resume_screening.decision.policy_decision_adapter import build_document_input_from_resume, decide_from_policy_report
-from rn.resume_screening.decision.label_condenser import condense_criterion_labels
+from rn.resume_screening.decision.label_condenser import condense_criterion_labels, fallback_short_label
 from rn.resume_screening.decision.policy_model_bridge import FallbackStructuredModel
 from rn.resume_screening.decision.policy_registry import PolicyRegistry, PolicyRoute
 from rn.resume_screening.decision.vector_recall import vector_recall
@@ -924,6 +924,18 @@ class HiringDecisionScreeningService:
                 if isinstance(crit, dict) and crit.get("name"):
                     criterion_names.append(str(crit["name"]))
         short_labels = condense_criterion_labels(criterion_names, model=tier_model)
+        hard_filter_names: list[str] = []
+        if isinstance(policy_snapshot, dict):
+            hard_id_set = set(policy_snapshot.get("hard_filter_ids") or [])
+            for crit in (policy_snapshot.get("criteria") or []):
+                if not isinstance(crit, dict):
+                    continue
+                cid = str(crit.get("criterion_id") or "")
+                if cid not in hard_id_set:
+                    continue
+                raw_name = str(crit.get("name") or "").strip()
+                if raw_name:
+                    hard_filter_names.append(short_labels.get(raw_name) or fallback_short_label(raw_name, max_len=10))
 
         screening_elapsed_ms = round((time.perf_counter() - screening_started) * 1000, 3)
         performance = {
@@ -947,6 +959,7 @@ class HiringDecisionScreeningService:
             "failures": failures,
             "performance": performance,
             "short_labels": short_labels,
+            "hard_filter_names": hard_filter_names,
             **tier_info,
         }
         if binding is not None:

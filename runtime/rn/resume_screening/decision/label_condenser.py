@@ -51,10 +51,15 @@ _REDUNDANT_PREFIXES: tuple[str, ...] = (
 _SPLIT_MARKERS: tuple[str, ...] = ("、", "，", "并", "以", "确保", "保障", "支撑")
 
 _CONDENSE_TASK = (
-    "请将以下每条招聘评估判据凝练为 6～10 个中文字的通顺短标签，用于钉钉聊天卡片展示：\n"
+    "请将以下每条招聘评估判据凝练为 6～8 个中文字的完整业务短语，用于钉钉聊天卡片展示：\n"
     "1. 保留核心业务对象与动作，去掉“负责/统筹/具备/熟练使用/确保/以提升/相关工作”等冗余前缀与长定语。\n"
-    "2. 每条 short 严格不超过 10 个字符，不能带标点结尾，不得编造原文没有的概念。\n"
-    "3. original 字段必须与输入逐字一致，不要漏掉任何一条。\n"
+    "2. 每条 short 必须是一个完整通顺的短语，严禁超过 10 个字符，不能带标点或省略号结尾，不得编造原文没有的概念。\n"
+    "3. 示例：\n"
+    "   - 统筹感染学科领域诊断产品的全生命周期规划与迭代管理 → 产品全周期管理\n"
+    "   - 调研感染学科临床需求并设计临床场景产品落地方案 → 临床需求调研落地\n"
+    "   - 对接临床专家、检验科室及业务团队推动产品需求落地 → 专家对接与落地\n"
+    "   - 分析感染诊断赛道竞品动态并优化产品竞争优势 → 竞品分析与优化\n"
+    "4. original 字段必须与输入逐字一致，不要漏掉任何一条。\n"
     "严格按 JSON Schema 返回。"
 )
 
@@ -138,7 +143,8 @@ def condense_criterion_labels(
         return {}
 
     limit = max(4, int(max_len))
-    cache_key = (str(limit), *sorted(unique_names))
+    hard_limit = max(limit + 2, 12)
+    cache_key = ("v2", str(limit), *sorted(unique_names))
     with _CACHE_LOCK:
         cached = _LABEL_CACHE.get(cache_key)
         if cached is not None:
@@ -166,10 +172,10 @@ def condense_criterion_labels(
                     if not isinstance(entry, dict):
                         continue
                     orig = _clean(entry.get("original"))
-                    short = _clean(entry.get("short")).rstrip(_TRAILING_PUNCT)
+                    short = _clean(entry.get("short")).rstrip(_TRAILING_PUNCT + "…")
                     if orig not in seen or not short:
                         continue
-                    if len(short) <= limit:
+                    if len(short) <= hard_limit:
                         mapped[orig] = short
                     else:
                         mapped[orig] = fallback_short_label(short, max_len=limit)

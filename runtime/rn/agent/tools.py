@@ -133,6 +133,8 @@ def _build_screening_summary(result: dict[str, Any]) -> dict[str, Any]:
         summary["tier_meta"] = result.get("tier_meta") or {}
     if isinstance(result.get("short_labels"), dict) and result["short_labels"]:
         summary["short_labels"] = dict(result["short_labels"])
+    if "hard_filter_names" in result and isinstance(result.get("hard_filter_names"), list):
+        summary["hard_filter_names"] = [str(x) for x in result["hard_filter_names"] if str(x).strip()]
     return summary
 
 
@@ -1234,6 +1236,8 @@ class RecruiterToolKit:
                 summary["tier_meta"] = notable_result.get("tier_meta") or {}
             if isinstance(notable_result.get("short_labels"), dict) and notable_result["short_labels"]:
                 summary["short_labels"] = dict(notable_result["short_labels"])
+            if "hard_filter_names" in notable_result and isinstance(notable_result.get("hard_filter_names"), list):
+                summary["hard_filter_names"] = [str(x) for x in notable_result["hard_filter_names"] if str(x).strip()]
         else:
             summary = _build_screening_summary(result)
         payload = dict(stored.get("request") or {})
