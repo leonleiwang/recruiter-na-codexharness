@@ -106,7 +106,10 @@ def _estimate_total_must(
             if cid in red_ids:
                 continue
             dim = str(crit.get("dimension") or "").strip().lower()
-            if dim not in _COUNTED_DIMENSIONS:
+            is_counted = dim in _COUNTED_DIMENSIONS or (
+                cid not in hard_ids and dim in {"qualification", "other"}
+            )
+            if not is_counted:
                 continue
             methods = crit.get("verification_methods")
             if methods is not None and "resume" not in methods:

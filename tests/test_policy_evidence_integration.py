@@ -586,3 +586,38 @@ def test_engine_toggle_v5_legacy(monkeypatch: pytest.MonkeyPatch, tmp_path: Path
         run_root=tmp_path / "runs",
     )
     assert service.engine == "v5_legacy"
+
+
+def test_non_hard_qualification_and_other_included_in_tag_statuses():
+    snapshot = {
+        "policy_id": "POL-QUAL-TAGS",
+        "version": 1,
+        "hard_filter_ids": ["H1"],
+        "red_line_ids": [],
+        "groups": [],
+        "criteria": [
+            {"criterion_id": "H1", "name": "本科及以上学历", "dimension": "qualification", "level": "must", "verification_methods": ["resume", "document"], "group_id": None, "definition": "本科"},
+            {"criterion_id": "Q_PREF", "name": "医药相关专业优先", "dimension": "qualification", "level": "preferred", "verification_methods": ["resume"], "group_id": None, "definition": "医药相关"},
+            {"criterion_id": "O_MUST", "name": "实习地点：杭州", "dimension": "other", "level": "must", "verification_methods": ["resume", "interview"], "group_id": None, "definition": "杭州"},
+            {"criterion_id": "C_MUST", "name": "数据分析", "dimension": "capability", "level": "must", "verification_methods": ["resume"], "group_id": None, "definition": "分析"},
+            {"criterion_id": "T_MUST", "name": "沟通能力", "dimension": "trait", "level": "must", "verification_methods": ["interview"], "group_id": None, "definition": "沟通"},
+        ],
+    }
+    report = {
+        "status": "complete",
+        "assessments": [
+            {"criterion_id": "H1", "criterion_result": "satisfied", "evidence_status": "confirmed", "channel_status": {"resume": "processed"}, "evidence": [{"source_ref": {"quote": "本科"}}]},
+            {"criterion_id": "Q_PREF", "criterion_result": "satisfied", "evidence_status": "confirmed", "channel_status": {"resume": "processed"}, "evidence": [{"source_ref": {"quote": "医学检验专业"}}]},
+            {"criterion_id": "O_MUST", "criterion_result": "satisfied", "evidence_status": "confirmed", "channel_status": {"resume": "processed"}, "evidence": [{"source_ref": {"quote": "杭州"}}]},
+            {"criterion_id": "C_MUST", "criterion_result": "satisfied", "evidence_status": "confirmed", "channel_status": {"resume": "processed"}, "evidence": [{"source_ref": {"quote": "数据分析"}}]},
+            {"criterion_id": "T_MUST", "criterion_result": "unknown", "evidence_status": "none", "channel_status": {"interview": "pending"}, "evidence": []},
+        ],
+    }
+    decision = decide_from_policy_report(snapshot, report, {"candidate_id": "C-1", "name": "甲"}, request={"request_id": "REQ-Q", "request": {"fields": {}}})
+    tag_names = [t["name"] for t in decision["tag_statuses"]]
+    assert "本科及以上学历" not in tag_names
+    assert "医药相关专业优先" in tag_names
+    assert "实习地点：杭州" in tag_names
+    assert "数据分析" in tag_names
+    assert "沟通能力" not in tag_names
+    assert decision["confirmed_core_capability_count"] == 2  # O_MUST + C_MUST, Q_PREF excluded

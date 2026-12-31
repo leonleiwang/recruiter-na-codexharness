@@ -209,14 +209,23 @@ def _normalize_criterion_column_name(raw_name: str, used: set[str]) -> str:
     cleaned = _FIELD_NAME_FORBIDDEN_RE.sub(" ", clean_display_text(raw_name)).strip()
     if not cleaned:
         return ""
-    base = cleaned if len(cleaned) <= _MAX_FIELD_NAME_LEN else cleaned[:_MAX_FIELD_NAME_LEN].rstrip()
+    if len(cleaned) <= _MAX_FIELD_NAME_LEN:
+        base = cleaned
+        truncated = False
+    else:
+        base = cleaned[: max(1, _MAX_FIELD_NAME_LEN - 1)].rstrip() + "…"
+        truncated = True
     if not base:
         base = cleaned[:_MAX_FIELD_NAME_LEN]
     if base not in used:
         return base
     for idx in range(2, 100):
         suffix = f"({idx})"
-        candidate = base[: max(1, _MAX_FIELD_NAME_LEN - len(suffix))].rstrip() + suffix
+        if truncated:
+            head_limit = max(1, _MAX_FIELD_NAME_LEN - len(suffix) - 1)
+            candidate = cleaned[:head_limit].rstrip() + "…" + suffix
+        else:
+            candidate = base[: max(1, _MAX_FIELD_NAME_LEN - len(suffix))].rstrip() + suffix
         if candidate not in used:
             return candidate
     return base
@@ -492,10 +501,76 @@ class ScreeningNotableWriter:
 
         sheet_id = str(target.get("id") or "").strip()
         field_list = list(client.list_fields(sheet_id))
-        field_types = {
-            str(f.get("name") or "").strip(): str(f.get("type") or "text").strip().lower()
-            for f in field_list
-        }
+        primary_field_name = str(field_list[0].get("name") or "").strip() if field_list else ""
+        field_types: dict[str, str] = {}
+        field_ids: dict[str, str] = {}
+        remaining_order: list[str] = []
+        for f in field_list:
+            fname = str(f.get("name") or "").strip()
+            if not fname:
+                continue
+            field_types[fname] = str(f.get("type") or "text").strip().lower()
+            fid = str(f.get("id") or "").strip()
+            if fid:
+                field_ids[fname] = fid
+            remaining_order.append(fname)
+
+        desired_set = {col for col, _ in desired}
+        prefix_set = set(SCREENING_RESULT_PREFIX_COLUMNS)
+        suffix_names = [col for col, _ in SCREENING_RESULT_SUFFIX_COLUMNS]
+        suffix_set = set(suffix_names)
+        has_delete_field = callable(getattr(client, "delete_field", None))
+
+        if has_delete_field:
+            for fname in list(remaining_order):
+                if fname in desired_set or fname in prefix_set or fname == primary_field_name:
+                    continue
+                fid = field_ids.get(fname)
+                if not fid:
+                    continue
+                try:
+                    client.delete_field(sheet_id, fid)
+                except Exception as exc:
+                    print(
+                        f"[notable-screening-sync] delete_field_skipped col={fname} err={type(exc).__name__}:{exc}",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                    continue
+                field_types.pop(fname, None)
+                remaining_order = [name for name in remaining_order if name != fname]
+
+        missing_non_suffix = [col for col, _ in desired if col not in suffix_set and col not in field_types]
+        suffix_positions = [idx for idx, name in enumerate(remaining_order) if name in suffix_set]
+        non_suffix_positions = [idx for idx, name in enumerate(remaining_order) if name not in suffix_set]
+        suffix_before_non_suffix = bool(
+            suffix_positions and non_suffix_positions and min(suffix_positions) < max(non_suffix_positions)
+        )
+        existing_suffix_order = [name for name in remaining_order if name in suffix_set]
+        expected_suffix_order = [name for name in suffix_names if name in field_types]
+        need_suffix_reset = bool(suffix_positions) and (
+            bool(missing_non_suffix)
+            or suffix_before_non_suffix
+            or existing_suffix_order != expected_suffix_order
+        )
+        if has_delete_field and need_suffix_reset:
+            for sname in suffix_names:
+                if sname not in field_types or sname == primary_field_name:
+                    continue
+                fid = field_ids.get(sname)
+                if not fid:
+                    continue
+                try:
+                    client.delete_field(sheet_id, fid)
+                except Exception as exc:
+                    print(
+                        f"[notable-screening-sync] delete_field_skipped col={sname} err={type(exc).__name__}:{exc}",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                    continue
+                field_types.pop(sname, None)
+
         for col, ftype in desired:
             if col not in field_types:
                 if col == RESUME_LINK_COLUMN and ftype == "url":

@@ -274,6 +274,17 @@ class McpNotableClient:
         self._clear_field_cache(table_id)
         return {"id": table_id, "name": name}
 
+    def delete_sheet(self, sheet_id: str) -> dict[str, Any]:
+        sid = str(sheet_id or "").strip()
+        if not sid:
+            raise NotableApiError("NOTABLE_MCP_TABLE_ID_MISSING")
+        data = self._call_tool(
+            "delete_table",
+            {"baseId": self.base_id, "tableId": sid},
+        )
+        self._clear_field_cache(sid)
+        return data
+
     def list_fields(self, sheet_id: str) -> list[dict[str, Any]]:
         data = self._call_tool(
             "get_fields",
@@ -309,6 +320,21 @@ class McpNotableClient:
         self._assert_batch_ok("create_fields", res_data)
         self._clear_field_cache(sheet_id)
         return {"name": name, "type": field_type}
+
+    def delete_field(self, sheet_id: str, field_id: str) -> dict[str, Any]:
+        fid = str(field_id or "").strip()
+        if not fid:
+            raise NotableApiError("NOTABLE_MCP_FIELD_ID_MISSING")
+        data = self._call_tool(
+            "delete_field",
+            {
+                "baseId": self.base_id,
+                "tableId": sheet_id,
+                "fieldId": fid,
+            },
+        )
+        self._clear_field_cache(sheet_id)
+        return data
 
     def list_all_records(self, sheet_id: str, *, max_results: int = 100) -> list[dict[str, Any]]:
         _, id_to_name = self._ensure_field_maps(sheet_id)

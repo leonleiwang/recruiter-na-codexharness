@@ -1240,3 +1240,178 @@ def test_mcp_call_tool_retries_timeout_only_for_read_only_tools(monkeypatch: pyt
     with pytest.raises(NotableApiError, match="TIMEOUT"):
         client._call_tool("create_records", {"baseId": "base1", "tableId": "tbl_1", "records": []})
     assert calls.count("create_records") == 1
+
+
+def test_notable_client_and_mcp_client_delete_field_and_sheet(monkeypatch: pytest.MonkeyPatch) -> None:
+    from rn.notable_sync.client import NotableClient
+    from rn.notable_sync.mcp_client import McpNotableClient
+
+    api_calls: list[tuple[str, str]] = []
+
+    class _FakeTokenProvider:
+        def get_token(self) -> str:
+            return "tok"
+
+    api_client = NotableClient("base1", "op1", _FakeTokenProvider())
+
+    def _fake_request(method: str, path: str, *, json_body=None, extra_params=None):
+        api_calls.append((method, path))
+        return {"success": True}
+
+    monkeypatch.setattr(api_client, "_request", _fake_request)
+    api_client.delete_field("sht_1", "fld_1")
+    api_client.delete_sheet("sht_1")
+    assert api_calls == [
+        ("DELETE", "/sheets/sht_1/fields/fld_1"),
+        ("DELETE", "/sheets/sht_1"),
+    ]
+
+    mcp_calls: list[tuple[str, dict[str, Any]]] = []
+    mcp_client = McpNotableClient("base1", "https://example.invalid/mcp")
+    mcp_client._name_to_id["tbl_1"] = {"旧列": "fld_1"}
+    mcp_client._id_to_name["tbl_1"] = {"fld_1": "旧列"}
+
+    def _fake_call_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        mcp_calls.append((name, arguments))
+        return {"ok": True}
+
+    monkeypatch.setattr(mcp_client, "_call_tool", _fake_call_tool)
+    mcp_client.delete_field("tbl_1", "fld_1")
+    assert "tbl_1" not in mcp_client._name_to_id
+    mcp_client._name_to_id["tbl_1"] = {"旧列": "fld_1"}
+    mcp_client._id_to_name["tbl_1"] = {"fld_1": "旧列"}
+    mcp_client.delete_sheet("tbl_1")
+    assert "tbl_1" not in mcp_client._name_to_id
+    assert mcp_calls == [
+        ("delete_field", {"baseId": "base1", "tableId": "tbl_1", "fieldId": "fld_1"}),
+        ("delete_table", {"baseId": "base1", "tableId": "tbl_1"}),
+    ]
+
+
+def test_screening_notable_writer_prunes_stale_columns_and_keeps_suffix_tail() -> None:
+    from rn.notable_sync.client import NotableApiError
+    from rn.notable_sync.screening_sync import (
+        SCREENING_RESULT_PREFIX_COLUMNS,
+        SCREENING_RESULT_SUFFIX_COLUMNS,
+        ScreeningNotableWriter,
+    )
+
+    initial_cols = [
+        *[(c, "text") for c in SCREENING_RESULT_PREFIX_COLUMNS],
+        ("旧判据A", "text"),
+        ("旧判据B", "text"),
+        ("保留判据", "text"),
+        *SCREENING_RESULT_SUFFIX_COLUMNS,
+        ("错位新判据", "text"),
+    ]
+    state: dict[str, Any] = {
+        "fields": [{"id": f"F_{i}", "name": name, "type": ftype} for i, (name, ftype) in enumerate(initial_cols, 1)],
+        "next_fid": 100,
+        "deleted_fields": [],
+        "created_fields": [],
+        "records": [{"id": "R_OLD", "fields": {"需求编号": "REQ-OLD"}}],
+        "fail_delete_field": False,
+    }
+
+    class _Client:
+        def list_sheets(self):
+            return [{"id": "S_1", "name": "筛选结果-HRSSC专员"}]
+
+        def list_fields(self, sheet_id):
+            return [dict(f) for f in state["fields"]]
+
+        def delete_field(self, sheet_id, field_id):
+            if state["fail_delete_field"]:
+                raise NotableApiError("FORBIDDEN")
+            target = next((f for f in state["fields"] if f["id"] == field_id), None)
+            if target is not None:
+                state["deleted_fields"].append(target["name"])
+                state["fields"] = [f for f in state["fields"] if f["id"] != field_id]
+
+        def create_field(self, sheet_id, name, field_type="text"):
+            fid = f"F_{state['next_fid']}"
+            state["next_fid"] += 1
+            state["created_fields"].append(name)
+            state["fields"].append({"id": fid, "name": name, "type": field_type})
+
+        def list_all_records(self, sheet_id):
+            return [dict(r) for r in state["records"]]
+
+        def create_records(self, sheet_id, records, *, batch_size=100):
+            state["records"].extend({"id": f"R_{i}", "fields": item["fields"]} for i, item in enumerate(records, 1))
+            return len(records)
+
+        def delete_records(self, sheet_id, record_ids, *, batch_size=100):
+            ids = set(record_ids)
+            before = len(state["records"])
+            state["records"] = [r for r in state["records"] if r["id"] not in ids]
+            return before - len(state["records"])
+
+    writer = ScreeningNotableWriter("base123", client_factory=lambda: _Client())
+    req = {"request_id": "REQ-NEW", "position_title": "HRSSC专员", "owner_staff_id": "dingtalk:alice"}
+    result = {
+        "recommendations": [
+            {
+                "candidate_id": "C1",
+                "resume_id": "101",
+                "name": "甲",
+                "readiness": "ready",
+                "tag_statuses": [
+                    {"name": "保留判据", "status": "matched", "evidence": "ok"},
+                    {"name": "错位新判据", "status": "matched", "evidence": "ok"},
+                    {"name": "全新判据", "status": "partial", "evidence": "part"},
+                ],
+            }
+        ]
+    }
+    report = writer.write_screening_result(req, result)
+    assert report == {"written": 1, "deleted": 1, "sheet_name": "筛选结果-HRSSC专员", "sheet_id": "S_1"}
+    assert "旧判据A" in state["deleted_fields"]
+    assert "旧判据B" in state["deleted_fields"]
+    expected_order = [
+        *SCREENING_RESULT_PREFIX_COLUMNS,
+        "保留判据",
+        "错位新判据",
+        "全新判据",
+        *[c for c, _ in SCREENING_RESULT_SUFFIX_COLUMNS],
+    ]
+    assert [f["name"] for f in state["fields"]] == expected_order
+
+    # Idempotent rerun: 0 delete_field and 0 create_field calls.
+    state["deleted_fields"].clear()
+    state["created_fields"].clear()
+    writer.write_screening_result(req, result)
+    assert state["deleted_fields"] == []
+    assert state["created_fields"] == []
+
+    # Graceful fallback when delete_field fails.
+    state["fields"].append({"id": "F_STALE", "name": "临时残留列", "type": "text"})
+    state["fail_delete_field"] = True
+    report2 = writer.write_screening_result(req, result)
+    assert report2["written"] == 1
+
+
+def test_criterion_column_truncation_uses_ellipsis_and_dedups() -> None:
+    from rn.notable_sync.screening_sync import _MAX_FIELD_NAME_LEN, build_criterion_column_map
+
+    prefix = "熟悉感染性疾病诊疗路径临床检验流程及体外诊断产品行业规范"
+    name1 = prefix + "与临床应用实践经验"
+    name2 = prefix + "与多中心学术推广经验"
+    cols, name_map = build_criterion_column_map({
+        "recommendations": [
+            {
+                "tag_statuses": [
+                    {"name": name1, "status": "matched"},
+                    {"name": name2, "status": "partial"},
+                    {"name": "短判据", "status": "unknown"},
+                ]
+            }
+        ]
+    })
+    assert len(cols) == 3
+    assert len(set(cols)) == 3
+    assert name_map[name1].endswith("…")
+    assert len(name_map[name1]) <= _MAX_FIELD_NAME_LEN
+    assert "…" in name_map[name2]
+    assert len(name_map[name2]) <= _MAX_FIELD_NAME_LEN
+    assert name_map["短判据"] == "短判据"

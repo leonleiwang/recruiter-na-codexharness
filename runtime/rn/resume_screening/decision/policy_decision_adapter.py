@@ -10,6 +10,7 @@ from match.policy_evidence.reviewer import make_document_input
 
 _EMPTY_MARKERS = {"", "没有", "无", "暂无", "无额外要求", "没有额外要求", "none", "n/a", "na"}
 _COUNTED_DIMENSIONS = {"capability", "experience"}
+_NON_HARD_COUNTED_DIMENSIONS = {"qualification", "other"}
 
 
 def _split_explicit_requirements(value: Any) -> list[str]:
@@ -286,7 +287,10 @@ def decide_from_policy_report(
                 hard_items.append({"criterion_id": cid, "name": name, "status": "unknown", "reason": reason, "evidence": quote})
 
         # 3. Matched tag counting & capability-first ranking counters (resume-verifiable, non-trait)
-        if dimension in _COUNTED_DIMENSIONS and "resume" in methods:
+        is_counted_dim = dimension in _COUNTED_DIMENSIONS or (
+            not is_hard and dimension in _NON_HARD_COUNTED_DIMENSIONS
+        )
+        if is_counted_dim and "resume" in methods:
             applicable_tag_count += 1
             if _is_confirmed_satisfied(row):
                 tag_status = "matched"
@@ -308,8 +312,8 @@ def decide_from_policy_report(
             if (level == "must" or is_hard) and _is_positive_partial(row):
                 positive_partial_must_count += 1
 
-        # 4. Recommendation reasons (confirmed satisfied capability / experience / qualification, never trait)
-        if dimension in _COUNTED_DIMENSIONS and _is_confirmed_satisfied(row):
+        # 4. Recommendation reasons (confirmed satisfied capability / experience / non-hard qualification/other, never trait)
+        if is_counted_dim and _is_confirmed_satisfied(row):
             rendered = f"{name}：{quote}" if quote else name
             if rendered not in recommendation_reasons:
                 recommendation_reasons.append(rendered)

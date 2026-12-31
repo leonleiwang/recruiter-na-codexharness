@@ -189,6 +189,9 @@ class NotableClient:
     def create_sheet(self, name: str, fields: list[dict[str, Any]]) -> dict[str, Any]:
         return self._request("POST", "/sheets", json_body={"name": name, "fields": fields})
 
+    def delete_sheet(self, sheet_id: str) -> dict[str, Any]:
+        return self._request("DELETE", f"/sheets/{sheet_id}")
+
     def list_fields(self, sheet_id: str) -> list[dict[str, Any]]:
         data = self._request("GET", f"/sheets/{sheet_id}/fields")
         return list(data.get("value") or [])
@@ -199,6 +202,9 @@ class NotableClient:
             f"/sheets/{sheet_id}/fields",
             json_body={"name": name, "type": field_type, "property": {}},
         )
+
+    def delete_field(self, sheet_id: str, field_id: str) -> dict[str, Any]:
+        return self._request("DELETE", f"/sheets/{sheet_id}/fields/{field_id}")
 
     def list_all_records(self, sheet_id: str, *, max_results: int = 100) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
