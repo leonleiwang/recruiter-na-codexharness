@@ -1,6 +1,6 @@
 {
   "policy_id": "POL-HR-AI-INTERN",
-  "latest_version": 3,
+  "latest_version": 4,
   "versions": [
     {
       "version": 1,
@@ -28,6 +28,15 @@
       "profile_id": null,
       "approved_by": "dingtalk:system:policy_upgrade",
       "approved_at": "2026-12-30T07:27:01Z"
+    },
+    {
+      "version": 4,
+      "snapshot_sha256": "0ca7b35d42eccec58b250bab3e3a22e6bd34ecb89508951171609420e9cde39f",
+      "role_id": "HR_AI_INTERN",
+      "role_name": "人力AI应用开发实习生",
+      "profile_id": null,
+      "approved_by": "dingtalk:admin",
+      "approved_at": "2026-12-31T01:31:44Z"
     }
   ]
 }

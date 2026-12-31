@@ -424,3 +424,89 @@ def test_temp_policy_runs_reviewer_and_applies_repaired_draft(monkeypatch):
     assert built["semantic_review"]["repaired_count"] == 1
     assert hard_cid not in built["snapshot"]["hard_filter_ids"]
 
+
+def test_enable_hard_filter_allows_major_cert_and_blocks_work_experience():
+    from match.policy_evidence.contracts import compute_draft_hash
+
+    draft, jd_ir, validation = _load_clean_bundle()
+    hard_ids = list(draft.get("proposed_hard_filter_ids") or [])
+    red_ids = set(draft.get("proposed_red_line_ids") or [])
+    basis_by_cid = {b["criterion_id"]: b for b in draft["build_provenance"]["criterion_basis"]}
+
+    # Simulate a missed hard-gate criterion by removing one non-prohibition hard filter from the draft.
+    cid = next(
+        h for h in hard_ids
+        if h not in red_ids
+        and basis_by_cid[h]["requirement_kind"] != "prohibition"
+    )
+    missed_draft = copy.deepcopy(draft)
+    missed_draft["proposed_hard_filter_ids"] = [x for x in hard_ids if x != cid]
+    missed_basis = next(b for b in missed_draft["build_provenance"]["criterion_basis"] if b["criterion_id"] == cid)
+    missed_basis["requirement_kind"] = "major"
+    missed_basis["explicit_level"] = "must"
+    missed_basis["explicit_hard"] = False
+    missed_basis["basis"] = "explicit_level"
+    missed_draft["draft_sha256"] = compute_draft_hash(missed_draft)
+    missed_validation = copy.deepcopy(validation)
+    missed_validation["draft_sha256"] = missed_draft["draft_sha256"]
+
+    auth = [{
+        "issue_id": "REV-101",
+        "category": "THRESHOLD_MISMATCH",
+        "severity": "MAJOR",
+        "criterion_id": cid,
+        "field": "is_hard_filter",
+        "auto_fixable": True,
+    }]
+
+    # 1. Blocked when requirement_kind is work_experience
+    exp_draft = copy.deepcopy(missed_draft)
+    next(b for b in exp_draft["build_provenance"]["criterion_basis"] if b["criterion_id"] == cid)["requirement_kind"] = "work_experience"
+    exp_draft["draft_sha256"] = compute_draft_hash(exp_draft)
+    exp_validation = copy.deepcopy(validation)
+    exp_validation["draft_sha256"] = exp_draft["draft_sha256"]
+    exp_res = apply_controlled_patch(
+        exp_draft, jd_ir, exp_validation,
+        {
+            "base_draft_sha256": exp_draft["draft_sha256"],
+            "operations": [{
+                "operation": "ENABLE_HARD_FILTER",
+                "issue_ids": ["REV-101"],
+                "criterion_id": cid,
+                "field": "is_hard_filter",
+                "expected_old_text": "false",
+                "new_text": "true",
+                "expected_old_list": None,
+                "new_list": None,
+                "reason": "尝试将工作经验设为硬门槛应被拦截",
+            }],
+        },
+        auth,
+        reviewed_by="dingtalk:hr-1",
+    )
+    assert exp_res["applied"] is False
+    assert "WORK_EXPERIENCE" in exp_res["error"]
+
+    # 2. Allowed for missed major/certificate criterion
+    ok_res = apply_controlled_patch(
+        missed_draft, jd_ir, missed_validation,
+        {
+            "base_draft_sha256": missed_draft["draft_sha256"],
+            "operations": [{
+                "operation": "ENABLE_HARD_FILTER",
+                "issue_ids": ["REV-101"],
+                "criterion_id": cid,
+                "field": "is_hard_filter",
+                "expected_old_text": "false",
+                "new_text": "true",
+                "expected_old_list": None,
+                "new_list": None,
+                "reason": "补回专业硬门槛",
+            }],
+        },
+        auth,
+        reviewed_by="dingtalk:hr-1",
+    )
+    assert ok_res["applied"] is True
+    assert cid in ok_res["draft"]["proposed_hard_filter_ids"]
+

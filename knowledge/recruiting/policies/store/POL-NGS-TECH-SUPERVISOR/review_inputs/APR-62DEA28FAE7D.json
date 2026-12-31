@@ -1,0 +1,1609 @@
+{
+  "draft": {
+    "schema_version": "match-policy-draft/2.0",
+    "target_schema_version": "match-policy/2.0",
+    "draft_id": "DRF-9A876F95589B",
+    "policy_id": "POL-NGS-TECH-SUPERVISOR",
+    "base_version": 4,
+    "role_id": "NGS_TECH_SUPERVISOR",
+    "role_name": "资深二代测序检验技术主管",
+    "profile_id": null,
+    "department": null,
+    "sources": [
+      {
+        "source_id": "SRC-JD-0D97994A479F",
+        "kind": "jd",
+        "content": "岗位职责：\n1、严格按照实验要求，完成二代测序相关实验工作，如DNA提取、建库、测序等。\n2、严格按照要求完成二代测序流程中相关仪器的维护。\n3、确保按时完成实验进度，及时向主管汇报实验进度方面的问题及困难。\n4、负责各类仪器的定标、质控工作，认真填写质控数据，保证检测结果的准确性；\n5、熟悉检测结果的临床意义及影响因素，能对报告单的结果做出合理的解释，做好病人原始资料、检测结果的登记、存档工作。\n6、认真做好实验室工作台面、使用器皿的浸泡、消毒工作；做好实验废弃物和医用垃圾的分类和存放工作。\n7、主动学习医学检验知识，关注国内外医学检验方面的最新信息，定期提交学习报告，提高检验技能和综合素质。\n\n任职要求：\n1、本科及以上学历，医学检验专业。\n2、已经具有检验师资格证或者具有在一年内考取检验师资格证的资质。\n3、熟悉分子生物学、细胞生物学基础理论及实验技能，具有二代测序相关测序平台工作经验者甚佳，有PCR上岗证者优先。\n4、细致认真，处理事情有条不紊，吃苦耐劳。",
+        "content_sha256": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+        "source_path": "jd.text"
+      }
+    ],
+    "state": "pending_review",
+    "evidence_guidelines_ref": {
+      "version": "match-evidence-guidelines/1.1",
+      "sha256": "d61ab1b67c91b9996c32350c36a6b7307c2457f0cee77e50fe98470af3e8cf32"
+    },
+    "build_provenance": {
+      "provider": "bailian",
+      "model_id": "deepseek-v4.1-flash-1017",
+      "model_version": null,
+      "prompt_version": "policy-v2-draft-build/1.7",
+      "source_bundle_sha256": "07e91e3e27af913c21c8da67f7c83f841d7afd6dd206ccd47970bb979ce9c349",
+      "jd_ir_ref": {
+        "ir_id": "IR-095D0A10A9CF",
+        "ir_sha256": "142c4ed446992500e62f450b85e1d75defedf381f7b28f9860411f5195063d6e"
+      },
+      "extraction": {
+        "provider": "bailian",
+        "model_id": "deepseek-v4.1-flash-1017",
+        "model_version": null,
+        "prompt_version": "jd-ir-extract/1.4",
+        "prompt_sha256": "e2825393c718622dadfef3c6a4dfaa5177179e7b45663f64326f716284a4be35",
+        "config_sha256": "9e9e052cb35263ca91f3838c8bbb6a12689458ed049188664397e0e56f5f8f9a",
+        "response_sha256": "ea47b40cdaa91b5648a7ebf12b30046e5678f0b7003d1578bbecb57179955e58",
+        "temperature": 0.0,
+        "thinking_mode": "off",
+        "repair": null
+      },
+      "construction": {
+        "provider": "bailian",
+        "model_id": "deepseek-v4.1-flash-1017",
+        "model_version": null,
+        "prompt_version": "policy-v2-draft-build/1.7",
+        "prompt_sha256": "10f0d8862597efcb9f65aacd7c6a1f569d0b18bf38addcc1efa4af8f22064b15",
+        "config_sha256": "a97d94d168a3115dd6cf811ddcc4f8491c8493ad07e519d7dc65a53c40b4ee56",
+        "response_sha256": "fc9263fb79af43ce9326c6d7c0f5462da0a378ffff589d39596f60ff5d108f74",
+        "temperature": 0.0,
+        "thinking_mode": "off"
+      },
+      "default_rules_version": "policy-defaults/2.0",
+      "criterion_basis": [
+        {
+          "criterion_id": "CRT-D06C61F98E74",
+          "requirement_ids": [
+            "REQ-0246FAB52FAC"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-811CA0E282C6",
+          "requirement_ids": [
+            "REQ-27E8CB578E1B"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-34BE2264C021",
+          "requirement_ids": [
+            "REQ-9FE3FFBF8F2B"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-FA7D5A2B8F39",
+          "requirement_ids": [
+            "REQ-B487F4CAACEB"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-88B0F743AD66",
+          "requirement_ids": [
+            "REQ-0DCCECB09BB2"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-0D654993841E",
+          "requirement_ids": [
+            "REQ-5923BC81FFA5"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-9F3A558774BC",
+          "requirement_ids": [
+            "REQ-F4531BD84D87"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-EDC63E53F4A1",
+          "requirement_ids": [
+            "REQ-7BD6C775A663"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-CC148AB413B1",
+          "requirement_ids": [
+            "REQ-B67676399FCC"
+          ],
+          "requirement_kind": "education",
+          "explicit_level": "must",
+          "explicit_hard": true,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_hard"
+        },
+        {
+          "criterion_id": "CRT-0CDC3590AC97",
+          "requirement_ids": [
+            "REQ-DA366CA4AE54"
+          ],
+          "requirement_kind": "major",
+          "explicit_level": "must",
+          "explicit_hard": true,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_hard"
+        },
+        {
+          "criterion_id": "CRT-0BC39C5E6EEC",
+          "requirement_ids": [
+            "REQ-B5E7BD955C66"
+          ],
+          "requirement_kind": "certificate",
+          "explicit_level": "must",
+          "explicit_hard": true,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_hard"
+        },
+        {
+          "criterion_id": "CRT-A048A8BA9F2B",
+          "requirement_ids": [
+            "REQ-751DBCBEF17B"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        },
+        {
+          "criterion_id": "CRT-78C9804CBF17",
+          "requirement_ids": [
+            "REQ-743C5E4A06DA"
+          ],
+          "requirement_kind": "work_experience",
+          "explicit_level": "preferred",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_preference"
+        },
+        {
+          "criterion_id": "CRT-A339A1F3AE27",
+          "requirement_ids": [
+            "REQ-D16296FAFC05"
+          ],
+          "requirement_kind": "certificate",
+          "explicit_level": "preferred",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_preference"
+        },
+        {
+          "criterion_id": "CRT-559AA4CFC8DD",
+          "requirement_ids": [
+            "REQ-33069AAD7A53"
+          ],
+          "requirement_kind": "other",
+          "explicit_level": "must",
+          "explicit_hard": false,
+          "allows_exception": false,
+          "prohibition_ref": null,
+          "prohibited_fact": null,
+          "basis": "explicit_level"
+        }
+      ],
+      "group_basis": [],
+      "background_refs": {
+        "description": [],
+        "business_challenge": []
+      },
+      "ir_issue_resolutions": []
+    },
+    "proposed_criteria": [
+      {
+        "criterion_id": "CRT-D06C61F98E74",
+        "name": "按实验要求完成二代测序实验工作（DNA提取、建库、测序等）",
+        "definition": "严格按照实验要求，完成二代测序相关实验工作，包括DNA提取、建库、测序等。",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "在既往工作、项目或实习中实际从事二代测序（NGS/高通量测序）相关实验工作，体现DNA提取、建库、测序等核心实验操作实践"
+          ],
+          "partial_rule": "简历仅体现分子生物学常规实验或仅接触二代测序流程的个别环节（如仅DNA提取或仅测序上机），未体现完整二代测序实验工作实践，判为部分支撑。",
+          "contradiction_rule": "原文明确表示未从事过二代测序相关实验工作，或仅从事与二代测序实验无关的工作。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 6,
+            "end": 44,
+            "quote": "1、严格按照实验要求，完成二代测序相关实验工作，如DNA提取、建库、测序等。"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-811CA0E282C6",
+        "name": "按二代测序流程要求完成相关仪器维护",
+        "definition": "严格按照要求完成二代测序流程中相关仪器的维护工作。",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "在既往工作或项目中有对二代测序流程相关仪器进行维护的实际实践"
+          ],
+          "partial_rule": "简历仅体现一般实验室仪器使用或维护，未明确涉及二代测序流程相关仪器维护，判为部分支撑。",
+          "contradiction_rule": "原文明确表示未从事过仪器维护工作，或明确表示不具备相关仪器维护经历。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 45,
+            "end": 70,
+            "quote": "2、严格按照要求完成二代测序流程中相关仪器的维护。"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-34BE2264C021",
+        "name": "确保按时完成实验进度并及时向主管汇报问题与困难",
+        "definition": "确保按时完成实验进度，并及时向主管汇报实验进度方面的问题及困难。",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "在既往工作或项目中有按计划推进实验进度、按时完成实验任务的实际经历，并体现对进度问题及时上报沟通的实践"
+          ],
+          "partial_rule": "简历仅体现按时完成实验任务，但未体现进度问题上报沟通；或仅体现沟通汇报但未体现实验进度管理，判为部分支撑。",
+          "contradiction_rule": "原文明确表示无法保证实验进度按时完成，或明确表示不进行进度问题汇报。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 71,
+            "end": 104,
+            "quote": "3、确保按时完成实验进度，及时向主管汇报实验进度方面的问题及困难。"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-FA7D5A2B8F39",
+        "name": "负责仪器定标、质控并填写质控数据以保证检测结果准确性",
+        "definition": "负责各类仪器的定标、质控工作，认真填写质控数据，保证检测结果的准确性。",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "在既往工作中有对检验/实验仪器进行定标、质控并记录质控数据的实际实践，体现对检测结果准确性的保障"
+          ],
+          "partial_rule": "简历仅体现质控或定标其中一项，或仅体现填写质控记录但未体现对检测结果准确性的保障职责，判为部分支撑。",
+          "contradiction_rule": "原文明确表示未从事过仪器定标或质控工作。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 105,
+            "end": 142,
+            "quote": "4、负责各类仪器的定标、质控工作，认真填写质控数据，保证检测结果的准确性；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-88B0F743AD66",
+        "name": "熟悉检测结果临床意义并能合理解释报告单、做好资料登记存档",
+        "definition": "熟悉检测结果的临床意义及影响因素，能对报告单的结果做出合理的解释，并做好病人原始资料、检测结果的登记、存档工作。",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "在既往工作中有对检测报告结果进行解释的实践，并体现对病人原始资料、检测结果进行登记、存档的实际工作"
+          ],
+          "partial_rule": "简历仅体现报告解释能力或仅体现资料登记存档其中一项，判为部分支撑。",
+          "contradiction_rule": "原文明确表示未从事过检测报告解释或资料登记存档工作。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 143,
+            "end": 200,
+            "quote": "5、熟悉检测结果的临床意义及影响因素，能对报告单的结果做出合理的解释，做好病人原始资料、检测结果的登记、存档工作。"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-0D654993841E",
+        "name": "做好实验室工作台面及使用器皿的浸泡、消毒",
+        "definition": "认真做好实验室工作台面、使用器皿的浸泡、消毒工作。",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "在既往实验室工作中有对工作台面、使用器皿进行浸泡、消毒的实际操作实践"
+          ],
+          "partial_rule": "简历仅体现一般实验室清洁或仅体现消毒其中一项，未完整体现台面与器皿的浸泡消毒工作，判为部分支撑。",
+          "contradiction_rule": "原文明确表示未从事过实验室台面或器皿的浸泡消毒工作。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 201,
+            "end": 228,
+            "quote": "6、认真做好实验室工作台面、使用器皿的浸泡、消毒工作；"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-9F3A558774BC",
+        "name": "做好实验废弃物和医用垃圾的分类与存放",
+        "definition": "做好实验废弃物和医用垃圾的分类和存放工作。",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "在既往实验室工作中有对实验废弃物和医用垃圾进行分类、存放的实际操作实践"
+          ],
+          "partial_rule": "简历仅体现一般垃圾处理或仅体现分类或存放其中一项，判为部分支撑。",
+          "contradiction_rule": "原文明确表示未从事过实验废弃物或医用垃圾的分类存放工作。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 228,
+            "end": 249,
+            "quote": "做好实验废弃物和医用垃圾的分类和存放工作。"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-EDC63E53F4A1",
+        "name": "主动学习医学检验知识并定期提交学习报告以提升检验技能",
+        "definition": "主动学习医学检验知识，关注国内外医学检验方面的最新信息，定期提交学习报告，提高检验技能和综合素质。",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "在既往工作或学习中有持续学习医学检验知识、关注行业最新信息的实践，并体现定期总结学习成果（如学习报告、培训记录、继续教育）以提升检验技能"
+          ],
+          "partial_rule": "简历仅体现医学检验相关学习背景或培训经历，但未体现持续关注行业最新信息或定期提交学习报告，判为部分支撑。",
+          "contradiction_rule": "原文明确表示不主动学习医学检验知识或不关注行业最新信息。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 250,
+            "end": 301,
+            "quote": "7、主动学习医学检验知识，关注国内外医学检验方面的最新信息，定期提交学习报告，提高检验技能和综合素质。"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-CC148AB413B1",
+        "name": "本科及以上学历",
+        "definition": "具有本科及以上学历。",
+        "dimension": "qualification",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "document"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "最高学历为本科及以上"
+          ],
+          "partial_rule": "简历提及本科在读或学历信息不完整、无法确认是否已取得本科及以上学历，判为部分支撑。",
+          "contradiction_rule": "原文明确表示最高学历为大专及以下。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 311,
+            "end": 318,
+            "quote": "本科及以上学历"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-0CDC3590AC97",
+        "name": "医学检验专业",
+        "definition": "所学专业为医学检验专业。",
+        "dimension": "qualification",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "document"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "所学专业为医学检验专业"
+          ],
+          "partial_rule": "简历体现医学检验相关方向（如临床检验诊断学等近缘专业）但未明确为医学检验专业，判为部分支撑。",
+          "contradiction_rule": "原文明确表示所学专业与医学检验无关且不属于近缘专业。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 319,
+            "end": 325,
+            "quote": "医学检验专业"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-0BC39C5E6EEC",
+        "name": "已具有检验师资格证或具有一年内考取检验师资格证的资质",
+        "definition": "已经具有检验师资格证，或者具有在一年内考取检验师资格证的资质（二者满足其一）。",
+        "dimension": "qualification",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "document",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "已持有检验师资格证，或明确具备在一年内考取检验师资格证的资质（如符合报考条件并作出承诺）"
+          ],
+          "partial_rule": "简历提及正在备考检验师资格证或具备相关报考条件但未明确一年内考取，判为部分支撑。",
+          "contradiction_rule": "原文明确表示既无检验师资格证，也不具备一年内考取检验师资格证的资质。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 327,
+            "end": 359,
+            "quote": "2、已经具有检验师资格证或者具有在一年内考取检验师资格证的资质。"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-A048A8BA9F2B",
+        "name": "熟悉分子生物学、细胞生物学基础理论及实验技能",
+        "definition": "熟悉分子生物学、细胞生物学基础理论及实验技能。",
+        "dimension": "capability",
+        "level": "must",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "具备分子生物学、细胞生物学基础理论知识，并在学习、工作或项目中有相关实验技能的实际操作实践"
+          ],
+          "partial_rule": "简历仅体现分子生物学或细胞生物学其中一方面的理论或实验技能，判为部分支撑。",
+          "contradiction_rule": "原文明确表示不具备分子生物学、细胞生物学基础理论或实验技能。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 362,
+            "end": 384,
+            "quote": "熟悉分子生物学、细胞生物学基础理论及实验技能"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-78C9804CBF17",
+        "name": "具有二代测序相关测序平台工作经验（优先）",
+        "definition": "具有二代测序相关测序平台工作经验者甚佳（优先条件）。",
+        "dimension": "experience",
+        "level": "preferred",
+        "verification_methods": [
+          "resume",
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "在既往工作或项目中有二代测序相关测序平台的实际操作经验"
+          ],
+          "partial_rule": "简历仅体现接触过二代测序平台但未明确实际工作经验，或仅体现相关培训，判为部分支撑。",
+          "contradiction_rule": "原文明确表示无二代测序相关测序平台工作经验。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 385,
+            "end": 404,
+            "quote": "具有二代测序相关测序平台工作经验者甚佳"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-A339A1F3AE27",
+        "name": "有PCR上岗证（优先）",
+        "definition": "有PCR上岗证者优先（优先条件）。",
+        "dimension": "qualification",
+        "level": "preferred",
+        "verification_methods": [
+          "resume",
+          "document"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "持有PCR上岗证"
+          ],
+          "partial_rule": "简历提及参加过PCR相关培训或正在考取PCR上岗证但未明确持有，判为部分支撑。",
+          "contradiction_rule": "原文明确表示未持有PCR上岗证。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 405,
+            "end": 415,
+            "quote": "有PCR上岗证者优先"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      },
+      {
+        "criterion_id": "CRT-559AA4CFC8DD",
+        "name": "细致认真、处理事情有条不紊、吃苦耐劳",
+        "definition": "工作态度与个人素质：细致认真，处理事情有条不紊，吃苦耐劳。",
+        "dimension": "trait",
+        "level": "must",
+        "verification_methods": [
+          "interview"
+        ],
+        "evidence_standard": {
+          "required_facts": [
+            "本人陈述或面试中体现细致认真、处理事情有条不紊、吃苦耐劳的工作态度与素质"
+          ],
+          "partial_rule": "面试中仅体现部分素质（如仅体现细致认真但未体现吃苦耐劳），判为部分支撑。",
+          "contradiction_rule": "面试中本人明确表示不具备细致认真、有条不紊或吃苦耐劳的工作态度。"
+        },
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 417,
+            "end": 438,
+            "quote": "4、细致认真，处理事情有条不紊，吃苦耐劳。"
+          }
+        ],
+        "group_id": null,
+        "external_capability_id": null,
+        "review_status": "pending",
+        "revision_note": null
+      }
+    ],
+    "proposed_description": null,
+    "proposed_business_challenge": [],
+    "proposed_groups": [],
+    "proposed_hard_filter_ids": [
+      "CRT-CC148AB413B1",
+      "CRT-0CDC3590AC97",
+      "CRT-0BC39C5E6EEC"
+    ],
+    "proposed_red_line_ids": [],
+    "proposed_exclusions": [],
+    "issues": [
+      {
+        "issue_id": "ISS-3087AFF28627",
+        "kind": "evaluation_hint",
+        "message": "REQ-743C5E4A06DA（二代测序平台工作经验）与REQ-D16296FAFC05（PCR上岗证）原文均为优先条件，非硬性门槛，评估时按加分项处理。",
+        "severity": "warning",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 385,
+            "end": 404,
+            "quote": "具有二代测序相关测序平台工作经验者甚佳"
+          },
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 405,
+            "end": 415,
+            "quote": "有PCR上岗证者优先"
+          }
+        ],
+        "related_ids": [
+          "REQ-743C5E4A06DA",
+          "REQ-D16296FAFC05"
+        ]
+      },
+      {
+        "issue_id": "ISS-14CA9A9B25A6",
+        "kind": "evaluation_hint",
+        "message": "REQ-B5E7BD955C66为‘已持有检验师资格证’或‘一年内考取检验师资格证的资质’的OR必备资质，非例外放宽；面试时需确认候选人属于哪一分支及一年内考取承诺。",
+        "severity": "warning",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 327,
+            "end": 359,
+            "quote": "2、已经具有检验师资格证或者具有在一年内考取检验师资格证的资质。"
+          }
+        ],
+        "related_ids": [
+          "REQ-B5E7BD955C66"
+        ]
+      }
+    ],
+    "draft_sha256": "dcb7b6130abbbd1e4c0c5e7be80a6a008ba67222e2f3adfd51ccc27a1e0c5b00"
+  },
+  "jd_ir": {
+    "schema_version": "match-jd-ir/1.0",
+    "source_manifest": [
+      {
+        "source_id": "SRC-JD-0D97994A479F",
+        "kind": "jd",
+        "content_sha256": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a"
+      }
+    ],
+    "requirements": [
+      {
+        "clause_type": "responsibility",
+        "subject": "任职者",
+        "predicate": "完成",
+        "object": "二代测序相关实验工作，如DNA提取、建库、测序等",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "二代测序"
+          ],
+          "tools": [],
+          "methods": [
+            "DNA提取",
+            "建库",
+            "测序"
+          ],
+          "degree": null,
+          "scope": "严格按照实验要求",
+          "other": []
+        },
+        "explicit_level": null,
+        "conditions": [
+          "严格按照实验要求"
+        ],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-0246FAB52FAC",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 6,
+            "end": 44,
+            "quote": "1、严格按照实验要求，完成二代测序相关实验工作，如DNA提取、建库、测序等。"
+          }
+        ],
+        "source_text": "1、严格按照实验要求，完成二代测序相关实验工作，如DNA提取、建库、测序等。",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "responsibility",
+        "subject": "任职者",
+        "predicate": "完成维护",
+        "object": "二代测序流程中相关仪器",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "二代测序"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": "严格按照要求",
+          "other": []
+        },
+        "explicit_level": null,
+        "conditions": [
+          "严格按照要求"
+        ],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-27E8CB578E1B",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 45,
+            "end": 70,
+            "quote": "2、严格按照要求完成二代测序流程中相关仪器的维护。"
+          }
+        ],
+        "source_text": "2、严格按照要求完成二代测序流程中相关仪器的维护。",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "responsibility",
+        "subject": "任职者",
+        "predicate": "确保按时完成实验进度，及时向主管汇报实验进度方面的问题及困难",
+        "object": "实验进度",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-9FE3FFBF8F2B",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 71,
+            "end": 104,
+            "quote": "3、确保按时完成实验进度，及时向主管汇报实验进度方面的问题及困难。"
+          }
+        ],
+        "source_text": "3、确保按时完成实验进度，及时向主管汇报实验进度方面的问题及困难。",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "responsibility",
+        "subject": "任职者",
+        "predicate": "负责定标、质控工作，认真填写质控数据，保证检测结果的准确性",
+        "object": "各类仪器的定标、质控工作",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [
+            "定标",
+            "质控"
+          ],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-B487F4CAACEB",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 105,
+            "end": 142,
+            "quote": "4、负责各类仪器的定标、质控工作，认真填写质控数据，保证检测结果的准确性；"
+          }
+        ],
+        "source_text": "4、负责各类仪器的定标、质控工作，认真填写质控数据，保证检测结果的准确性；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "responsibility",
+        "subject": "任职者",
+        "predicate": "熟悉检测结果的临床意义及影响因素，能对报告单的结果做出合理的解释，做好病人原始资料、检测结果的登记、存档工作",
+        "object": "检测结果的临床意义及影响因素；报告单结果；病人原始资料、检测结果",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "临床检验"
+          ],
+          "tools": [],
+          "methods": [
+            "登记",
+            "存档"
+          ],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-0DCCECB09BB2",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 143,
+            "end": 200,
+            "quote": "5、熟悉检测结果的临床意义及影响因素，能对报告单的结果做出合理的解释，做好病人原始资料、检测结果的登记、存档工作。"
+          }
+        ],
+        "source_text": "5、熟悉检测结果的临床意义及影响因素，能对报告单的结果做出合理的解释，做好病人原始资料、检测结果的登记、存档工作。",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "responsibility",
+        "subject": "任职者",
+        "predicate": "认真做好实验室工作台面、使用器皿的浸泡、消毒工作",
+        "object": "实验室工作台面、使用器皿",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [
+            "浸泡",
+            "消毒"
+          ],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-5923BC81FFA5",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 201,
+            "end": 228,
+            "quote": "6、认真做好实验室工作台面、使用器皿的浸泡、消毒工作；"
+          }
+        ],
+        "source_text": "6、认真做好实验室工作台面、使用器皿的浸泡、消毒工作；",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "responsibility",
+        "subject": "任职者",
+        "predicate": "做好分类和存放工作",
+        "object": "实验废弃物和医用垃圾",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [
+            "分类",
+            "存放"
+          ],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-F4531BD84D87",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 228,
+            "end": 249,
+            "quote": "做好实验废弃物和医用垃圾的分类和存放工作。"
+          }
+        ],
+        "source_text": "做好实验废弃物和医用垃圾的分类和存放工作。",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "responsibility",
+        "subject": "任职者",
+        "predicate": "主动学习医学检验知识，关注国内外医学检验方面的最新信息，定期提交学习报告，提高检验技能和综合素质",
+        "object": "医学检验知识；国内外医学检验方面的最新信息；学习报告；检验技能和综合素质",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "医学检验"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": null,
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-7BD6C775A663",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 250,
+            "end": 301,
+            "quote": "7、主动学习医学检验知识，关注国内外医学检验方面的最新信息，定期提交学习报告，提高检验技能和综合素质。"
+          }
+        ],
+        "source_text": "7、主动学习医学检验知识，关注国内外医学检验方面的最新信息，定期提交学习报告，提高检验技能和综合素质。",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": "任职者",
+        "predicate": "具有",
+        "object": "本科及以上学历",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": "本科及以上",
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-B67676399FCC",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 311,
+            "end": 318,
+            "quote": "本科及以上学历"
+          }
+        ],
+        "source_text": "本科及以上学历",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": "任职者",
+        "predicate": "具有",
+        "object": "医学检验专业",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "医学检验"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-DA366CA4AE54",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 319,
+            "end": 325,
+            "quote": "医学检验专业"
+          }
+        ],
+        "source_text": "医学检验专业",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": "任职者",
+        "predicate": "已经具有检验师资格证或者具有在一年内考取检验师资格证的资质",
+        "object": "检验师资格证",
+        "qualifiers": {
+          "numbers": [
+            {
+              "operator": "lte",
+              "value": 1,
+              "upper_value": null,
+              "unit": "年",
+              "scope": "考取检验师资格证",
+              "source_ref": {
+                "source_id": "SRC-JD-0D97994A479F",
+                "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+                "start": 343,
+                "end": 355,
+                "quote": "在一年内考取检验师资格证"
+              }
+            }
+          ],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [
+          "已经具有检验师资格证或者具有在一年内考取检验师资格证的资质"
+        ],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-B5E7BD955C66",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 327,
+            "end": 359,
+            "quote": "2、已经具有检验师资格证或者具有在一年内考取检验师资格证的资质。"
+          }
+        ],
+        "source_text": "2、已经具有检验师资格证或者具有在一年内考取检验师资格证的资质。",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": "任职者",
+        "predicate": "熟悉",
+        "object": "分子生物学、细胞生物学基础理论及实验技能",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "分子生物学",
+            "细胞生物学"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-751DBCBEF17B",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 362,
+            "end": 384,
+            "quote": "熟悉分子生物学、细胞生物学基础理论及实验技能"
+          }
+        ],
+        "source_text": "熟悉分子生物学、细胞生物学基础理论及实验技能",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "preference",
+        "subject": "任职者",
+        "predicate": "具有",
+        "object": "二代测序相关测序平台工作经验",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [
+            "二代测序"
+          ],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "preferred",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-743C5E4A06DA",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 385,
+            "end": 404,
+            "quote": "具有二代测序相关测序平台工作经验者甚佳"
+          }
+        ],
+        "source_text": "具有二代测序相关测序平台工作经验者甚佳",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "preference",
+        "subject": "任职者",
+        "predicate": "有",
+        "object": "PCR上岗证",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "preferred",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-D16296FAFC05",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 405,
+            "end": 415,
+            "quote": "有PCR上岗证者优先"
+          }
+        ],
+        "source_text": "有PCR上岗证者优先",
+        "logic_refs": [],
+        "issue_ids": []
+      },
+      {
+        "clause_type": "requirement",
+        "subject": "任职者",
+        "predicate": "细致认真，处理事情有条不紊，吃苦耐劳",
+        "object": "工作态度与个人素质",
+        "qualifiers": {
+          "numbers": [],
+          "domains": [],
+          "tools": [],
+          "methods": [],
+          "degree": null,
+          "scope": null,
+          "other": []
+        },
+        "explicit_level": "must",
+        "conditions": [],
+        "polarity": "affirmative",
+        "residual_information": [],
+        "requirement_id": "REQ-33069AAD7A53",
+        "source_refs": [
+          {
+            "source_id": "SRC-JD-0D97994A479F",
+            "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+            "start": 417,
+            "end": 438,
+            "quote": "4、细致认真，处理事情有条不紊，吃苦耐劳。"
+          }
+        ],
+        "source_text": "4、细致认真，处理事情有条不紊，吃苦耐劳。",
+        "logic_refs": [],
+        "issue_ids": []
+      }
+    ],
+    "logic_groups": [],
+    "coverage": [
+      {
+        "clause_id": "CL-636CF0574728",
+        "source_ref": {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 6,
+          "end": 44,
+          "quote": "1、严格按照实验要求，完成二代测序相关实验工作，如DNA提取、建库、测序等。"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-0246FAB52FAC"
+        ],
+        "reason": "岗位职责语义单元"
+      },
+      {
+        "clause_id": "CL-48B9CFDE6748",
+        "source_ref": {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 45,
+          "end": 70,
+          "quote": "2、严格按照要求完成二代测序流程中相关仪器的维护。"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-27E8CB578E1B"
+        ],
+        "reason": "岗位职责语义单元"
+      },
+      {
+        "clause_id": "CL-B85003FCA055",
+        "source_ref": {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 71,
+          "end": 104,
+          "quote": "3、确保按时完成实验进度，及时向主管汇报实验进度方面的问题及困难。"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-9FE3FFBF8F2B"
+        ],
+        "reason": "岗位职责语义单元"
+      },
+      {
+        "clause_id": "CL-B00846FA263C",
+        "source_ref": {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 105,
+          "end": 142,
+          "quote": "4、负责各类仪器的定标、质控工作，认真填写质控数据，保证检测结果的准确性；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-B487F4CAACEB"
+        ],
+        "reason": "岗位职责语义单元"
+      },
+      {
+        "clause_id": "CL-AE157975D238",
+        "source_ref": {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 143,
+          "end": 200,
+          "quote": "5、熟悉检测结果的临床意义及影响因素，能对报告单的结果做出合理的解释，做好病人原始资料、检测结果的登记、存档工作。"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-0DCCECB09BB2"
+        ],
+        "reason": "岗位职责语义单元"
+      },
+      {
+        "clause_id": "CL-DADAE7344082",
+        "source_ref": {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 201,
+          "end": 228,
+          "quote": "6、认真做好实验室工作台面、使用器皿的浸泡、消毒工作；"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-5923BC81FFA5"
+        ],
+        "reason": "岗位职责语义单元"
+      },
+      {
+        "clause_id": "CL-2DA7C9DFC150",
+        "source_ref": {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 228,
+          "end": 249,
+          "quote": "做好实验废弃物和医用垃圾的分类和存放工作。"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-F4531BD84D87"
+        ],
+        "reason": "岗位职责语义单元"
+      },
+      {
+        "clause_id": "CL-0D6462422A21",
+        "source_ref": {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 250,
+          "end": 301,
+          "quote": "7、主动学习医学检验知识，关注国内外医学检验方面的最新信息，定期提交学习报告，提高检验技能和综合素质。"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-7BD6C775A663"
+        ],
+        "reason": "岗位职责语义单元"
+      },
+      {
+        "clause_id": "CL-7A9343073572",
+        "source_ref": {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 309,
+          "end": 326,
+          "quote": "1、本科及以上学历，医学检验专业。"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-B67676399FCC",
+          "REQ-DA366CA4AE54"
+        ],
+        "reason": "学历与专业拆分"
+      },
+      {
+        "clause_id": "CL-D8BEAFA076CF",
+        "source_ref": {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 327,
+          "end": 359,
+          "quote": "2、已经具有检验师资格证或者具有在一年内考取检验师资格证的资质。"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-B5E7BD955C66"
+        ],
+        "reason": "资格证要求含OR分支，保留为单个单元"
+      },
+      {
+        "clause_id": "CL-391EB15D0670",
+        "source_ref": {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 360,
+          "end": 416,
+          "quote": "3、熟悉分子生物学、细胞生物学基础理论及实验技能，具有二代测序相关测序平台工作经验者甚佳，有PCR上岗证者优先。"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-751DBCBEF17B",
+          "REQ-743C5E4A06DA",
+          "REQ-D16296FAFC05"
+        ],
+        "reason": "基础理论技能为必须，二代测序经验与PCR上岗证为优先"
+      },
+      {
+        "clause_id": "CL-E09CDE19BBF7",
+        "source_ref": {
+          "source_id": "SRC-JD-0D97994A479F",
+          "source_hash": "e49c853ff730363b347268039c0f2aafd13261bf3686fa22d38d75904b54312a",
+          "start": 417,
+          "end": 438,
+          "quote": "4、细致认真，处理事情有条不紊，吃苦耐劳。"
+        },
+        "disposition": "requirement",
+        "target_ids": [
+          "REQ-33069AAD7A53"
+        ],
+        "reason": "个人素质要求"
+      }
+    ],
+    "issues": [],
+    "isolated_coverage": [],
+    "validation_status": "valid",
+    "build_provenance": {
+      "provider": "bailian",
+      "model_id": "deepseek-v4.1-flash-1017",
+      "model_version": null,
+      "prompt_version": "jd-ir-extract/1.4",
+      "prompt_sha256": "e2825393c718622dadfef3c6a4dfaa5177179e7b45663f64326f716284a4be35",
+      "config_sha256": "9e9e052cb35263ca91f3838c8bbb6a12689458ed049188664397e0e56f5f8f9a",
+      "source_bundle_sha256": "07e91e3e27af913c21c8da67f7c83f841d7afd6dd206ccd47970bb979ce9c349",
+      "payload_sha256": "8f32ddd403f735c6de383301879b93faa3868ce22d3a67a8ff011a1a0c167492",
+      "response_sha256": "ea47b40cdaa91b5648a7ebf12b30046e5678f0b7003d1578bbecb57179955e58",
+      "schema_sha256": "57e4bced7614ac8e508322807b070e948d53e2ce80033de227b253efcbcff0e6",
+      "group_corrections": [],
+      "logical_requests": 1,
+      "attempts": 1,
+      "transport_retries": 0,
+      "stages": [
+        {
+          "stage": "extract",
+          "prompt_version": "jd-ir-extract/1.4",
+          "prompt_sha256": "e2825393c718622dadfef3c6a4dfaa5177179e7b45663f64326f716284a4be35",
+          "config_sha256": "9e9e052cb35263ca91f3838c8bbb6a12689458ed049188664397e0e56f5f8f9a",
+          "attempts": 1,
+          "provider_requests": 1,
+          "response_sha256": "ea47b40cdaa91b5648a7ebf12b30046e5678f0b7003d1578bbecb57179955e58"
+        }
+      ],
+      "repair_diff": null
+    },
+    "ir_id": "IR-095D0A10A9CF",
+    "ir_sha256": "142c4ed446992500e62f450b85e1d75defedf381f7b28f9860411f5195063d6e"
+  },
+  "validation": {
+    "state": "pending_review",
+    "jd_ir": {
+      "status": "valid",
+      "provider": "bailian",
+      "model_id": "deepseek-v4.1-flash-1017",
+      "model_version": null,
+      "prompt_version": "jd-ir-extract/1.4",
+      "prompt_sha256": "e2825393c718622dadfef3c6a4dfaa5177179e7b45663f64326f716284a4be35",
+      "config_sha256": "9e9e052cb35263ca91f3838c8bbb6a12689458ed049188664397e0e56f5f8f9a",
+      "source_bundle_sha256": "07e91e3e27af913c21c8da67f7c83f841d7afd6dd206ccd47970bb979ce9c349",
+      "payload_sha256": "8f32ddd403f735c6de383301879b93faa3868ce22d3a67a8ff011a1a0c167492",
+      "response_sha256": "ea47b40cdaa91b5648a7ebf12b30046e5678f0b7003d1578bbecb57179955e58",
+      "schema_sha256": "57e4bced7614ac8e508322807b070e948d53e2ce80033de227b253efcbcff0e6",
+      "group_corrections": [],
+      "logical_requests": 1,
+      "attempts": 1,
+      "transport_retries": 0,
+      "stages": [
+        {
+          "stage": "extract",
+          "prompt_version": "jd-ir-extract/1.4",
+          "prompt_sha256": "e2825393c718622dadfef3c6a4dfaa5177179e7b45663f64326f716284a4be35",
+          "config_sha256": "9e9e052cb35263ca91f3838c8bbb6a12689458ed049188664397e0e56f5f8f9a",
+          "attempts": 1,
+          "provider_requests": 1,
+          "response_sha256": "ea47b40cdaa91b5648a7ebf12b30046e5678f0b7003d1578bbecb57179955e58"
+        }
+      ],
+      "repair_diff": null
+    },
+    "policy_draft": {
+      "attempts": 1,
+      "provider_requests": 1,
+      "prompt_version": "policy-v2-draft-build/1.7",
+      "prompt_sha256": "10f0d8862597efcb9f65aacd7c6a1f569d0b18bf38addcc1efa4af8f22064b15",
+      "config_sha256": "a97d94d168a3115dd6cf811ddcc4f8491c8493ad07e519d7dc65a53c40b4ee56",
+      "schema_sha256": "90964dc3d5b3ad8682849fc6fc36cc4b9b2d7ed20bfc20909676a5756bea4a6f",
+      "payload_sha256": "0f6c2f8e776d396938abfbedd7ed15a2df14e1bed6c43a85dfdad21aa8b9fcb1",
+      "response_sha256": "fc9263fb79af43ce9326c6d7c0f5462da0a378ffff589d39596f60ff5d108f74"
+    },
+    "logical_requests": 2,
+    "jd_ir_ref": {
+      "ir_id": "IR-095D0A10A9CF",
+      "ir_sha256": "142c4ed446992500e62f450b85e1d75defedf381f7b28f9860411f5195063d6e"
+    },
+    "draft_sha256": "dcb7b6130abbbd1e4c0c5e7be80a6a008ba67222e2f3adfd51ccc27a1e0c5b00",
+    "issues_count": 2,
+    "criteria_count": 15,
+    "issue_counts": {
+      "business": 0,
+      "system": 0,
+      "guidance": 2
+    },
+    "merged_issues": [],
+    "filled_interview_evidence": []
+  }
+}

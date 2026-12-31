@@ -1,0 +1,106 @@
+{
+  "schema_version": "match-policy-review/2.0",
+  "policy_id": "POL-DISCIPLINE-OPS",
+  "draft_id": "DRF-E4EBBE0DD36F",
+  "draft_sha256": "d3b513126b1676509bb2c275e723606a123582d2883d29b1c55f6105965a66d7",
+  "evidence_guidelines_ref": {
+    "version": "match-evidence-guidelines/1.1",
+    "sha256": "d61ab1b67c91b9996c32350c36a6b7307c2457f0cee77e50fe98470af3e8cf32"
+  },
+  "jd_ir_ref": {
+    "ir_id": "IR-82247DAE277A",
+    "ir_sha256": "153a73a787719fc0e3354df7bd0376a66cfa182c34ac3d29324a74cff1cdefb1"
+  },
+  "validation_sha256": "d4f2175360feed70324fa493cdf6a5308d70e6b98417e02c925748ffcda4f240",
+  "review_kind": "business_approval",
+  "reviewed_by": "dingtalk:admin",
+  "reviewed_at": "2026-12-31T01:30:50Z",
+  "business_authorization_ref": "dingtalk-policy-autopublish:dingtalk:admin:2026-12-31T01:30:50Z",
+  "confirmed": true,
+  "confirm_all": true,
+  "decisions": [
+    {
+      "criterion_id": "CRT-0CA82B9DDAD7",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-BEC4291E356E",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-FB5CCE18DFED",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-3A8FE715A3C5",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-3FDB6304C9B9",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-76BCC70B3924",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-C639B6D57134",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-B97FBFD47AEE",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-D3DD7BFAA81C",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-F55049BD4AB6",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-F928E185F506",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-401FAD7DD47E",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-6C1E8E02F487",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-1BB795670A20",
+      "action": "pending"
+    }
+  ],
+  "group_decisions": [
+    {
+      "group_id": "GRP-6763E981AC94",
+      "action": "pending"
+    }
+  ],
+  "section_decisions": {
+    "description": "pending",
+    "business_challenge": "pending",
+    "hard_filter_ids": "pending",
+    "red_line_ids": "pending"
+  },
+  "exclusion_decisions": [],
+  "revision_reason": null,
+  "changes": {},
+  "issue_resolutions": [
+    {
+      "issue_id": "ISS-4923DE135E6F",
+      "action": "unresolved",
+      "reason": null
+    },
+    {
+      "issue_id": "ISS-35657A195038",
+      "action": "unresolved",
+      "reason": null
+    }
+  ]
+}

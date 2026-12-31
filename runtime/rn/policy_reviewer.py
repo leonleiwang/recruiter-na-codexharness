@@ -6,6 +6,7 @@ Safety boundaries:
   1. ``UPDATE_EVIDENCE_STANDARD`` (``required_facts`` / ``partial_rule`` / ``contradiction_rule``)
   2. ``UPDATE_CRITERION_TEXT`` (``name`` / ``definition``)
   3. ``DISABLE_HARD_FILTER`` (``is_hard_filter: true -> false`` for non-prohibition criteria)
+  4. ``ENABLE_HARD_FILTER`` (``is_hard_filter: false -> true`` for missed education/major/certificate hard gates)
 - Validates every patch atomically via ``revise_v2_draft`` and verifies with an
   independent lightweight regression check. Any failure rolls back cleanly to
   the original draft.
@@ -49,6 +50,7 @@ _REPAIR_OPERATIONS = (
     "UPDATE_EVIDENCE_STANDARD",
     "UPDATE_CRITERION_TEXT",
     "DISABLE_HARD_FILTER",
+    "ENABLE_HARD_FILTER",
 )
 _SEVERITIES = ("BLOCKING", "MAJOR", "MINOR")
 
@@ -60,7 +62,8 @@ _POLICY_V2_DEFAULT_RULES = (
     "3. 放宽性/豁免性说明（如‘无需相关工作经验’‘不限专业’‘有无经验均可’）绝不能设为 is_hard_filter=true。\n"
     "4. 同时要求 A 且 B 的复合硬门槛（如‘本科及以上且医学检验专业’），其 contradiction_rule 必须是反逻辑‘明确不满足 A 或明确不满足 B’，写成‘且’属于严重逻辑漏洞。\n"
     "5. 简历未提及/信息缺失一律按 unknown 处理，绝不等于反证（unknown ≠ fail）。\n"
-    "6. 模糊的‘XXX 及相关专业’或泛化‘相关行业背景’若原 JD 无显式一票否决措辞（如‘仅限某专业/专业不符不考虑’），不应单独设为 is_hard_filter=true（应作为非硬否决 must 进入能力排序，避免误杀高能力相近专业人才）。\n"
+    "6. 学历（education）、专业（major）、证书/资格证（certificate）三类正式任职要求（非「优先/甚佳」且非「不限/放宽」条款）默认必须设为硬门槛（is_hard_filter=true, level=must）；不要将其误报为 THRESHOLD_MISMATCH。若原 JD 明确要求学历/专业/证书但漏设硬门槛，应报 THRESHOLD_MISMATCH。\n"
+    "7. 工作经验/工作年限（work_experience）默认只作为普通 must 项判据（level=must, is_hard_filter=false），不设为硬门槛；若被误设为 is_hard_filter=true，应报 THRESHOLD_MISMATCH 并用 DISABLE_HARD_FILTER 改为 false。\n"
 )
 
 _REVIEWER_TASK = (
@@ -74,7 +77,7 @@ _REVIEWER_TASK = (
     "   - MISSING_REQUIREMENT：原 JD 明确要求的重要条件/资格在 Policy 中完全遗漏或丢失关键限定。\n"
     "   - UNSUPPORTED_OR_STRENGTHENED：无依据新增原 JD 没写的限制，或责任/能力强度被拔高/弱化（如“负责/协助/参与”被写成“主导/独立负责”，“了解”被写成“精通”）。\n"
     "   - NUMERIC_OR_LOGIC_MISMATCH：年限/数量/比例/范围/比较符错误，或把原文的 OR 拆成独立 AND、丢失例外条件。\n"
-    "   - THRESHOLD_MISMATCH：门槛级别误设（如把“无需相关工作经验”等放宽说明误设为 is_hard_filter=true，把无显式一票否决措辞的模糊“XXX相关专业/相关背景”单独设为 is_hard_filter=true，或把明示一票否决硬性条件漏标硬门槛）。\n"
+    "   - THRESHOLD_MISMATCH：门槛级别误设（如把“无需相关工作经验”等放宽说明或工作经验/年限要求误设为 is_hard_filter=true，或把正式任职要求中的学历/专业/证书资格证漏标硬门槛）。\n"
     "   - EVIDENCE_BOUNDARY_ERROR：Evidence Standard 边界错误（如把缺失/未提及写进 contradiction_rule、复合硬门槛 A且B 反证写成 非A且非B、把超上限年限当成部分满足、required_facts 拔高或过于死板）。\n"
     "   - SOURCE_AMBIGUITY：原 JD 本身存在明显歧义、未量化关键门槛、或不同条款互相矛盾，需 HR 拍板确认。\n"
     "4. 严重度分级：\n"
@@ -129,12 +132,13 @@ _REPAIR_TASK = (
     "对照 input.jd_sources 原文和 input.policy_v2_default_rules，生成最小化、精准的字段级 Patch。\n"
     "规则：\n"
     "1. 只允许修复 input.authorized_issues 列出的问题，禁止改动任何未授权的判据或字段。\n"
-    "2. 仅允许使用以下 3 种 operation：\n"
+    "2. 仅允许使用以下 4 种 operation：\n"
     "   - UPDATE_EVIDENCE_STANDARD：field 只能是 required_facts / partial_rule / contradiction_rule。"
     "若 field=required_facts，expected_old_list 和 new_list 必须填写非空字符串数组（expected_old_text/new_text 填 null）；"
     "若 field=partial_rule 或 contradiction_rule，expected_old_text 和 new_text 必须填写非空字符串（expected_old_list/new_list 填 null）。\n"
     "   - UPDATE_CRITERION_TEXT：field 只能是 name / definition，使用 expected_old_text 与 new_text。\n"
-    "   - DISABLE_HARD_FILTER：field 填 is_hard_filter，仅用于把误设的硬门槛改为 false（expected_old_text='true', new_text='false'）。\n"
+    "   - DISABLE_HARD_FILTER：field 填 is_hard_filter，仅用于把误设的硬门槛（如工作经验/放宽说明）改为 false（expected_old_text='true', new_text='false'）。\n"
+    "   - ENABLE_HARD_FILTER：field 填 is_hard_filter，仅用于补回漏设硬门槛的学历/专业/证书资格证要求（expected_old_text='false', new_text='true'；严禁用于工作经验、优先项或软素质）。\n"
     "3. expected_old_* 必须与 input.criteria 中当前值完全一致。\n"
     "4. 同一 (criterion_id, field) 至多生成 1 条操作。\n"
     "5. 修正后须严格忠实于原始 JD，不拔高、不弱化、不把未提及当成反证；复合硬门槛 A且B 的反证必须写成‘明确不满足 A 或明确不满足 B’。\n"
@@ -372,7 +376,17 @@ def review_policy_draft(
         if auto_fixable and canon_field == "is_hard_filter":
             basis_row = basis_by_cid.get(cid or "") or {}
             is_prohibition = basis_row.get("requirement_kind") == "prohibition"
-            auto_fixable = (cid in hard_ids) and (cid not in red_ids) and (not is_prohibition)
+            crit_row = next((c for c in (draft.get("proposed_criteria") or []) if isinstance(c, Mapping) and str(c.get("criterion_id") or "") == cid), {})
+            if cid in hard_ids:
+                auto_fixable = (cid not in red_ids) and (not is_prohibition)
+            else:
+                auto_fixable = (
+                    (cid not in red_ids)
+                    and (not is_prohibition)
+                    and basis_row.get("requirement_kind") != "work_experience"
+                    and basis_row.get("explicit_level") != "preferred"
+                    and str(crit_row.get("dimension") or "") != "trait"
+                )
 
         issues.append({
             "issue_id": f"REV-{idx:03d}",
@@ -580,6 +594,50 @@ def apply_controlled_patch(
                 "field": "is_hard_filter",
                 "old_value": True,
                 "new_value": False,
+                "issue_ids": issue_ids,
+                "reason": reason,
+            })
+        elif op == "ENABLE_HARD_FILTER":
+            if field != "is_hard_filter":
+                return {"applied": False, "error": f"PATCH_FIELD_FORBIDDEN:{field}"}
+            if str(op_item.get("expected_old_text") or "").strip().lower() != "false":
+                return {"applied": False, "error": "PATCH_ENABLE_HARD_REQUIRES_OLD_FALSE"}
+            if str(op_item.get("new_text") or "").strip().lower() != "true":
+                return {"applied": False, "error": "PATCH_ENABLE_HARD_REQUIRES_NEW_TRUE"}
+            if cid in hard_ids:
+                return {"applied": False, "error": f"PATCH_ALREADY_A_HARD_FILTER:{cid}"}
+            basis_row = basis_by_cid.get(cid)
+            if basis_row is None or cid in red_ids or basis_row.get("requirement_kind") == "prohibition":
+                return {"applied": False, "error": f"PATCH_CANNOT_ENABLE_PROHIBITION:{cid}"}
+            if basis_row.get("requirement_kind") == "work_experience":
+                return {"applied": False, "error": f"PATCH_CANNOT_ENABLE_WORK_EXPERIENCE:{cid}"}
+            if basis_row.get("explicit_level") == "preferred" or str(crit.get("dimension") or "") == "trait":
+                return {"applied": False, "error": f"PATCH_CANNOT_ENABLE_NON_HARD_KIND:{cid}"}
+            req_kind = str(basis_row.get("requirement_kind") or "other")
+            if req_kind not in {"education", "major", "certificate", "other"}:
+                req_kind = "other"
+            rule = resolve_policy_v2_rule(
+                requirement_kind=req_kind,
+                explicit_level="must",
+                explicit_hard=True,
+                allows_exception=False,
+            )
+            crit["level"] = "must"
+            basis_row["requirement_kind"] = req_kind
+            basis_row["explicit_level"] = "must"
+            basis_row["explicit_hard"] = True
+            basis_row["allows_exception"] = False
+            basis_row["basis"] = rule["basis"]
+            basis_row["prohibition_ref"] = None
+            basis_row["prohibited_fact"] = None
+            hard_ids.append(cid)
+            hard_changed = True
+            diff.append({
+                "criterion_id": cid,
+                "criterion_name": crit.get("name"),
+                "field": "is_hard_filter",
+                "old_value": False,
+                "new_value": True,
                 "issue_ids": issue_ids,
                 "reason": reason,
             })

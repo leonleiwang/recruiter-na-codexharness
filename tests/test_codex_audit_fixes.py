@@ -631,10 +631,18 @@ def test_experience_claim_and_date_header_duration():
 
 def test_policy_v2_default_rules_work_experience_is_non_hard_must():
     from match.policy_evidence.policy_v2 import resolve_policy_v2_rule
+    from match.policy_evidence.policy_v2_builder import _rule
 
-    assert resolve_policy_v2_rule(
-        requirement_kind="education", explicit_level=None, explicit_hard=False, allows_exception=False
-    )["hard_filter"] is True
+    for hard_kind in ("education", "major", "certificate"):
+        res = resolve_policy_v2_rule(
+            requirement_kind=hard_kind, explicit_level=None, explicit_hard=False, allows_exception=False
+        )
+        assert res["level"] == "must" and res["hard_filter"] is True and res["basis"] == "default_gate"
+        pref = resolve_policy_v2_rule(
+            requirement_kind=hard_kind, explicit_level="preferred", explicit_hard=False, allows_exception=False
+        )
+        assert pref["level"] == "preferred" and pref["hard_filter"] is False
+
     exp_default = resolve_policy_v2_rule(
         requirement_kind="work_experience", explicit_level=None, explicit_hard=False, allows_exception=False
     )
@@ -643,6 +651,36 @@ def test_policy_v2_default_rules_work_experience_is_non_hard_must():
         requirement_kind="work_experience", explicit_level=None, explicit_hard=True, allows_exception=False
     )
     assert exp_hard["level"] == "must" and exp_hard["hard_filter"] is True
+
+    # Builder _rule forces work_experience to non-hard must even if LLM sets explicit_hard=True
+    issues: list = []
+    req_unit = [{"clause_type": "requirement", "polarity": "affirmative", "explicit_level": None, "source_refs": []}]
+    pref_unit = [{"clause_type": "preference", "polarity": "affirmative", "explicit_level": "preferred", "source_refs": []}]
+
+    exp_rule, exp_basis = _rule(
+        {"requirement_kind": "work_experience", "dimension": "experience", "explicit_hard": True, "allows_exception": False, "requirement_ids": ["R1"], "definition": "2年经验"},
+        req_unit, "CRT-EXP", [], issues,
+    )
+    assert exp_rule["level"] == "must" and exp_rule["hard_filter"] is False
+    assert exp_basis["explicit_hard"] is False
+
+    major_rule, _ = _rule(
+        {"requirement_kind": "major", "dimension": "qualification", "explicit_hard": False, "allows_exception": False, "requirement_ids": ["R2"], "definition": "医学检验专业"},
+        req_unit, "CRT-MAJ", [], issues,
+    )
+    assert major_rule["level"] == "must" and major_rule["hard_filter"] is True
+
+    cert_rule, _ = _rule(
+        {"requirement_kind": "certificate", "dimension": "qualification", "explicit_hard": False, "allows_exception": False, "requirement_ids": ["R3"], "definition": "检验师资格证或一年内考取资质"},
+        req_unit, "CRT-CERT", [], issues,
+    )
+    assert cert_rule["level"] == "must" and cert_rule["hard_filter"] is True
+
+    pcr_pref_rule, _ = _rule(
+        {"requirement_kind": "certificate", "dimension": "qualification", "explicit_hard": False, "allows_exception": False, "requirement_ids": ["R4"], "definition": "有PCR上岗证者优先"},
+        pref_unit, "CRT-PCR", [], issues,
+    )
+    assert pcr_pref_rule["level"] == "preferred" and pcr_pref_rule["hard_filter"] is False
 
 
 def test_evidence_guidelines_v11_and_phd_experience_duration():

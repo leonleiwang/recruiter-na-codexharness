@@ -1,0 +1,99 @@
+{
+  "schema_version": "match-policy-review/2.0",
+  "policy_id": "POL-HRSSC-SPEC",
+  "draft_id": "DRF-AB4377CE0C1E",
+  "draft_sha256": "3b019bc80a81822117ec5d564a6ad49fbe710a954c662af054f08780743e6061",
+  "evidence_guidelines_ref": {
+    "version": "match-evidence-guidelines/1.1",
+    "sha256": "d61ab1b67c91b9996c32350c36a6b7307c2457f0cee77e50fe98470af3e8cf32"
+  },
+  "jd_ir_ref": {
+    "ir_id": "IR-BFD5425BE46F",
+    "ir_sha256": "11df9f4ab6c085aad2d055b6f84b9e05018d2458eb47ea01c36709b5393adb97"
+  },
+  "validation_sha256": "d576ceef0e9feea07ababb547f2aeac10bc5b99053f95c5eb6d54f8b11b820a4",
+  "review_kind": "business_approval",
+  "reviewed_by": "dingtalk:admin",
+  "reviewed_at": "2026-12-31T01:36:32Z",
+  "business_authorization_ref": "dingtalk-policy-approve:dingtalk:admin:2026-12-31T01:36:32Z",
+  "confirmed": true,
+  "confirm_all": true,
+  "decisions": [
+    {
+      "criterion_id": "CRT-B757C0941295",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-8EBEFFF1999C",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-D21668D41A5D",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-7B43170C30CC",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-ECB839E54AE5",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-2D5A026766D8",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-FE4B8529D7E9",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-FF2314632F8F",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-C36E4AA29B22",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-A94B485430A4",
+      "action": "pending"
+    },
+    {
+      "criterion_id": "CRT-EF8A9FC52F9B",
+      "action": "pending"
+    }
+  ],
+  "group_decisions": [],
+  "section_decisions": {
+    "description": "pending",
+    "business_challenge": "pending",
+    "hard_filter_ids": "pending",
+    "red_line_ids": "pending"
+  },
+  "exclusion_decisions": [],
+  "revision_reason": null,
+  "changes": {},
+  "issue_resolutions": [
+    {
+      "issue_id": "ISS-FE28F743283B",
+      "action": "resolve",
+      "reason": "按新规则升级：学历/专业/证书为硬门槛，工作经验为普通must"
+    },
+    {
+      "issue_id": "ISS-76F83A9C3B9B",
+      "action": "unresolved",
+      "reason": null
+    },
+    {
+      "issue_id": "ISS-69427CF75960",
+      "action": "resolve",
+      "reason": "按新规则升级：学历/专业/证书为硬门槛，工作经验为普通must"
+    },
+    {
+      "issue_id": "ISS-94CD904594DD",
+      "action": "unresolved",
+      "reason": null
+    }
+  ]
+}

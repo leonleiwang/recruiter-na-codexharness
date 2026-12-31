@@ -1,6 +1,6 @@
 {
   "policy_id": "POL-INFECT-PM",
-  "latest_version": 3,
+  "latest_version": 4,
   "versions": [
     {
       "version": 1,
@@ -28,6 +28,15 @@
       "profile_id": null,
       "approved_by": "dingtalk:system:policy_upgrade",
       "approved_at": "2026-12-30T07:18:31Z"
+    },
+    {
+      "version": 4,
+      "snapshot_sha256": "ea09eeb58f0c698bc230a71209e1a68921cea9ab75985341f6f3b98f169fb074",
+      "role_id": "INFECT_PM",
+      "role_name": "感染学科方向产品经理",
+      "profile_id": null,
+      "approved_by": "dingtalk:admin",
+      "approved_at": "2026-12-31T01:31:10Z"
     }
   ]
 }

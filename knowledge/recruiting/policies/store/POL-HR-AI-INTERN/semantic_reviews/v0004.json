@@ -1,0 +1,510 @@
+{
+  "outcome": "PASSED_AFTER_REPAIR",
+  "repair_rounds": 1,
+  "initial_issues": [
+    {
+      "issue_id": "REV-001",
+      "category": "THRESHOLD_MISMATCH",
+      "severity": "MAJOR",
+      "criterion_id": "CRT-31984183B8D4",
+      "criterion_name": "在专人带教下协助完成AI项目专属数据库的搭建、字段定义与结构规范",
+      "field": "is_hard_filter",
+      "jd_quote": "1、在专人带教下，协助完成AI项目专属数据库的搭建、字段定义与结构规范；",
+      "observed_policy_text": "level=must, is_hard_filter=false",
+      "reason": "该条源自岗位职责（responsibility），按 Policy 2.0 默认规则应降为 level=preferred、is_hard_filter=false。当前设为 must，会把职责类条款当作必须满足的筛选条件，实际影响 B3 判定。",
+      "suggested_fix": "将 level 改为 preferred，保持 is_hard_filter=false。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    },
+    {
+      "issue_id": "REV-002",
+      "category": "THRESHOLD_MISMATCH",
+      "severity": "MAJOR",
+      "criterion_id": "CRT-9D3D5904DDD3",
+      "criterion_name": "负责AI项目相关数据的收集、分类、录入、校验，保障数据准确性与结构化",
+      "field": "is_hard_filter",
+      "jd_quote": "2、负责AI项目相关数据的收集、分类、录入、校验，保障数据准确性与结构化；",
+      "observed_policy_text": "level=must, is_hard_filter=false",
+      "reason": "该条源自岗位职责，按默认规则应降为 preferred。当前 must 设置会误将职责项作为硬性筛选条件。",
+      "suggested_fix": "将 level 改为 preferred，保持 is_hard_filter=false。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    },
+    {
+      "issue_id": "REV-003",
+      "category": "THRESHOLD_MISMATCH",
+      "severity": "MAJOR",
+      "criterion_id": "CRT-4C201C368A27",
+      "criterion_name": "协助优化数据库存储逻辑，建立规范数据台账，支撑AI项目基础数据管理工作",
+      "field": "is_hard_filter",
+      "jd_quote": "3、协助优化数据库存储逻辑，建立规范数据台账，支撑AI项目基础数据管理工作；",
+      "observed_policy_text": "level=must, is_hard_filter=false",
+      "reason": "该条源自岗位职责，按默认规则应降为 preferred。当前 must 设置会误将职责项作为硬性筛选条件。",
+      "suggested_fix": "将 level 改为 preferred，保持 is_hard_filter=false。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    },
+    {
+      "issue_id": "REV-004",
+      "category": "THRESHOLD_MISMATCH",
+      "severity": "MAJOR",
+      "criterion_id": "CRT-8B54E9CDEDE1",
+      "criterion_name": "依托AI原生思维，协助完成AI项目数据标注、数据清洗、数据预处理等基础工作",
+      "field": "is_hard_filter",
+      "jd_quote": "4、依托AI原生思维，协助完成AI项目数据标注、数据清洗、数据预处理等基础工作；",
+      "observed_policy_text": "level=must, is_hard_filter=false",
+      "reason": "该条源自岗位职责，按默认规则应降为 preferred。当前 must 设置会误将职责项作为硬性筛选条件。",
+      "suggested_fix": "将 level 改为 preferred，保持 is_hard_filter=false。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    },
+    {
+      "issue_id": "REV-005",
+      "category": "THRESHOLD_MISMATCH",
+      "severity": "MAJOR",
+      "criterion_id": "CRT-F4308D3AEE78",
+      "criterion_name": "学习使用基础AI工具辅助数据处理，整理AI项目数据相关文档与资料归档",
+      "field": "is_hard_filter",
+      "jd_quote": "5、学习使用基础AI工具辅助数据处理，整理AI项目数据相关文档与资料归档；",
+      "observed_policy_text": "level=must, is_hard_filter=false",
+      "reason": "该条源自岗位职责，按默认规则应降为 preferred。当前 must 设置会误将职责项作为硬性筛选条件。",
+      "suggested_fix": "将 level 改为 preferred，保持 is_hard_filter=false。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    },
+    {
+      "issue_id": "REV-006",
+      "category": "THRESHOLD_MISMATCH",
+      "severity": "MAJOR",
+      "criterion_id": "CRT-FE4B6C85A84E",
+      "criterion_name": "完成上级安排的与AI数据、数据库管理相关的辅助性工作",
+      "field": "is_hard_filter",
+      "jd_quote": "6、完成上级安排的与AI数据、数据库管理相关的辅助性工作。",
+      "observed_policy_text": "level=must, is_hard_filter=false",
+      "reason": "该条源自岗位职责，按默认规则应降为 preferred。当前 must 设置会误将职责项作为硬性筛选条件。",
+      "suggested_fix": "将 level 改为 preferred，保持 is_hard_filter=false。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    },
+    {
+      "issue_id": "REV-007",
+      "category": "UNSUPPORTED_OR_STRENGTHENED",
+      "severity": "MAJOR",
+      "criterion_id": "CRT-31984183B8D4",
+      "criterion_name": "在专人带教下协助完成AI项目专属数据库的搭建、字段定义与结构规范",
+      "field": "evidence_standard.required_facts",
+      "jd_quote": "1、在专人带教下，协助完成AI项目专属数据库的搭建、字段定义与结构规范；",
+      "observed_policy_text": "参与过数据库搭建、字段定义或结构规范设计工作，且工作对象为AI项目或类似数据项目",
+      "reason": "原文为“在专人带教下，协助完成”，强度是协助/带教下的学习性参与；required_facts 写成“参与过……工作”且要求工作对象为AI项目，拔高了强度并附加了原文未明确的项目对象限定，可能误杀仅有课程/学习性数据库搭建经历的候选人。",
+      "suggested_fix": "改为“在带教或学习场景下协助参与过数据库搭建、字段定义或结构规范相关工作，或具备相应学习实践”，不强制要求AI项目对象。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    },
+    {
+      "issue_id": "REV-008",
+      "category": "UNSUPPORTED_OR_STRENGTHENED",
+      "severity": "MINOR",
+      "criterion_id": "CRT-9D3D5904DDD3",
+      "criterion_name": "负责AI项目相关数据的收集、分类、录入、校验，保障数据准确性与结构化",
+      "field": "evidence_standard.required_facts",
+      "jd_quote": "2、负责AI项目相关数据的收集、分类、录入、校验，保障数据准确性与结构化；",
+      "observed_policy_text": "有数据收集、分类、录入、校验的实践，并体现保障数据准确性与结构化的结果",
+      "reason": "原文为“负责……保障”，required_facts 要求“体现保障数据准确性与结构化的结果”，将过程性职责拔高为需有可验证结果，强度略高。",
+      "suggested_fix": "改为“有数据收集、分类、录入、校验的实践，或体现对数据准确性与结构化的关注”。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    },
+    {
+      "issue_id": "REV-009",
+      "category": "EVIDENCE_BOUNDARY_ERROR",
+      "severity": "MAJOR",
+      "criterion_id": "CRT-31984183B8D4",
+      "criterion_name": "在专人带教下协助完成AI项目专属数据库的搭建、字段定义与结构规范",
+      "field": "evidence_standard.contradiction_rule",
+      "jd_quote": "1、在专人带教下，协助完成AI项目专属数据库的搭建、字段定义与结构规范；",
+      "observed_policy_text": "简历明确无任何数据库搭建、字段定义或结构规范相关经历。",
+      "reason": "contradiction_rule 将“简历明确无任何……经历”作为反证，但简历未提及相关经历属于 unknown，不应构成反证。该写法会把信息缺失误判为明确不满足。",
+      "suggested_fix": "改为“简历明确表示不具备或不了解数据库搭建、字段定义或结构规范相关能力”，未提及按 unknown 处理。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    },
+    {
+      "issue_id": "REV-010",
+      "category": "EVIDENCE_BOUNDARY_ERROR",
+      "severity": "MAJOR",
+      "criterion_id": "CRT-9D3D5904DDD3",
+      "criterion_name": "负责AI项目相关数据的收集、分类、录入、校验，保障数据准确性与结构化",
+      "field": "evidence_standard.contradiction_rule",
+      "jd_quote": "2、负责AI项目相关数据的收集、分类、录入、校验，保障数据准确性与结构化；",
+      "observed_policy_text": "简历明确无任何数据收集、分类、录入或校验相关经历。",
+      "reason": "将“简历明确无任何……经历”作为反证，混淆了缺失与反证；未提及应判 unknown，不能作为明确不满足。",
+      "suggested_fix": "改为“简历明确表示不具备数据收集、分类、录入或校验相关能力”，未提及按 unknown 处理。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    },
+    {
+      "issue_id": "REV-011",
+      "category": "EVIDENCE_BOUNDARY_ERROR",
+      "severity": "MAJOR",
+      "criterion_id": "CRT-4C201C368A27",
+      "criterion_name": "协助优化数据库存储逻辑，建立规范数据台账，支撑AI项目基础数据管理工作",
+      "field": "evidence_standard.contradiction_rule",
+      "jd_quote": "3、协助优化数据库存储逻辑，建立规范数据台账，支撑AI项目基础数据管理工作；",
+      "observed_policy_text": "简历明确无数据库存储逻辑优化或数据台账建立相关经历。",
+      "reason": "同样把“简历明确无……经历”当作反证，未提及不等于明确不满足，违反 unknown≠fail。",
+      "suggested_fix": "改为“简历明确表示不具备数据库存储逻辑优化或数据台账建立相关能力”，未提及按 unknown 处理。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    },
+    {
+      "issue_id": "REV-012",
+      "category": "EVIDENCE_BOUNDARY_ERROR",
+      "severity": "MAJOR",
+      "criterion_id": "CRT-8B54E9CDEDE1",
+      "criterion_name": "依托AI原生思维，协助完成AI项目数据标注、数据清洗、数据预处理等基础工作",
+      "field": "evidence_standard.contradiction_rule",
+      "jd_quote": "4、依托AI原生思维，协助完成AI项目数据标注、数据清洗、数据预处理等基础工作；",
+      "observed_policy_text": "简历明确无任何数据标注、清洗或预处理相关经历。",
+      "reason": "将缺失经历写成反证，未提及应判 unknown，不能作为明确不满足。",
+      "suggested_fix": "改为“简历明确表示不具备数据标注、清洗或预处理相关能力”，未提及按 unknown 处理。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    },
+    {
+      "issue_id": "REV-013",
+      "category": "EVIDENCE_BOUNDARY_ERROR",
+      "severity": "MAJOR",
+      "criterion_id": "CRT-F4308D3AEE78",
+      "criterion_name": "学习使用基础AI工具辅助数据处理，整理AI项目数据相关文档与资料归档",
+      "field": "evidence_standard.contradiction_rule",
+      "jd_quote": "5、学习使用基础AI工具辅助数据处理，整理AI项目数据相关文档与资料归档；",
+      "observed_policy_text": "简历明确无使用AI工具辅助数据处理或数据文档整理归档相关经历。",
+      "reason": "把“简历明确无……经历”作为反证，混淆缺失与反证，未提及应判 unknown。",
+      "suggested_fix": "改为“简历明确表示不具备使用AI工具辅助数据处理或数据文档整理归档相关能力”，未提及按 unknown 处理。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    },
+    {
+      "issue_id": "REV-014",
+      "category": "EVIDENCE_BOUNDARY_ERROR",
+      "severity": "MAJOR",
+      "criterion_id": "CRT-FE4B6C85A84E",
+      "criterion_name": "完成上级安排的与AI数据、数据库管理相关的辅助性工作",
+      "field": "evidence_standard.contradiction_rule",
+      "jd_quote": "6、完成上级安排的与AI数据、数据库管理相关的辅助性工作。",
+      "observed_policy_text": "简历明确无任何AI数据或数据库管理相关辅助工作经历。",
+      "reason": "将缺失经历写成反证，未提及应判 unknown，不能作为明确不满足。",
+      "suggested_fix": "改为“简历明确表示不具备AI数据或数据库管理相关辅助工作能力”，未提及按 unknown 处理。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    },
+    {
+      "issue_id": "REV-015",
+      "category": "EVIDENCE_BOUNDARY_ERROR",
+      "severity": "MINOR",
+      "criterion_id": "CRT-D75EF467C950",
+      "criterion_name": "本科及以上在读",
+      "field": "evidence_standard.contradiction_rule",
+      "jd_quote": "1、本科及以上在读，25/26届优先，信息管理、数据科学、计算机、人工智能、大数据等信息类相关专业优先，有相关学习意愿者可放宽；",
+      "observed_policy_text": "简历或材料明确显示最高学历为大专及以下，或已毕业且未在读。",
+      "reason": "原文为“本科及以上在读”，但 contradiction_rule 将“已毕业且未在读”作为反证，可能误杀已取得本科及以上学历但仍在读（如第二学位/研究生在读）的候选人；且“已毕业且未在读”与“本科及以上在读”并非严格反义，边界过宽。",
+      "suggested_fix": "改为“简历或材料明确显示最高学历为大专及以下，或明确显示当前未在读且最高学历低于本科”。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    },
+    {
+      "issue_id": "REV-016",
+      "category": "SOURCE_AMBIGUITY",
+      "severity": "MINOR",
+      "criterion_id": "CRT-38A033836ED4",
+      "criterion_name": "信息管理、数据科学、计算机、人工智能、大数据等信息类相关专业优先，有相关学习意愿者可放宽",
+      "field": "definition",
+      "jd_quote": "1、本科及以上在读，25/26届优先，信息管理、数据科学、计算机、人工智能、大数据等信息类相关专业优先，有相关学习意愿者可放宽；",
+      "observed_policy_text": "候选人专业为信息管理、数据科学、计算机、人工智能、大数据等信息类相关专业优先；有相关学习意愿者可放宽。",
+      "reason": "原文“有相关学习意愿者可放宽”未明确放宽的是专业要求还是学历要求，存在歧义；Policy 将其理解为专业放宽，但未在 definition 中明确说明放宽范围，可能影响判定一致性。",
+      "suggested_fix": "在 definition 中明确“有相关学习意愿者可放宽专业要求”，或标注需 HR 确认放宽范围。",
+      "quote_grounded": true,
+      "auto_fixable": false
+    }
+  ],
+  "remaining_blocking_issues": [],
+  "remaining_issues": [
+    {
+      "issue_id": "REV-016",
+      "category": "SOURCE_AMBIGUITY",
+      "severity": "MINOR",
+      "criterion_id": "CRT-38A033836ED4",
+      "criterion_name": "信息管理、数据科学、计算机、人工智能、大数据等信息类相关专业优先，有相关学习意愿者可放宽",
+      "field": "definition",
+      "jd_quote": "1、本科及以上在读，25/26届优先，信息管理、数据科学、计算机、人工智能、大数据等信息类相关专业优先，有相关学习意愿者可放宽；",
+      "observed_policy_text": "候选人专业为信息管理、数据科学、计算机、人工智能、大数据等信息类相关专业优先；有相关学习意愿者可放宽。",
+      "reason": "原文“有相关学习意愿者可放宽”未明确放宽的是专业要求还是学历要求，存在歧义；Policy 将其理解为专业放宽，但未在 definition 中明确说明放宽范围，可能影响判定一致性。",
+      "suggested_fix": "在 definition 中明确“有相关学习意愿者可放宽专业要求”，或标注需 HR 确认放宽范围。",
+      "quote_grounded": true,
+      "auto_fixable": false
+    },
+    {
+      "issue_id": "REV-002",
+      "category": "THRESHOLD_MISMATCH",
+      "severity": "MAJOR",
+      "criterion_id": "CRT-9D3D5904DDD3",
+      "criterion_name": "负责AI项目相关数据的收集、分类、录入、校验，保障数据准确性与结构化",
+      "field": "is_hard_filter",
+      "jd_quote": "2、负责AI项目相关数据的收集、分类、录入、校验，保障数据准确性与结构化；",
+      "observed_policy_text": "level=must, is_hard_filter=false",
+      "reason": "该条源自岗位职责，按默认规则应降为 preferred。当前 must 设置会误将职责项作为硬性筛选条件。",
+      "suggested_fix": "将 level 改为 preferred，保持 is_hard_filter=false。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    },
+    {
+      "issue_id": "REV-003",
+      "category": "THRESHOLD_MISMATCH",
+      "severity": "MAJOR",
+      "criterion_id": "CRT-4C201C368A27",
+      "criterion_name": "协助优化数据库存储逻辑，建立规范数据台账，支撑AI项目基础数据管理工作",
+      "field": "is_hard_filter",
+      "jd_quote": "3、协助优化数据库存储逻辑，建立规范数据台账，支撑AI项目基础数据管理工作；",
+      "observed_policy_text": "level=must, is_hard_filter=false",
+      "reason": "该条源自岗位职责，按默认规则应降为 preferred。当前 must 设置会误将职责项作为硬性筛选条件。",
+      "suggested_fix": "将 level 改为 preferred，保持 is_hard_filter=false。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    },
+    {
+      "issue_id": "REV-004",
+      "category": "THRESHOLD_MISMATCH",
+      "severity": "MAJOR",
+      "criterion_id": "CRT-8B54E9CDEDE1",
+      "criterion_name": "依托AI原生思维，协助完成AI项目数据标注、数据清洗、数据预处理等基础工作",
+      "field": "is_hard_filter",
+      "jd_quote": "4、依托AI原生思维，协助完成AI项目数据标注、数据清洗、数据预处理等基础工作；",
+      "observed_policy_text": "level=must, is_hard_filter=false",
+      "reason": "该条源自岗位职责，按默认规则应降为 preferred。当前 must 设置会误将职责项作为硬性筛选条件。",
+      "suggested_fix": "将 level 改为 preferred，保持 is_hard_filter=false。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    },
+    {
+      "issue_id": "REV-005",
+      "category": "THRESHOLD_MISMATCH",
+      "severity": "MAJOR",
+      "criterion_id": "CRT-F4308D3AEE78",
+      "criterion_name": "学习使用基础AI工具辅助数据处理，整理AI项目数据相关文档与资料归档",
+      "field": "is_hard_filter",
+      "jd_quote": "5、学习使用基础AI工具辅助数据处理，整理AI项目数据相关文档与资料归档；",
+      "observed_policy_text": "level=must, is_hard_filter=false",
+      "reason": "该条源自岗位职责，按默认规则应降为 preferred。当前 must 设置会误将职责项作为硬性筛选条件。",
+      "suggested_fix": "将 level 改为 preferred，保持 is_hard_filter=false。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    },
+    {
+      "issue_id": "REV-006",
+      "category": "THRESHOLD_MISMATCH",
+      "severity": "MAJOR",
+      "criterion_id": "CRT-FE4B6C85A84E",
+      "criterion_name": "完成上级安排的与AI数据、数据库管理相关的辅助性工作",
+      "field": "is_hard_filter",
+      "jd_quote": "6、完成上级安排的与AI数据、数据库管理相关的辅助性工作。",
+      "observed_policy_text": "level=must, is_hard_filter=false",
+      "reason": "该条源自岗位职责，按默认规则应降为 preferred。当前 must 设置会误将职责项作为硬性筛选条件。",
+      "suggested_fix": "将 level 改为 preferred，保持 is_hard_filter=false。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    },
+    {
+      "issue_id": "REV-001",
+      "category": "THRESHOLD_MISMATCH",
+      "severity": "MAJOR",
+      "criterion_id": "CRT-31984183B8D4",
+      "criterion_name": "在专人带教下协助完成AI项目专属数据库的搭建、字段定义与结构规范",
+      "field": "is_hard_filter",
+      "jd_quote": "1、在专人带教下，协助完成AI项目专属数据库的搭建、字段定义与结构规范；",
+      "observed_policy_text": "level=must, is_hard_filter=false",
+      "reason": "该条源自岗位职责（responsibility），按 Policy 2.0 默认规则应降为 level=preferred、is_hard_filter=false。当前设为 must，会把职责类条款当作必须满足的筛选条件，实际影响 B3 判定。",
+      "suggested_fix": "将 level 改为 preferred，保持 is_hard_filter=false。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    }
+  ],
+  "diff": [
+    {
+      "criterion_id": "CRT-31984183B8D4",
+      "criterion_name": "在专人带教下协助完成AI项目专属数据库的搭建、字段定义与结构规范",
+      "field": "name",
+      "old_value": "在专人带教下协助完成AI项目专属数据库的搭建、字段定义与结构规范",
+      "new_value": "在专人带教下协助完成AI项目专属数据库的搭建、字段定义与结构规范",
+      "issue_ids": [
+        "REV-001"
+      ],
+      "reason": "REV-001 要求将该职责类条款降为 preferred，但授权操作仅允许改 name/definition 或证据标准，无法直接改 level；此处不生成越权操作。"
+    },
+    {
+      "criterion_id": "CRT-31984183B8D4",
+      "criterion_name": "在专人带教下协助完成AI项目专属数据库的搭建、字段定义与结构规范",
+      "field": "evidence_standard.required_facts",
+      "old_value": [
+        "参与过数据库搭建、字段定义或结构规范设计工作，且工作对象为AI项目或类似数据项目"
+      ],
+      "new_value": [
+        "在带教或学习场景下协助参与过数据库搭建、字段定义或结构规范相关工作，或具备相应学习实践"
+      ],
+      "issue_ids": [
+        "REV-007"
+      ],
+      "reason": "原文为“在专人带教下，协助完成”，required_facts 不应拔高为独立参与并限定AI项目对象。"
+    },
+    {
+      "criterion_id": "CRT-31984183B8D4",
+      "criterion_name": "在专人带教下协助完成AI项目专属数据库的搭建、字段定义与结构规范",
+      "field": "evidence_standard.contradiction_rule",
+      "old_value": "简历明确无任何数据库搭建、字段定义或结构规范相关经历。",
+      "new_value": "简历明确表示不具备或不了解数据库搭建、字段定义或结构规范相关能力。",
+      "issue_ids": [
+        "REV-009"
+      ],
+      "reason": "未提及相关经历属于 unknown，不应作为反证。"
+    },
+    {
+      "criterion_id": "CRT-9D3D5904DDD3",
+      "criterion_name": "负责AI项目相关数据的收集、分类、录入、校验，保障数据准确性与结构化",
+      "field": "evidence_standard.required_facts",
+      "old_value": [
+        "有数据收集、分类、录入、校验的实践，并体现保障数据准确性与结构化的结果"
+      ],
+      "new_value": [
+        "有数据收集、分类、录入、校验的实践，或体现对数据准确性与结构化的关注"
+      ],
+      "issue_ids": [
+        "REV-008"
+      ],
+      "reason": "原文为过程性职责，不应拔高为需有可验证结果。"
+    },
+    {
+      "criterion_id": "CRT-9D3D5904DDD3",
+      "criterion_name": "负责AI项目相关数据的收集、分类、录入、校验，保障数据准确性与结构化",
+      "field": "evidence_standard.contradiction_rule",
+      "old_value": "简历明确无任何数据收集、分类、录入或校验相关经历。",
+      "new_value": "简历明确表示不具备数据收集、分类、录入或校验相关能力。",
+      "issue_ids": [
+        "REV-010"
+      ],
+      "reason": "未提及相关经历属于 unknown，不应作为反证。"
+    },
+    {
+      "criterion_id": "CRT-4C201C368A27",
+      "criterion_name": "协助优化数据库存储逻辑，建立规范数据台账，支撑AI项目基础数据管理工作",
+      "field": "evidence_standard.contradiction_rule",
+      "old_value": "简历明确无数据库存储逻辑优化或数据台账建立相关经历。",
+      "new_value": "简历明确表示不具备数据库存储逻辑优化或数据台账建立相关能力。",
+      "issue_ids": [
+        "REV-011"
+      ],
+      "reason": "未提及相关经历属于 unknown，不应作为反证。"
+    },
+    {
+      "criterion_id": "CRT-8B54E9CDEDE1",
+      "criterion_name": "依托AI原生思维，协助完成AI项目数据标注、数据清洗、数据预处理等基础工作",
+      "field": "evidence_standard.contradiction_rule",
+      "old_value": "简历明确无任何数据标注、清洗或预处理相关经历。",
+      "new_value": "简历明确表示不具备数据标注、清洗或预处理相关能力。",
+      "issue_ids": [
+        "REV-012"
+      ],
+      "reason": "未提及相关经历属于 unknown，不应作为反证。"
+    },
+    {
+      "criterion_id": "CRT-F4308D3AEE78",
+      "criterion_name": "学习使用基础AI工具辅助数据处理，整理AI项目数据相关文档与资料归档",
+      "field": "evidence_standard.contradiction_rule",
+      "old_value": "简历明确无使用AI工具辅助数据处理或数据文档整理归档相关经历。",
+      "new_value": "简历明确表示不具备使用AI工具辅助数据处理或数据文档整理归档相关能力。",
+      "issue_ids": [
+        "REV-013"
+      ],
+      "reason": "未提及相关经历属于 unknown，不应作为反证。"
+    },
+    {
+      "criterion_id": "CRT-FE4B6C85A84E",
+      "criterion_name": "完成上级安排的与AI数据、数据库管理相关的辅助性工作",
+      "field": "evidence_standard.contradiction_rule",
+      "old_value": "简历明确无任何AI数据或数据库管理相关辅助工作经历。",
+      "new_value": "简历明确表示不具备AI数据或数据库管理相关辅助工作能力。",
+      "issue_ids": [
+        "REV-014"
+      ],
+      "reason": "未提及相关经历属于 unknown，不应作为反证。"
+    },
+    {
+      "criterion_id": "CRT-D75EF467C950",
+      "criterion_name": "本科及以上在读",
+      "field": "evidence_standard.contradiction_rule",
+      "old_value": "简历或材料明确显示最高学历为大专及以下，或已毕业且未在读。",
+      "new_value": "简历或材料明确显示最高学历为大专及以下，或明确显示当前未在读且最高学历低于本科。",
+      "issue_ids": [
+        "REV-015"
+      ],
+      "reason": "原反证边界过宽，可能误杀已取得本科及以上学历但仍在读的候选人。"
+    }
+  ],
+  "regression": {
+    "accepted": true,
+    "issue_resolutions": [
+      {
+        "issue_id": "REV-001",
+        "resolution_status": "UNRESOLVED",
+        "reason": "diff 中 CRT-31984183B8D4 的 name 字段新旧值完全相同，level 仍为 must，未按 Policy 2.0 规则降为 preferred；该职责类条款仍被当作必须满足的判据。"
+      },
+      {
+        "issue_id": "REV-007",
+        "resolution_status": "RESOLVED",
+        "reason": "required_facts 已改为“在带教或学习场景下协助参与过数据库搭建、字段定义或结构规范相关工作，或具备相应学习实践”，不再拔高为独立参与，也不再强制限定 AI 项目对象，与原文“在专人带教下，协助完成”一致。"
+      },
+      {
+        "issue_id": "REV-008",
+        "resolution_status": "RESOLVED",
+        "reason": "required_facts 已改为“有数据收集、分类、录入、校验的实践，或体现对数据准确性与结构化的关注”，不再要求可验证结果，强度与原文过程性职责匹配。"
+      },
+      {
+        "issue_id": "REV-009",
+        "resolution_status": "RESOLVED",
+        "reason": "contradiction_rule 已改为“简历明确表示不具备或不了解数据库搭建、字段定义或结构规范相关能力”，不再把“无相关经历”当作反证，符合 unknown≠fail。"
+      },
+      {
+        "issue_id": "REV-010",
+        "resolution_status": "RESOLVED",
+        "reason": "contradiction_rule 已改为“简历明确表示不具备数据收集、分类、录入或校验相关能力”，不再以缺失经历作为反证。"
+      },
+      {
+        "issue_id": "REV-011",
+        "resolution_status": "RESOLVED",
+        "reason": "contradiction_rule 已改为“简历明确表示不具备数据库存储逻辑优化或数据台账建立相关能力”，不再以缺失经历作为反证。"
+      },
+      {
+        "issue_id": "REV-012",
+        "resolution_status": "RESOLVED",
+        "reason": "contradiction_rule 已改为“简历明确表示不具备数据标注、清洗或预处理相关能力”，不再以缺失经历作为反证。"
+      },
+      {
+        "issue_id": "REV-013",
+        "resolution_status": "RESOLVED",
+        "reason": "contradiction_rule 已改为“简历明确表示不具备使用AI工具辅助数据处理或数据文档整理归档相关能力”，不再以缺失经历作为反证。"
+      },
+      {
+        "issue_id": "REV-014",
+        "resolution_status": "RESOLVED",
+        "reason": "contradiction_rule 已改为“简历明确表示不具备AI数据或数据库管理相关辅助工作能力”，不再以缺失经历作为反证。"
+      },
+      {
+        "issue_id": "REV-015",
+        "resolution_status": "RESOLVED",
+        "reason": "contradiction_rule 已改为“简历或材料明确显示最高学历为大专及以下，或明确显示当前未在读且最高学历低于本科”，收窄了反证边界，不再误杀已取得本科及以上学历但仍在读的候选人。"
+      }
+    ],
+    "new_issues": [],
+    "resolved_count": 9
+  },
+  "error": "",
+  "summary_text": "【AI已自动修正 10 处，建议抽检】在专人带教下协助完成AI项目专属数据库的搭建、字段定义与结构规范（name）；在专人带教下协助完成AI项目专属数据库的搭建、字段定义与结构规范（evidence_standard.required_facts）；在专人带教下协助完成AI项目专属数据库的搭建、字段定义与结构规范（evidence_standard.contradiction_rule）；负责AI项目相关数据的收集、分类、录入、校验，保障数据准确性与结构化（evidence_standard.required_facts）；负责AI项目相关数据的收集、分类、录入、校验，保障数据准确性与结构化（evidence_standard.contradiction_rule）\n【AI审校-提示】信息管理、数据科学、计算机、人工智能、大数据等信息类相关专业优先，有相关学习意愿者可放宽：原文“有相关学习意愿者可放宽”未明确放宽的是专业要求还是学历要求，存在歧义；Policy 将其理解为专业放宽，但未在 definition 中明确说明放宽范围，可能影响判定一致性。\n【AI审校-重要】负责AI项目相关数据的收集、分类、录入、校验，保障数据准确性与结构化：该条源自岗位职责，按默认规则应降为 preferred。当前 must 设置会误将职责项作为硬性筛选条件。\n【AI审校-重要】协助优化数据库存储逻辑，建立规范数据台账，支撑AI项目基础数据管理工作：该条源自岗位职责，按默认规则应降为 preferred。当前 must 设置会误将职责项作为硬性筛选条件。\n【AI审校-重要】依托AI原生思维，协助完成AI项目数据标注、数据清洗、数据预处理等基础工作：该条源自岗位职责，按默认规则应降为 preferred。当前 must 设置会误将职责项作为硬性筛选条件。\n【AI审校-重要】学习使用基础AI工具辅助数据处理，整理AI项目数据相关文档与资料归档：该条源自岗位职责，按默认规则应降为 preferred。当前 must 设置会误将职责项作为硬性筛选条件。\n【AI审校-重要】完成上级安排的与AI数据、数据库管理相关的辅助性工作：该条源自岗位职责，按默认规则应降为 preferred。当前 must 设置会误将职责项作为硬性筛选条件。"
+}

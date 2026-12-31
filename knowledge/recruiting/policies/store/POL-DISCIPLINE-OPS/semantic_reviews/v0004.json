@@ -1,0 +1,49 @@
+{
+  "outcome": "PASSED_AFTER_REPAIR",
+  "repair_rounds": 1,
+  "initial_issues": [
+    {
+      "issue_id": "REV-001",
+      "category": "EVIDENCE_BOUNDARY_ERROR",
+      "severity": "MAJOR",
+      "criterion_id": "CRT-D3DD7BFAA81C",
+      "criterion_name": "1-3年医疗健康、第三方医学诊断领域学科运营或相关岗位工作经验",
+      "field": "evidence_standard.contradiction_rule",
+      "jd_quote": "2、具备1-3年医疗健康、第三方医学诊断领域学科运营或相关岗位工作经验；",
+      "observed_policy_text": "原文明确表明无医疗健康或第三方医学诊断领域学科运营及相关岗位工作经验，视为不满足。",
+      "reason": "该 contradiction_rule 的措辞「原文明确表明无……工作经验」在语义上容易被理解为「简历未体现相关经验即视为不满足」，与证据规范「简历未提及/信息缺失一律按 unknown 处理，绝不等于反证（unknown ≠ fail）」相冲突。原 JD 只提出正向年限要求，并未给出任何可明确反驳该要求的否定性表述；把「无经验」写成反证条件，会把缺失证据误判为反证，直接影响 B3 筛选判定。",
+      "suggested_fix": "将 contradiction_rule 改为仅在原文出现明确否定性表述时才判不满足，例如：「原文明确自述从未从事任何医疗健康或第三方医学诊断领域工作（而非仅未提及相关经验），视为不满足；简历未提及相关经验按 unknown 处理，不构成反证。」",
+      "quote_grounded": true,
+      "auto_fixable": true
+    }
+  ],
+  "remaining_blocking_issues": [],
+  "remaining_issues": [],
+  "diff": [
+    {
+      "criterion_id": "CRT-D3DD7BFAA81C",
+      "criterion_name": "1-3年医疗健康、第三方医学诊断领域学科运营或相关岗位工作经验",
+      "field": "evidence_standard.contradiction_rule",
+      "old_value": "原文明确表明无医疗健康或第三方医学诊断领域学科运营及相关岗位工作经验，视为不满足。",
+      "new_value": "原文明确自述从未从事任何医疗健康或第三方医学诊断领域工作（而非仅未提及相关经验），视为不满足；简历未提及相关经验按 unknown 处理，不构成反证。",
+      "issue_ids": [
+        "REV-001"
+      ],
+      "reason": "原 contradiction_rule 将「无相关经验」写成反证条件，易把简历未提及误判为反证，违反 unknown ≠ fail 的证据规范；改为仅在原文出现明确否定性自述时才判不满足。"
+    }
+  ],
+  "regression": {
+    "accepted": true,
+    "issue_resolutions": [
+      {
+        "issue_id": "REV-001",
+        "resolution_status": "RESOLVED",
+        "reason": "diff 显示 CRT-D3DD7BFAA81C 的 evidence_standard.contradiction_rule 已由「原文明确表明无……工作经验，视为不满足」改为「原文明确自述从未从事任何医疗健康或第三方医学诊断领域工作（而非仅未提及相关经验），视为不满足；简历未提及相关经验按 unknown 处理，不构成反证」。新值明确将反证限定为原文明确否定性自述，并显式声明未提及按 unknown 处理，符合 Policy 2.0 第 5 条 unknown ≠ fail 的证据规范，原问题已正确修复。"
+      }
+    ],
+    "new_issues": [],
+    "resolved_count": 1
+  },
+  "error": "",
+  "summary_text": "【AI已自动修正 1 处，建议抽检】1-3年医疗健康、第三方医学诊断领域学科运营或相关岗位工作经验（evidence_standard.contradiction_rule）"
+}

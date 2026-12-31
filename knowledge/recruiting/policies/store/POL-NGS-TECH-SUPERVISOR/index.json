@@ -1,6 +1,6 @@
 {
   "policy_id": "POL-NGS-TECH-SUPERVISOR",
-  "latest_version": 4,
+  "latest_version": 5,
   "versions": [
     {
       "version": 1,
@@ -37,6 +37,15 @@
       "profile_id": null,
       "approved_by": "dingtalk:system:policy_upgrade",
       "approved_at": "2026-12-30T07:25:44Z"
+    },
+    {
+      "version": 5,
+      "snapshot_sha256": "a38560a6efdbec837a2591503226cc6858b63f4196c819bb378f81cfe4275e5c",
+      "role_id": "NGS_TECH_SUPERVISOR",
+      "role_name": "资深二代测序检验技术主管",
+      "profile_id": null,
+      "approved_by": "dingtalk:admin",
+      "approved_at": "2026-12-31T01:39:42Z"
     }
   ]
 }

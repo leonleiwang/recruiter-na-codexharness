@@ -20,7 +20,8 @@ from .jd_ir import JD_IR_SCHEMA_VERSION
 POLICY_V2_DEFAULT_RULES_VERSION = "policy-defaults/2.0"
 VERIFICATION_METHODS = ("resume", "interview", "document")
 REVIEW_KINDS = ("developer_experiment", "business_approval")
-_REQUIREMENT_KINDS = ("education", "work_experience", "other", "prohibition")
+_REQUIREMENT_KINDS = ("education", "major", "certificate", "work_experience", "other", "prohibition")
+_DEFAULT_HARD_KINDS = ("education", "major", "certificate")
 _CRITERION_KEYS = (
     "criterion_id", "name", "definition", "dimension", "level", "verification_methods",
     "evidence_standard", "source_refs", "group_id", "external_capability_id", "review_status", "revision_note",
@@ -83,7 +84,7 @@ def resolve_policy_v2_rule(
                 "basis": "explicit_preference" if explicit_level == "preferred" else "explicit_exception"}
     if explicit_hard:
         return {"level": "must", "hard_filter": True, "red_line": False, "basis": "explicit_hard"}
-    if requirement_kind == "education":
+    if requirement_kind in _DEFAULT_HARD_KINDS:
         return {"level": "must", "hard_filter": True, "red_line": False,
                 "basis": "explicit_level" if explicit_level else "default_gate"}
     if requirement_kind == "work_experience":

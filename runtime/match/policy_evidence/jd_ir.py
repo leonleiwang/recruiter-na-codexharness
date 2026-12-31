@@ -23,7 +23,7 @@ from .policy_v2_issues import correct_comparator, correct_independent_requiremen
 from .source import contains_sensitive_text, prepare_source_bundle
 
 JD_IR_SCHEMA_VERSION = "match-jd-ir/1.0"
-JD_IR_PROMPT_VERSION = "jd-ir-extract/1.3"
+JD_IR_PROMPT_VERSION = "jd-ir-extract/1.4"
 
 JD_IR_TASK = (
     "你只拆解 JD 和岗位画像的原文，不生成 Policy。clauses 是程序建立的覆盖锚点，不是语义单元边界。"
@@ -40,6 +40,8 @@ JD_IR_TASK = (
     "（如学历与专业、经验年限与资格证、经验年限/相关工作经历与具体工具/技能要求、互不相关的两个业务领域）才拆开，同时用 logic_groups 保留有原文依据的 AND/OR 以及嵌套，"
     "member_refs 可引用语义单元或其他组。不要按标点制造 AND，不扁平化嵌套。"
     "强制拆分规则：同一条款中若同时包含「工作年限/相关工作经历」与「具体工具/软件/技术栈或独立能力要求」（例如‘2年以上相关工作经验，熟悉常用的生物信息学工具和软件，如Python、R、shell等’、‘3年以上临床经验，具备独立数据分析能力’），即使写在同一句内，也必须拆分为 2 个独立的 requirement 语义单元：1 个仅保留工作年限/相关工作经历（source_quotes 仅引年限/工作经验子句），1 个仅保留工具/软件/能力要求（source_quotes 仅引工具/能力子句），严禁合并为 1 个单元。"
+    "当同一条款同时列出「学历层级」与「专业要求」（例如‘本科及以上学历，医学检验专业’）时，也必须拆分为 2 个独立的 requirement 语义单元（1 个仅保留学历层级，1 个仅保留专业要求），并确保每个 logic_groups.member_refs 只填写 requirements 中实际存在且互不重复的 ref（严禁重复引用同一 ref 或引用不存在的 ref；若无必要建组则不要创建 logic_group）；"
+    "对于带 OR 的证书/资格资质要求（例如‘已经具有检验师资格证或者具有在一年内考取检验师资格证的资质’），应作为一个完整的单个 requirement 语义单元保留全部 OR 备选资质分支，不要为单个单元创建 logic_group。"
     "共享限定写在对应组的 qualifiers/conditions，不能将共同年限变成两个累计门槛。"
     "每个 numbers 元素用 operator、value、upper_value、unit、scope 保留比较符、数值、单位、范围和作用域，"
     "例如 3 年以上写 gte、3、null、年，数值区间写 range 和两个端点，区间端点是否包含保留在原文或 conditions。"

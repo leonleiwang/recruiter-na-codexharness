@@ -30,7 +30,7 @@ from .policy_v2 import (
 from .source import contains_sensitive_text, prepare_source_bundle
 
 POLICY_V2_DRAFT_SCHEMA_VERSION = "match-policy-draft/2.0"
-POLICY_V2_BUILDER_PROMPT_VERSION = "policy-v2-draft-build/1.6"
+POLICY_V2_BUILDER_PROMPT_VERSION = "policy-v2-draft-build/1.7"
 
 POLICY_V2_BUILDER_TASK = (
     "根据已经过结构校验的独立 JD IR 和同一来源条款生成精简岗位 Policy 草稿。"
@@ -53,15 +53,20 @@ POLICY_V2_BUILDER_TASK = (
     "trait 及出差意愿等只能由本人当下确认的意愿或承诺仅用 interview；纯软素质（如沟通能力、团队合作、抗压能力、责任心、学习能力等）必须归为 dimension=trait 且 verification_methods=[\"interview\"]，不得放入 resume。"
     "需查验证书、学历证明等材料时用 document；若简历可提供相关线索，可同时加 resume，证书声明不等于验真。"
     "选择 resume 不代表判据已满足，仍按证据标准区分完整、部分和缺失证据。仅当无法确定任何适用渠道时用 []。"
-    "按原文标明 education（仅用于明确学历层级底线，如本科及以上/硕士及以上）、work_experience（仅用于任职要求/岗位要求中明确要求的过往工作年限或相关行业/岗位工作经历；岗位职责中的日常工作任务如配合评审、协助推广标为 other，不标为 work_experience）、"
-    "other（如专业方向、项目、课程、工具或能力）、prohibition（明确禁止事实）或 undetermined。"
-    "explicit_hard 只在原文出现明确硬性或一票否决措辞（如‘硬性要求’‘一票否决’‘必须持有某证书’‘仅限某专业/专业不符不考虑’）时才为真；"
-    "模糊的专业或背景要求（如‘XXX 及相关专业’‘医学/生物/计算机等相关专业’‘相关行业背景’）若原文没有显式一票否决措辞，一律标为 requirement_kind=other 且 explicit_hard=false（作为非硬否决 must，避免高能力相近专业候选人在第一阶段被一票淘汰）；"
-    "当同一句同时写‘学历层级 + 相关专业’（如‘本科及以上，医学相关专业’）且无专业一票否决措辞时：仅当 JD IR 已将其拆为两个独立单元时才分别映射为学历层级（requirement_kind=education）与专业方向（requirement_kind=other, explicit_hard=false）；若 JD IR 仅提取为单个单元，严禁重复引用同一 requirement_id，直接生成 1 条判据（不得将同一 requirement_id 分配到多条判据）。"
-    "responsibility 岗位职责属于日常工作内容，永远不得设为 explicit_hard=true，也不得标为 work_experience。"
-    "放宽性/豁免性说明（如‘无需相关工作经验’‘不限专业’‘有无经验均可’）同样不得标为 work_experience 或 explicit_hard=true，应标为 other 且 explicit_hard=false。"
-    "普通任职要求中的工具熟练度、论文发表、分析能力、沟通协作及 trait 软素质若无显式硬性措辞一律为假（学历与工作年限由程序默认规则纳入硬门槛），trait 永远为假。"
-    "allows_exception 只表示原文明示可例外。学历和工作经验默认门槛由程序处理，明示优先保留。"
+    "按原文标明 education（仅用于明确学历层级底线，如本科及以上/硕士及以上）、"
+    "major（仅用于任职要求/岗位要求中明确要求的专业或专业方向，如医学检验专业/生物学相关专业；不含‘不限专业’等放宽说明）、"
+    "certificate（仅用于任职要求/岗位要求中明确要求的证书、执业资格证、上岗证或考证资质，如检验师资格证、一年内考取资格证资质）、"
+    "work_experience（仅用于任职要求/岗位要求中明确要求的过往工作年限或相关行业/岗位工作经历；岗位职责中的日常工作任务如配合评审、协助推广标为 other，不标为 work_experience）、"
+    "other（如项目、课程、工具、技能或一般能力）、prohibition（明确禁止事实）或 undetermined。"
+    "默认硬门槛规则：education（学历）、major（专业）、certificate（证书/资格证）三类正式任职要求由程序默认规则统一纳入硬门槛（hard_filter=true, level=must）；"
+    "但若原文明示为优先/甚佳/加分项（如‘有PCR上岗证者优先’），须保持 explicit_level=preferred（由程序归为加分项，不进硬门槛）。"
+    "work_experience（工作年限/工作经验）默认只作为普通 must 项判据、绝不作为硬门槛，explicit_hard 一律填 false。"
+    "explicit_hard 只在原文出现明确硬性或一票否决措辞（如‘硬性要求’‘一票否决’‘必须持有某证书’‘仅限某专业/专业不符不考虑’）时才为真（但对 work_experience 始终填 false）。"
+    "当同一句同时写‘学历层级 + 专业’（如‘本科及以上学历，医学检验专业’）时：仅当 JD IR 已将其拆为两个独立单元时才分别映射为 education 与 major；若 JD IR 仅提取为单个单元，严禁重复引用同一 requirement_id，直接生成 1 条判据（标为 education 即可，由程序默认纳入硬门槛）。"
+    "responsibility 岗位职责属于日常工作内容，永远不得设为 explicit_hard=true，也不得标为 education/major/certificate/work_experience。"
+    "放宽性/豁免性说明（如‘无需相关工作经验’‘不限专业’‘学历不限’‘有无经验均可’）同样不得标为 education/major/certificate/work_experience 或 explicit_hard=true，应标为 other 且 explicit_hard=false。"
+    "普通任职要求中的工具熟练度、论文发表、分析能力、沟通协作及 trait 软素质若无显式硬性措辞一律为假，trait 永远为假。"
+    "allows_exception 只表示原文明示可例外/可放宽/不限/有无均可。‘已经具有某资格证或者具有一年内考取该资格证的资质’属于完整的 OR 必备资质要求，不是例外放宽，allows_exception 必须为 false。"
     "红线 definition 保持禁止事实方向，例如‘不接受证书被吊销’写‘证书被吊销’。"
     "来源冲突、经验累计不清或不可表达的逻辑保留 issue，不猜答案。"
     "确实会影响岗位判定的歧义才报阻塞。常规面试追问、原文没有出差频次、未细化既有偏好只用 evaluation_hint；"
@@ -81,7 +86,7 @@ POLICY_V2_BUILDER_SCHEMA = _object(
         ref=_TEXT, requirement_ids=_array(_TEXT, 1), name=_TEXT, definition=_TEXT,
         dimension=_enum(*DIMENSIONS, "trait"), verification_methods=_array(_enum(*VERIFICATION_METHODS)),
         evidence_standard={**_EVIDENCE_SCHEMA, "type": ["object", "null"]}, source_quotes=_QUOTES,
-        requirement_kind=_enum("education", "work_experience", "other", "prohibition", "undetermined"),
+        requirement_kind=_enum("education", "major", "certificate", "work_experience", "other", "prohibition", "undetermined"),
         explicit_hard={"type": "boolean"}, allows_exception={"type": "boolean"},
     )),
     background=_array(_object(
@@ -153,8 +158,8 @@ def _rule(row: dict, units: list, cid: str, refs: list, issues: list) -> tuple[d
         raise _invalid("criteria", "禁止事实方向与 JD IR 不一致，或混合了正向要求", category="reference")
     is_trait = row["dimension"] == "trait"
     pure_duty = bool(units) and all(unit["clause_type"] in ("responsibility", "duty") for unit in units) and not prohibited
-    effective_kind = "other" if (is_trait or pure_duty) and kind in ("education", "work_experience") else kind
-    effective_hard = False if (is_trait or pure_duty) else row["explicit_hard"]
+    effective_kind = "other" if (is_trait or pure_duty) and kind in ("education", "major", "certificate", "work_experience") else kind
+    effective_hard = False if (is_trait or pure_duty or effective_kind == "work_experience") else row["explicit_hard"]
     explicit = {
         "must" if pure_duty else ("preferred" if unit["clause_type"] == "preference" else unit["explicit_level"])
         for unit in units if pure_duty or unit["clause_type"] == "preference" or unit["explicit_level"] is not None

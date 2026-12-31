@@ -1,0 +1,94 @@
+{
+  "outcome": "PASSED_AFTER_REPAIR",
+  "repair_rounds": 1,
+  "initial_issues": [
+    {
+      "issue_id": "REV-001",
+      "category": "EVIDENCE_BOUNDARY_ERROR",
+      "severity": "MINOR",
+      "criterion_id": "CRT-FF2314632F8F",
+      "criterion_name": "3年以上日常SSC服务项目交付经验（含入转调离、考勤、合同、档案、人事证明、职称证书管理等）",
+      "field": "evidence_standard.contradiction_rule",
+      "jd_quote": "3年以上日常 SSC 服务项目的交付，确保交付质量，保证交付的及时性和准确性，包括但不限于员工入转调离流程、考勤、合同管理、档案管理、各类人事证明办理、员工职称证书管理等；",
+      "observed_policy_text": "简历明确显示无任何日常SSC服务项目交付经历，或相关经历累计明确不足3年且无其他可折算的相关经历，判为不满足。",
+      "reason": "partial_rule 已规定“SSC交付相关经历但累计不足3年”判为部分支撑，而 contradiction_rule 又将“相关经历累计明确不足3年”判为不满足，两条规则对同一情形给出不同结论，边界重叠不清。按证据规范，年限不足应属部分支撑缺口而非明确反证，仅“无任何SSC交付经历”才构成不满足。",
+      "suggested_fix": "将 contradiction_rule 改为仅保留“简历明确显示无任何日常SSC服务项目交付经历，判为不满足”，删除“或相关经历累计明确不足3年且无其他可折算的相关经历，判为不满足”，年限不足统一由 partial_rule 处理。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    },
+    {
+      "issue_id": "REV-002",
+      "category": "UNSUPPORTED_OR_STRENGTHENED",
+      "severity": "MINOR",
+      "criterion_id": "CRT-FE4B8529D7E9",
+      "criterion_name": "协助完成团队其他项目性、临时性工作",
+      "field": "evidence_standard.partial_rule",
+      "jd_quote": "协助完成团队其他项目性、临时性工作",
+      "observed_policy_text": "简历仅体现独立承担固定职责，未体现协助团队项目性或临时性工作，判为部分支撑。",
+      "reason": "原 JD 该条为“协助完成团队其他项目性、临时性工作”，属辅助性职责；Policy 将其设为 must 且 partial_rule 把“仅独立承担固定职责”判为部分支撑，等于对未体现协助类经历的候选人施加了偏严的降级，强度略高于原文的辅助定位。该条为岗位职责，按默认规则应为 preferred，且不应因未体现协助经历而机械降级。",
+      "suggested_fix": "将该判据 level 调整为 preferred（岗位职责默认），并将 partial_rule 改为“简历未体现协助团队项目性或临时性工作不单独降级，仅在明确拒绝协作或与团队项目协作相悖时判为不满足”，避免对独立承担固定职责者误判部分支撑。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    }
+  ],
+  "remaining_blocking_issues": [],
+  "remaining_issues": [
+    {
+      "issue_id": "REV-002",
+      "category": "UNSUPPORTED_OR_STRENGTHENED",
+      "severity": "MINOR",
+      "criterion_id": "CRT-FE4B8529D7E9",
+      "criterion_name": "协助完成团队其他项目性、临时性工作",
+      "field": "evidence_standard.partial_rule",
+      "jd_quote": "协助完成团队其他项目性、临时性工作",
+      "observed_policy_text": "简历仅体现独立承担固定职责，未体现协助团队项目性或临时性工作，判为部分支撑。",
+      "reason": "原 JD 该条为“协助完成团队其他项目性、临时性工作”，属辅助性职责；Policy 将其设为 must 且 partial_rule 把“仅独立承担固定职责”判为部分支撑，等于对未体现协助类经历的候选人施加了偏严的降级，强度略高于原文的辅助定位。该条为岗位职责，按默认规则应为 preferred，且不应因未体现协助经历而机械降级。",
+      "suggested_fix": "将该判据 level 调整为 preferred（岗位职责默认），并将 partial_rule 改为“简历未体现协助团队项目性或临时性工作不单独降级，仅在明确拒绝协作或与团队项目协作相悖时判为不满足”，避免对独立承担固定职责者误判部分支撑。",
+      "quote_grounded": true,
+      "auto_fixable": true
+    }
+  ],
+  "diff": [
+    {
+      "criterion_id": "CRT-FF2314632F8F",
+      "criterion_name": "3年以上日常SSC服务项目交付经验（含入转调离、考勤、合同、档案、人事证明、职称证书管理等）",
+      "field": "evidence_standard.contradiction_rule",
+      "old_value": "简历明确显示无任何日常SSC服务项目交付经历，或相关经历累计明确不足3年且无其他可折算的相关经历，判为不满足。",
+      "new_value": "简历明确显示无任何日常SSC服务项目交付经历，判为不满足。",
+      "issue_ids": [
+        "REV-001"
+      ],
+      "reason": "partial_rule 已将“SSC交付相关经历但累计不足3年”判为部分支撑，contradiction_rule 不应再将年限不足判为不满足；按授权仅保留“无任何SSC交付经历”作为明确反证。"
+    },
+    {
+      "criterion_id": "CRT-FE4B8529D7E9",
+      "criterion_name": "协助完成团队其他项目性、临时性工作",
+      "field": "evidence_standard.partial_rule",
+      "old_value": "简历仅体现独立承担固定职责，未体现协助团队项目性或临时性工作，判为部分支撑。",
+      "new_value": "简历未体现协助团队项目性或临时性工作不单独降级，仅在明确拒绝协作或与团队项目协作相悖时判为不满足。",
+      "issue_ids": [
+        "REV-002"
+      ],
+      "reason": "原 JD 该条为辅助性岗位职责，不应因未体现协助经历而机械降级为部分支撑；按授权修正 partial_rule 的偏严边界。"
+    }
+  ],
+  "regression": {
+    "accepted": true,
+    "issue_resolutions": [
+      {
+        "issue_id": "REV-001",
+        "resolution_status": "RESOLVED",
+        "reason": "diff 显示 CRT-FF2314632F8F 的 contradiction_rule 已删除“或相关经历累计明确不足3年且无其他可折算的相关经历，判为不满足”，仅保留“简历明确显示无任何日常SSC服务项目交付经历，判为不满足”。当前 criteria 中该字段与 diff 新值一致，年限不足情形统一由 partial_rule 处理，边界重叠已消除。"
+      },
+      {
+        "issue_id": "REV-002",
+        "resolution_status": "PARTIALLY_RESOLVED",
+        "reason": "diff 已将 CRT-FE4B8529D7E9 的 partial_rule 改为“未体现协助团队项目性或临时性工作不单独降级，仅在明确拒绝协作或与团队项目协作相悖时判为不满足”，偏严降级问题已修正；但原问题同时要求将该岗位职责判据 level 调整为 preferred，而当前 criteria 中该判据仍为 level=must，未按 Policy 2.0 默认规则（纯岗位职责一律降为 preferred）完成调整，故仅部分修复。"
+      }
+    ],
+    "new_issues": [],
+    "resolved_count": 1
+  },
+  "error": "",
+  "summary_text": "【AI已自动修正 2 处，建议抽检】3年以上日常SSC服务项目交付经验（含入转调离、考勤、合同、档案、人事证明、职称证书管理等）（evidence_standard.contradiction_rule）；协助完成团队其他项目性、临时性工作（evidence_standard.partial_rule）\n【AI审校-提示】协助完成团队其他项目性、临时性工作：原 JD 该条为“协助完成团队其他项目性、临时性工作”，属辅助性职责；Policy 将其设为 must 且 partial_rule 把“仅独立承担固定职责”判为部分支撑，等于对未体现协助类经历的候…"
+}
